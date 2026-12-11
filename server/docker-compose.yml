@@ -1,0 +1,37 @@
+# Déploiement du serveur projview sur la VM 104 « Docker » (192.168.1.21).
+# Mode d'emploi : docs/installation.md. Le fichier .env (droits 600) se trouve
+# à côté de ce fichier et contient les jetons issus de Vault.
+
+name: projview
+
+services:
+  projview:
+    image: ghcr.io/kylian69/projview-server:main
+    container_name: projview
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # VM du réseau local, non exposée à Internet (D5). Toutes les interfaces
+      # de la VM, pour garder l'accès par Tailscale possible plus tard.
+      - "8090:8090"
+    volumes:
+      - projview-data:/data
+    healthcheck:
+      test: ["CMD", "/projview-server", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  projview-data:
