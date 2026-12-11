@@ -1,0 +1,215 @@
+// Package sessions contient la machine d'états d'une session Claude Code.
+//
+// Apply est une fonction pure : elle reçoit l'état courant et un événement, et
+// renvoie le nouvel état. Les règles suivent PLAN.md §3 « États d'une
+// session », corrigées par les captures réelles (voir docs/decisions.md, D18).
+package sessions
+
+import (
+	"time"
+
+	"github.com/kylian69/projview/internal/hookdata"
+)
+
+// State est l'état d'une session.
+type State string
+
+// États possibles. Silent n'est jamais stocké : il est calculé à la lecture.
+const (
+	Unknown State = "unknown"
+	Idle    State = "idle"    // tour terminé, ou session ouverte sans prompt
+	Working State = "working" // Claude travaille
+	Waiting State = "waiting" // attend une action (permission, question…)
+	Error   State = "error"   // erreur d'API ou échecs d'outil répétés
+	Closed  State = "closed"  // SessionEnd reçu
+	Silent  State = "silent"  // aucun événement depuis SilentAfter
+)
+
+// Motifs d'attente.
+const (
+	ReasonPermission  = "permission"
+	ReasonInput       = "input"
+	ReasonElicitation = "elicitation"
+	ReasonIdle        = "idle"
+)
+
+// SilentAfter est la durée sans événement au-delà de laquelle une session
+// non fermée est considérée comme silencieuse.
+const SilentAfter = 30 * time.Minute
+
+// FailureLimit est le nombre d'échecs d'outil consécutifs qui met la session en erreur.
+const FailureLimit = 3
+
+// Snapshot est l'état d'une session utile à la machine d'états.
+type Snapshot struct {
+	State         State
+	StateAt       time.Time // horodatage de l'événement qui a fixé l'état
+	WaitingReason string
+	WaitingDetail string
+	WaitingSince  time.Time
+	FailureStreak int
+	ErrorDetail   string
+}
+
+// Input est un événement réduit aux champs utiles.
+type Input struct {
+	Type             string // hook_event_name
+	TS               time.Time
+	Summary          string // résumé masqué de l'événement
+	Tool             string
+	NotificationType string
+	Source           string // SessionStart
+	IsInterrupt      bool   // PostToolUseFailure
+}
+
+// Change décrit l'effet d'un événement.
+type Change struct {
+	Applied     bool // l'événement était assez récent pour être pris en compte
+	EnteredWait bool // début d'un épisode d'attente
+	LeftWait    bool // fin d'un épisode d'attente
+}
+
+// Apply calcule le nouvel état. Un événement plus ancien que l'état courant
+// (arrivé en retard par la file d'attente du client) ne change rien.
+func Apply(s Snapshot, in Input) (Snapshot, Change) {
+	if !s.StateAt.IsZero() && in.TS.Before(s.StateAt) {
+		return s, Change{}
+	}
+	prev := s
+	next, ok := transition(s, in)
+	if !ok {
+		return s, Change{}
+	}
+	next.StateAt = in.TS
+	if next.State != Waiting {
+		next.WaitingReason, next.WaitingDetail, next.WaitingSince = "", "", time.Time{}
+	}
+	if next.State != Error {
+		next.ErrorDetail = ""
+	}
+	return next, Change{
+		Applied:     true,
+		EnteredWait: next.State == Waiting && prev.State != Waiting,
+		LeftWait:    prev.State == Waiting && next.State != Waiting,
+	}
+}
+
+// transition renvoie le nouvel état et false si l'événement ne change pas l'état.
+func transition(s Snapshot, in Input) (Snapshot, bool) {
+	// Une session fermée ne se rouvre que par un nouveau départ ou un prompt.
+	if s.State == Closed && in.Type != "SessionStart" && in.Type != "UserPromptSubmit" {
+		return s, false
+	}
+	switch in.Type {
+	case "SessionStart":
+		// source "compact" : la compaction automatique a lieu au milieu d'un
+		// tour, Claude continue de travailler.
+		if in.Source == "compact" && s.State != Closed && s.State != Unknown && s.State != "" {
+			return s, false
+		}
+		s.State, s.FailureStreak = Idle, 0
+	case "UserPromptSubmit":
+		s.State, s.FailureStreak = Working, 0
+	case "PreToolUse", "PermissionDenied":
+		s.State = Working
+	case "PostToolUse":
+		s.State, s.FailureStreak = Working, 0
+	case "PostToolUseFailure":
+		if in.IsInterrupt {
+			s.State = Working
+			break
+		}
+		s.FailureStreak++
+		if s.FailureStreak >= FailureLimit {
+			s.State, s.ErrorDetail = Error, in.Summary
+		} else {
+			s.State = Working
+		}
+	case "PermissionRequest":
+		s = wait(s, in, ReasonPermission, in.Summary)
+		if in.Tool != "" {
+			s.WaitingDetail = joinDetail(in.Tool, in.Summary)
+		}
+	case "Notification":
+		reason := notificationReason(in.NotificationType)
+		if reason == "" {
+			return s, false
+		}
+		// La notification permission_prompt suit la PermissionRequest et ne
+		// porte qu'un message générique : on garde le détail déjà connu.
+		if s.State == Waiting && s.WaitingDetail != "" {
+			if s.WaitingReason == reason {
+				return s, false
+			}
+			s.WaitingReason = reason
+			return s, true
+		}
+		s = wait(s, in, reason, in.Summary)
+	case "Stop":
+		s.State = Idle
+	case "StopFailure":
+		s.State, s.ErrorDetail = Error, in.Summary
+	case "SessionEnd":
+		s.State = Closed
+	default:
+		// SubagentStart/Stop, TaskCreated/Completed, PreCompact/PostCompact… :
+		// enregistrés, sans effet sur l'état. Un SubagentStop interne arrive
+		// après le Stop du tour (capture du 11/12/2026).
+		return s, false
+	}
+	return s, true
+}
+
+func wait(s Snapshot, in Input, reason, detail string) Snapshot {
+	if s.State != Waiting {
+		s.WaitingSince = in.TS
+	}
+	s.State, s.WaitingReason, s.WaitingDetail = Waiting, reason, detail
+	return s
+}
+
+func joinDetail(tool, summary string) string {
+	if summary == "" {
+		return tool
+	}
+	return tool + " : " + summary
+}
+
+func notificationReason(t string) string {
+	switch t {
+	case "permission_prompt":
+		return ReasonPermission
+	case "agent_needs_input":
+		return ReasonInput
+	case "elicitation_dialog", "elicitation_url_dialog":
+		return ReasonElicitation
+	case "idle_prompt":
+		return ReasonIdle
+	default:
+		return ""
+	}
+}
+
+// Effective renvoie l'état affiché : Silent si la session n'est pas fermée et
+// n'a rien envoyé depuis SilentAfter.
+func Effective(state State, lastEvent, now time.Time) State {
+	if state != Closed && !lastEvent.IsZero() && now.Sub(lastEvent) > SilentAfter {
+		return Silent
+	}
+	return state
+}
+
+// FromEvent construit l'Input à partir d'un événement décodé (et déjà préparé
+// par hookdata.Prepare).
+func FromEvent(ev map[string]any, ts time.Time) Input {
+	in := Input{
+		Type:             hookdata.Str(ev, "hook_event_name"),
+		TS:               ts,
+		Summary:          hookdata.Summarize(ev),
+		Tool:             hookdata.Str(ev, "tool_name"),
+		NotificationType: hookdata.Str(ev, "notification_type"),
+		Source:           hookdata.Str(ev, "source"),
+	}
+	in.IsInterrupt, _ = ev["is_interrupt"].(bool)
+	return in
+}
