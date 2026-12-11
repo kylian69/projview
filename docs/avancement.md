@@ -47,10 +47,23 @@ Démonstration du 11/12/2026 (session `claude` interactive, Haiku 5.5) :
 
 ## Phase 3 — Projets
 
-- [ ] Commande `projview` (détection du projet et de la stack)
-- [ ] Instantanés
-- [ ] Rattachement des sessions aux projets
-- [ ] Page Projet
+Terminée le 11/12/2026.
+
+- [x] Commande `projview` (détection du projet et de la stack, `--dry-run`, D25)
+- [x] Instantanés (commande et hooks, 5 min par dépôt au plus, D26)
+- [x] Import de l'historique local des sessions (D27)
+- [x] Rattachement des sessions aux projets (racine la plus longue, worktrees compris, D25)
+- [x] Accueil par projets et page Projet : frise, avancement, carte du dépôt, TODO, sessions (D28)
+
+Démonstration du 11/12/2026 (serveur 21bd5b8, schéma 4) :
+
+- `projview --dry-run` dans `~/homelab_infra` : JSON relu (clé `github.com/kylian69/homelab_infra`, stack OpenTofu, Ansible, GitHub Actions, 87 commits, 96 fichiers, 50/61 cases) et 3 sessions passées listées, rien envoyé.
+- `projview` dans `~/homelab_infra` : page créée avec la stack, la frise (87 commits, 3 sessions du 27/11), l'avancement, la carte du dépôt ; 3 sessions passées importées (58 messages, 3,29 $ en équivalent API).
+- Dépôt sans remote (`carnet-local`, 5 commits, `PLAN.md` à cases) : clé `claude-code:/…/carnet-local`, page complète, courbe d'avancement dès deux instantanés différents (essai local).
+- programmesenclair : la session en cours dans le worktree est rattachée par l'instantané de son `Stop` ; le projet apparaît « non enregistré » avec la racine du worktree et la branche `pipeline/documents-par-sujet`.
+- Cette session projview : rattachée au projet dès `projview ~/projview`.
+- Captures iPhone de l'Accueil et des pages Projet, en clair et en sombre.
+- Incident : un essai contre un serveur local a fait avancer l'état de lecture partagé avec le hook ; quelques messages de cette session et de celle de programmesenclair sont comptés sur le serveur local et non sur le vrai. Précaution documentée (D27, `XDG_CACHE_HOME`).
 
 ## Phase 3 bis — Épingles et sons
 

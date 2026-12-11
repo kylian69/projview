@@ -8,4 +8,4 @@ Tableau de bord auto-hébergé qui montre, pour n'importe quel projet, son état
 - Décisions d'architecture : [docs/decisions.md](docs/decisions.md)
 - Avancement : [docs/avancement.md](docs/avancement.md)
 
-État : phases 1 (sessions en direct) et 2 (contexte et consommation) terminées : hooks Claude Code installés sur la VM .27, sessions en direct sur http://192.168.1.21:8090 avec jauge de contexte, courbe de tokens et coût, alertes Discord. Prochaine étape : phase 3 (projets).
+État : phases 1 (sessions en direct), 2 (contexte et consommation) et 3 (projets) terminées : hooks Claude Code installés sur la VM .27, sessions en direct sur http://192.168.1.21:8090 avec jauge de contexte, courbe de tokens et coût, alertes Discord ; pages Projet (stack, frise, avancement, carte du dépôt) créées par la commande `projview`. Prochaine étape : phase 3 bis (épingles et sons).
