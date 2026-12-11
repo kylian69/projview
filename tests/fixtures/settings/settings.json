@@ -1,0 +1,28 @@
+{
+  "tui": "fullscreen",
+  "theme": "auto",
+  "agentPushNotifEnabled": true,
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "Machine : VM de développement <exemple> & \"guillemets\"."
+    ],
+    "allow": [
+      "$defaults"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/bin/garde-fou.sh"
+          }
+        ]
+      }
+    ]
+  },
+  "zzz": 1.50
+}

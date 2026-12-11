@@ -1,28 +1,258 @@
 // Commande projview : client installé sur les machines émettrices.
 //
-// Phase 0 : squelette, seule la sous-commande « version » existe. Les
-// sous-commandes hook, statusline, install, analyse et status arrivent aux
-// phases suivantes (voir PLAN.md). Les commandes appelées par Claude Code
-// devront toujours sortir avec le code 0.
+//	projview hook                     appelé par Claude Code (lit l'événement sur stdin)
+//	projview install [--dry-run] [--yes] [--exe CHEMIN]
+//	                                  ajoute les hooks dans ~/.claude/settings.json
+//	projview uninstall [--dry-run] [--yes]
+//	                                  retire les hooks projview
+//	projview status                   configuration, serveur, file d'attente (et l'envoie)
+//	projview version
+//
+// « projview hook » sort toujours avec le code 0 (CLAUDE.md, règles impératives).
 package main
 
 import (
+	"bufio"
+	"context"
+	"errors"
+	"flag"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
+	"time"
+
+	"github.com/kylian69/projview/client/internal/config"
+	"github.com/kylian69/projview/client/internal/hook"
+	"github.com/kylian69/projview/client/internal/queue"
+	"github.com/kylian69/projview/client/internal/settings"
 )
 
 // version est fixée à la compilation : -ldflags "-X main.version=…".
 var version = "dev"
 
+const usage = `usage :
+  projview hook                    (appelé par Claude Code)
+  projview install [--dry-run] [--yes] [--exe CHEMIN]
+  projview uninstall [--dry-run] [--yes]
+  projview status
+  projview version`
+
 func main() {
-	if len(os.Args) > 1 {
-		switch os.Args[1] {
-		case "version", "--version", "-v":
-			fmt.Printf("projview %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
-			return
+	if len(os.Args) < 2 {
+		fmt.Fprintln(os.Stderr, usage)
+		os.Exit(2)
+	}
+	switch os.Args[1] {
+	case "hook":
+		runHook()
+		os.Exit(0)
+	case "install":
+		os.Exit(runSettings(os.Args[2:], true))
+	case "uninstall":
+		os.Exit(runSettings(os.Args[2:], false))
+	case "status":
+		os.Exit(runStatus())
+	case "version", "--version", "-v":
+		fmt.Printf("projview %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
+	default:
+		fmt.Fprintln(os.Stderr, usage)
+		os.Exit(2)
+	}
+}
+
+func cacheDir() string {
+	d, err := os.UserCacheDir()
+	if err != nil {
+		home, _ := os.UserHomeDir()
+		d = filepath.Join(home, ".cache")
+	}
+	return filepath.Join(d, "projview")
+}
+
+func options(cfg config.Config) hook.Options {
+	return hook.Options{
+		Cfg:   cfg,
+		Queue: queue.New(filepath.Join(cacheDir(), "queue")),
+		Log:   &hook.Logger{Path: filepath.Join(cacheDir(), "hook.log")},
+	}
+}
+
+func runHook() {
+	// Filet de sécurité : rien ne doit faire échouer la session Claude Code.
+	defer func() { _ = recover() }()
+	if os.Getenv("PROJVIEW_DISABLE") == "1" {
+		return
+	}
+	hook.Run(os.Stdin, options(config.Load()))
+}
+
+func settingsPath() string {
+	if d := os.Getenv("CLAUDE_CONFIG_DIR"); d != "" {
+		return filepath.Join(d, "settings.json")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".claude", "settings.json")
+}
+
+func executable() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	if strings.Contains(exe, "go-build") {
+		return "", errors.New("binaire temporaire (go run) : installez d'abord projview (make install-client) ou passez --exe")
+	}
+	return exe, nil
+}
+
+func runSettings(args []string, install bool) int {
+	name := "uninstall"
+	if install {
+		name = "install"
+	}
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	dryRun := fs.Bool("dry-run", false, "afficher le différentiel sans rien écrire")
+	yes := fs.Bool("yes", false, "écrire sans demander (après relecture du différentiel)")
+	exeFlag := fs.String("exe", "", "chemin du binaire projview à utiliser dans les hooks")
+	path := fs.String("settings", settingsPath(), "fichier settings.json de Claude Code")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	exe := *exeFlag
+	if exe == "" && install {
+		var err error
+		if exe, err = executable(); err != nil {
+			fmt.Fprintln(os.Stderr, "erreur :", err)
+			return 1
 		}
 	}
-	fmt.Fprintln(os.Stderr, "usage : projview version")
-	fmt.Fprintln(os.Stderr, "(les autres commandes arrivent aux phases suivantes)")
+	if install && !filepath.IsAbs(exe) {
+		fmt.Fprintln(os.Stderr, "erreur : --exe doit être un chemin absolu")
+		return 1
+	}
+
+	original, err := os.ReadFile(*path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintln(os.Stderr, "erreur :", err)
+		return 1
+	}
+	updated, err := settings.Merge(original, exe, install)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "erreur :", err)
+		return 1
+	}
+	if install {
+		warnConfig(config.Load())
+	}
+	if string(updated) == string(original) {
+		fmt.Printf("%s est déjà à jour : rien à écrire.\n", *path)
+		return 0
+	}
+	fmt.Print(settings.Diff(*path+" (actuel)", *path+" (nouveau)", string(original), string(updated)))
+	if *dryRun {
+		fmt.Println("\n--dry-run : rien n'a été écrit.")
+		return 0
+	}
+	if !*yes {
+		if !isTerminal(os.Stdin) {
+			fmt.Fprintln(os.Stderr, "\nconfirmation requise : relancez avec --yes après relecture du différentiel.")
+			return 1
+		}
+		fmt.Printf("\nÉcrire ces changements dans %s ? [o/N] ", *path)
+		answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		switch strings.ToLower(strings.TrimSpace(answer)) {
+		case "o", "oui", "y", "yes":
+		default:
+			fmt.Println("Abandon : rien n'a été écrit.")
+			return 1
+		}
+	}
+	backup, err := settings.Write(*path, original, updated, time.Now())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "erreur :", err)
+		return 1
+	}
+	if backup != "" {
+		fmt.Println("Sauvegarde :", backup)
+	}
+	fmt.Println("Écrit :", *path)
+	return 0
+}
+
+func isTerminal(f *os.File) bool {
+	st, err := f.Stat()
+	return err == nil && st.Mode()&os.ModeCharDevice != 0
+}
+
+func warnConfig(c config.Config) {
+	if c.URL == "" || c.Token == "" {
+		fmt.Fprintf(os.Stderr, "attention : PROJVIEW_URL ou PROJVIEW_TOKEN absent (%s) ; les événements resteront en file.\n", c.EnvFile)
+	}
+	if c.EnvFileMode != 0 && c.EnvFileMode&0o077 != 0 {
+		fmt.Fprintf(os.Stderr, "attention : %s est lisible par d'autres (droits %o), passez-le en 600.\n", c.EnvFile, c.EnvFileMode)
+	}
+}
+
+func runStatus() int {
+	cfg := config.Load()
+	o := options(cfg)
+	fmt.Println("projview", version)
+	fmt.Println("Configuration :", cfg.EnvFile)
+	fmt.Println("  serveur      :", orDash(cfg.URL))
+	if cfg.Token != "" {
+		fmt.Printf("  jeton        : présent (%d caractères)\n", len(cfg.Token))
+	} else {
+		fmt.Println("  jeton        : absent")
+	}
+	fmt.Println("  machine      :", cfg.Machine)
+	fmt.Println("  dossiers exclus :", len(cfg.Excludes))
+	warnConfig(cfg)
+	fmt.Println("File d'attente :", o.Queue.Dir, "—", o.Queue.Len(), "événement(s)")
+	fmt.Println("Journal        :", o.Log.Path)
+	if cfg.URL == "" {
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.URL+"/api/health", nil)
+	if err != nil {
+		fmt.Println("Serveur : URL invalide")
+		return 1
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		fmt.Println("Serveur : injoignable")
+		return 1
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	_ = resp.Body.Close()
+	fmt.Printf("Serveur : HTTP %d %s\n", resp.StatusCode, strings.TrimSpace(string(body)))
+	if resp.StatusCode != http.StatusOK {
+		return 1
+	}
+	if o.Queue.Len() > 0 {
+		fctx, fcancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer fcancel()
+		n, err := hook.Flush(fctx, o)
+		if err != nil {
+			fmt.Println("Envoi de la file : échec :", err)
+			return 1
+		}
+		fmt.Printf("Envoi de la file : %d lot(s), reste %d événement(s)\n", n, o.Queue.Len())
+	}
+	return 0
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "—"
+	}
+	return s
 }

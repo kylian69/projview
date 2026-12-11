@@ -1,0 +1,167 @@
+package settings
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const exe = "/home/dev/.local/bin/projview"
+
+func sample(t *testing.T) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "tests", "fixtures", "settings", "settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func decode(t *testing.T, b []byte) map[string]any {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatalf("JSON invalide : %v\n%s", err, b)
+	}
+	return m
+}
+
+func TestInstallKeepsEverything(t *testing.T) {
+	orig := sample(t)
+	out, err := Merge(orig, exe, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(out)
+	// Ordre des clés conservé, valeurs intactes (y compris 1.50 et les caractères spéciaux).
+	order := []string{`"tui"`, `"theme"`, `"agentPushNotifEnabled"`, `"autoMode"`, `"hooks"`, `"zzz": 1.50`}
+	last := -1
+	for _, k := range order {
+		i := strings.Index(s, k)
+		if i < 0 || i < last {
+			t.Fatalf("clé %s absente ou déplacée :\n%s", k, s)
+		}
+		last = i
+	}
+	if !strings.Contains(s, `<exemple> & \"guillemets\"`) {
+		t.Errorf("chaîne altérée :\n%s", s)
+	}
+	m := decode(t, out)
+	hooks := m["hooks"].(map[string]any)
+	for _, ev := range Events {
+		groups, ok := hooks[ev].([]any)
+		if !ok {
+			t.Fatalf("%s absent", ev)
+		}
+		g := groups[len(groups)-1].(map[string]any)["hooks"].([]any)[0].(map[string]any)
+		if g["command"] != `"`+exe+`" hook` || g["async"] != true || g["type"] != "command" {
+			t.Errorf("%s : %v", ev, g)
+		}
+	}
+	pre := hooks["PreToolUse"].([]any)
+	if len(pre) != 2 || pre[0].(map[string]any)["matcher"] != "Bash" {
+		t.Errorf("hook existant perdu : %v", pre)
+	}
+	// Deuxième installation : rien ne change, octet pour octet.
+	again, err := Merge(out, exe, true)
+	if err != nil || string(again) != s {
+		t.Fatalf("installation non idempotente : %v\n%s", err, Diff("a", "b", s, string(again)))
+	}
+	// Nouveau chemin : mise à jour sans doublon.
+	moved, _ := Merge(out, "/opt/projview", true)
+	if strings.Contains(string(moved), exe) || strings.Count(string(moved), "/opt/projview") != len(Events) {
+		t.Errorf("chemin non mis à jour")
+	}
+	// Désinstallation : retour au fichier d'origine.
+	back, err := Merge(out, exe, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(back) != string(orig) {
+		t.Fatalf("désinstallation incomplète :\n%s", Diff("origine", "après", string(orig), string(back)))
+	}
+}
+
+func TestInstallOnEmptyAndUninstallRemovesHooksKey(t *testing.T) {
+	out, err := Merge(nil, exe, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Merge(out, exe, false)
+	if err != nil || strings.TrimSpace(string(back)) != "{}" {
+		t.Fatalf("%v %s", err, back)
+	}
+}
+
+func TestMixedGroup(t *testing.T) {
+	in := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"notify-send fin"},{"type":"command","command":"\"/x/projview\" hook"}]}]}}`
+	out, err := Merge([]byte(in), exe, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "projview") || !strings.Contains(string(out), "notify-send fin") {
+		t.Fatalf("%s", out)
+	}
+	out, _ = Merge([]byte(in), exe, true)
+	stop := decode(t, out)["hooks"].(map[string]any)["Stop"].([]any)
+	if len(stop) != 2 || strings.Count(string(out), "projview") != len(Events) {
+		t.Fatalf("groupe mixte : %s", out)
+	}
+}
+
+func TestInvalidRefused(t *testing.T) {
+	for _, in := range []string{"{", "[]", `{"hooks":[]}`, `{"a":1} {"b":2}`, `{"hooks":{"Stop":{}}}`} {
+		if _, err := Merge([]byte(in), exe, true); err == nil {
+			t.Errorf("%q accepté", in)
+		}
+	}
+}
+
+func TestWriteBackupAndMode(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	orig := sample(t)
+	if err := os.WriteFile(path, orig, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := Merge(orig, exe, true)
+	now := time.Date(2026, 12, 11, 14, 5, 9, 0, time.UTC)
+	backup, err := Write(path, orig, out, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if backup != path+".bak-20261211-140509" {
+		t.Errorf("sauvegarde : %s", backup)
+	}
+	b, _ := os.ReadFile(backup)
+	st, _ := os.Stat(backup)
+	if string(b) != string(orig) || st.Mode().Perm() != 0o600 {
+		t.Errorf("sauvegarde incorrecte (%v)", st.Mode().Perm())
+	}
+	st, _ = os.Stat(path)
+	got, _ := os.ReadFile(path)
+	if string(got) != string(out) || st.Mode().Perm() != 0o644 {
+		t.Errorf("écriture incorrecte (%v)", st.Mode().Perm())
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 2 {
+		t.Errorf("fichiers restants : %d", len(entries))
+	}
+}
+
+func TestDiff(t *testing.T) {
+	a := "1\n2\n3\n4\n5\n6\n7\n8\n9\n"
+	b := "1\n2\n3\n4\nX\n6\n7\n8\n9\n10\n"
+	d := Diff("a", "b", a, b)
+	for _, want := range []string{"--- a\n+++ b\n", "-5\n+X\n", "+10\n", " 4\n"} {
+		if !strings.Contains(d, want) {
+			t.Errorf("différentiel sans %q :\n%s", want, d)
+		}
+	}
+	if Diff("a", "b", a, a) != "" {
+		t.Error("différentiel non vide pour deux textes égaux")
+	}
+}
