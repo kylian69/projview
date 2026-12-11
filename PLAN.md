@@ -163,6 +163,7 @@ Fini quand : la jauge suit la valeur de `/context` à quelques pour cent près, 
 - Commande `projview` : détection de la racine, du remote, de la stack (fichiers `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `*.tf`, `docker-compose.yml`, `Chart.yaml`, playbooks Ansible…), lecture du README et du `CLAUDE.md`.
 - Instantanés : à la commande, en début et fin de session (limités).
 - Rattachement des sessions aux projets.
+- Import de l'historique local : la commande `projview` importe les sessions passées du projet depuis `~/.claude/projects/` (ajout du 11/12/2026, D27).
 - Page Projet : en-tête, frise, treemap, sessions, cases à cocher.
 
 Fini quand : `projview` lancé dans `~/homelab_infra` crée la page du projet avec sa stack, sa frise et ses sessions passées ; un dépôt sans remote fonctionne aussi.
@@ -230,6 +231,10 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D22 | Barre d'état | `projview statusline` enveloppe la barre existante ; instantané toutes les 5 s au plus, sans file |
 | D23 | Rétention | événements gardés 30 jours ; alerte de contexte optionnelle, une par franchissement |
 | D24 | Écriture différée de la transcription | à Stop et PostCompact, le hook attend la fin d'écriture (1,2 s au plus) avant de lire |
+| D25 | Identité des projets | remote normalisé sans identifiants, sinon `machine:/chemin` ; racine la plus longue pour rattacher une session ; projets « non enregistrés » à part |
+| D26 | Instantanés | contenu borné à 256 Kio, 5 min par racine depuis le hook ; détail gardé dans le dernier instantané seulement |
+| D27 | Historique local | `projview` importe 90 jours / 200 sessions, avec le même état de lecture que le hook |
+| D28 | Page Projet | frise ECharts, avancement des cases, treemap d'activité sur une seule teinte |
 
 ## 6. Risques
 

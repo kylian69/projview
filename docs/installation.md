@@ -49,7 +49,7 @@ set -a; . ~/.config/projview/env; set +a
 cd ~/projview   # clone du dépôt sur la .27, pour les fichiers d'exemple
 
 curl -s "$PROJVIEW_URL/api/health"
-# {"db":"ok","schema":3,"status":"ok","version":"…"}
+# {"db":"ok","schema":4,"status":"ok","version":"…"}
 
 curl -s -o /dev/null -w '%{http_code}\n' -X POST -d @tests/fixtures/hooks/pre_tool_use.json "$PROJVIEW_URL/api/events"
 # 401
@@ -107,7 +107,12 @@ Chaque session affiche la jauge de contexte (comme `/context` : rapportée au se
 | `GET /api/sessions/{id}` | lecture | une session et les tâches de l'agent |
 | `GET /api/sessions/{id}/events?before=ID&limit=N` | lecture | fil d'événements, du plus récent au plus ancien |
 | `GET /api/sessions/{id}/usage` | lecture | courbe de consommation (un point par message API, 5 000 au plus, cumuls exacts) et compactions |
-| `GET /api/stream` | lecture | flux SSE : `hello`, `session`, `event`, battement toutes les 25 s |
+| `POST /api/projects` | écriture | enregistre un projet (enveloppe contenant un `projview:snapshot`) ; réponse `{"id"}` |
+| `GET /api/projects` | lecture | projets enregistrés et non enregistrés, avec stack, avancement et sessions actives |
+| `GET /api/projects/{id}` | lecture | un projet, ses racines et le dernier instantané détaillé de chacune |
+| `GET /api/projects/{id}/timeline` | lecture | commits (2 000 au plus), sessions (500 au plus) et points d'avancement |
+| `GET /api/projects/{id}/sessions?before=DATE&limit=N` | lecture | sessions du projet, des plus récentes aux plus anciennes |
+| `GET /api/stream` | lecture | flux SSE : `hello`, `session`, `event`, `project`, battement toutes les 25 s |
 | `POST /api/login`, `POST /api/logout` | libre | pose ou efface le cookie de l'interface |
 | `GET /` | libre | interface web |
 
@@ -155,6 +160,18 @@ projview install             # même différentiel, puis demande confirmation
 L'installation garde l'ordre et le contenu des clés existantes et ne touche pas aux autres hooks. Elle ajoute, pour chacun des 17 événements suivis, un hook `command` asynchrone `"<chemin>/projview" hook`, et la barre d'état `"<chemin>/projview" statusline` (`--no-statusline` pour ne pas y toucher). Une barre d'état déjà configurée est enveloppée : elle continue de s'afficher, et `uninstall` la remet telle quelle. Avant d'écrire, elle sauvegarde le fichier (`settings.json.bak-AAAAMMJJ-HHMMSS`, droits 600). Relancer `install` ne change rien ; après un déplacement du binaire, elle met le chemin à jour. `projview uninstall` retire uniquement les entrées de projview, avec la même procédure.
 
 Claude Code recharge normalement `settings.json` tout seul ; sinon, relancer les sessions ouvertes.
+
+### Enregistrer un projet
+
+```sh
+cd ~/homelab_infra
+projview --dry-run   # affiche le JSON qui serait envoyé et les sessions passées trouvées, n'envoie rien
+projview             # enregistre le projet, importe ses sessions passées, affiche l'adresse de sa page
+```
+
+`projview [--dry-run] [--no-history] [DOSSIER]` : sans dossier, le dossier courant. Un dépôt sans remote, ou un dossier hors Git, est accepté (clé `machine:/chemin`). La commande envoie : sujets des commits, intitulés des cases à cocher et des TODO, premier paragraphe du README, et, pour chaque session passée (90 jours, 200 au plus), son titre ou son premier prompt ; tout est masqué. Les hooks envoient ensuite un instantané au plus toutes les 5 min par dépôt (début et fin de session). Rien n'est envoyé pour un dossier exclu ni avec `PROJVIEW_DISABLE=1`.
+
+Pour essayer la commande contre un autre serveur (par exemple en local), utiliser un cache séparé : `XDG_CACHE_HOME=/tmp/essai projview …`. Sinon la consommation des sessions importées est marquée comme lue et ne partira plus vers le vrai serveur (D27).
 
 ### Fonctionnement et diagnostic
 

@@ -133,3 +133,29 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Décision : à `Stop` et `PostCompact`, le hook attend que la transcription ait grossi puis soit restée stable 300 ms, 1,2 s au plus, avant de la lire (`transcript.WaitWrites`). Le délai réseau de 2 s court après cette attente.
 - Raisons : les hooks sont asynchrones, l'attente ne ralentit pas la session ; elle reste bornée, et un message manqué est rattrapé au hook suivant.
 - Limite connue : juste après une compaction, la jauge affiche la taille du résumé (`postTokens`, par exemple 15 k), alors que `/context` compte aussi le prompt système, les outils et les fichiers rattachés (par exemple 38 k). Elle se recale au message suivant.
+
+## 2026-12-11 — Phase 3
+
+### D25 — Identité des projets et rattachement des sessions
+
+- Contexte : programmesenclair travaille dans des worktrees Claude Code (`.claude/worktrees/…/pipeline`, branche `pipeline/documents-par-sujet`) ; un même projet peut donc avoir plusieurs racines sur une machine, et plusieurs machines (phase 5).
+- Décision : la clé d'un projet est son remote normalisé (`origin`, sinon le premier) : schéma, `git@…:`, `.git` et **tout identifiant présent dans l'URL** retirés, hôte en minuscules (`github.com/kylian69/homelab_infra`). Sans remote, ou hors Git : `machine:/chemin`. Une racine = machine + `git rev-parse --show-toplevel` (worktree compris), avec sa branche. Une session est rattachée à la racine la plus longue de sa machine qui contient son `cwd` ; quand une racine apparaît, les sessions déjà connues dessous sont rattachées. Un projet vu seulement par les instantanés du hook est « non enregistré » (listé à part sur l'Accueil) ; la commande `projview` l'enregistre.
+- Raisons : la clé par remote réunit worktrees et machines sans configuration ; un dépôt local reste utilisable ; les dépôts de passage n'encombrent pas l'Accueil.
+
+### D26 — Contenu, limites et stockage des instantanés
+
+- Décision : l'instantané (`projview:snapshot`, même enveloppe et même file que les hooks, D20) contient le dernier commit, le nombre de commits, les derniers commits (100 depuis le hook, 500 depuis la commande, sujet masqué), les fichiers suivis regroupés par dossier (3 niveaux, 300 dossiers, avec les modifications des 30 derniers jours), les langages par extension (sans Markdown, JSON ni TOML), la stack par indices fixes (sans rien exécuter), le premier paragraphe du README, la présence de `CLAUDE.md`, les cases `- [ ]` / `- [x]` des `.md` (suivis et non ignorés, plans d'abord, 100 fichiers et 1 000 cases), les TODO/FIXME en commentaire (total et 30 premiers). Plafond de 256 Kio : on retire d'abord les commits, puis les dossiers profonds. Délais : 1,5 s dans le hook (résultat partiel signalé), 10 s pour la commande. Le hook en envoie un au plus toutes les 5 min par racine, à `SessionStart`, `Stop` et `SessionEnd`, seulement dans un dépôt Git. Tous les textes sont masqués au client et revalidés au serveur.
+- Stockage : un instantané identique au précédent de la même racine depuis moins d'une heure le remplace au lieu de s'ajouter ; seul le dernier de chaque racine garde son détail (JSON), les anciens ne gardent que les compteurs qui tracent l'avancement. Les commits sont dédoublonnés par projet (`UNIQUE(project_id, hash)`).
+- Raisons : base bornée malgré un instantané toutes les 5 min ; ce qui sort de la machine se vérifie avec `projview --dry-run`.
+
+### D27 — Import de l'historique local des sessions
+
+- Contexte : le critère de la phase 3 demande « ses sessions passées », alors que le serveur ne connaît que les sessions vues depuis l'installation des hooks.
+- Décision : `projview` lit `~/.claude/projects/*/*.jsonl` (premier niveau seulement, 90 jours, 200 sessions au plus) et garde les transcriptions dont le `cwd` est sous la racine ou l'un de ses worktrees. Par session : un événement `projview:history` (identifiant, `cwd`, début, fin, modèle, version, branche, titre = ligne `ai-title` de Claude Code, sinon premier prompt de 120 caractères masqué), puis toute sa consommation par le même `transcript.Reader` et le même état de lecture que le hook : rien n'est compté deux fois, et une session ouverte (verrouillée par un hook) est laissée au hook. Au serveur, une session importée est créée fermée ; une session déjà connue n'est pas écrasée, seuls ses champs vides sont complétés.
+- Raisons : la frise et le coût d'un projet couvrent son passé récent dès le premier lancement, sans double comptage.
+- Précaution : l'état de lecture est partagé avec le hook (`~/.cache/projview/transcripts/`). Un essai contre un autre serveur doit utiliser un cache séparé (`XDG_CACHE_HOME`), sinon la consommation lue part vers ce serveur et non vers le vrai.
+
+### D28 — Frise et carte du dépôt
+
+- Décision : page Projet avec une frise ECharts à deux couloirs (commits en points, sessions en barres du début à la fin qui ouvrent la session, trois rangées au plus quand elles se chevauchent), zoom au doigt et vue en tableau ; l'avancement des cases (barre globale, détail par fichier et section, courbe du pourcentage dès deux instantanés différents, sur un graphique séparé) ; une carte du dépôt en treemap (surface = nombre de fichiers, couleur = modifications des 30 derniers jours sur une seule teinte bleue, du clair au foncé en mode clair et inversement en mode sombre, avec légende et tableau, navigation par dossier). Couleurs catégorielles dans l'ordre fixe de la palette validée (bleu, orange, aqua, jaune ; « Autres » en gris), vérifiées avec le validateur de la skill dataviz en clair et en sombre.
+- Raisons : lisible sur téléphone ; l'identité ne repose jamais sur la couleur seule (couloirs nommés, légendes, tableaux).
