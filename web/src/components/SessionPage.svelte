@@ -16,6 +16,7 @@
     timeAgo,
   } from '../lib/format.js';
   import { live, onLiveEvent } from '../lib/live.svelte.js';
+  import { projectHref } from '../lib/router.js';
   import { mergeEvents, oldestId, touchesTasks } from '../lib/sessions.js';
   import { formatCost, formatPct, formatTokens, resetLabel, statusOf } from '../lib/usage.js';
 
@@ -96,7 +97,14 @@
   const taskIcon = (s) => (s === 'completed' ? '✓' : s === 'in_progress' ? '▶' : '○');
 </script>
 
-<a class="back" href="#/">← Sessions</a>
+<nav class="crumbs">
+  <a class="back" href="#/">← Accueil</a>
+  {#if session?.project_id}
+    <a class="back" href={projectHref(session.project_id)}>
+      Projet {session.project_name || ''}
+    </a>
+  {/if}
+</nav>
 
 {#if error && !session}
   <p class="card">Session introuvable ({error}).</p>
@@ -105,7 +113,7 @@
 {:else}
   <header class="card head tone-{state}">
     <div class="title">
-      <h2>{folderName(session.cwd)}</h2>
+      <h2>{session.title || folderName(session.cwd)}</h2>
       <span class="muted small mono">{shortId(session.id)}</span>
     </div>
     <StateBadge {state} large />
@@ -236,9 +244,14 @@
 {/if}
 
 <style>
+  .crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.2rem;
+    margin-bottom: 0.75rem;
+  }
   .back {
     display: inline-block;
-    margin-bottom: 0.75rem;
     text-decoration: none;
   }
   section,

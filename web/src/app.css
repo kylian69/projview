@@ -18,6 +18,16 @@
   --muted-bg: #eceef2;
   --muted-fg: #4b5260;
   --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-other: #a3a9b3;
+  /* Rampe séquentielle bleue (activité de la carte du dépôt), de « rien » à « beaucoup ». */
+  --seq-0: #eceef2;
+  --seq-1: #b6d5f8;
+  --seq-2: #84b9f3;
+  --seq-3: #338ced;
+  --seq-4: #1757ac;
   --gauge-ok: #1f8a4c;
   --gauge-warn: #e08a00;
   --gauge-high: #c9302c;
@@ -49,6 +59,15 @@
     --muted-bg: #262a31;
     --muted-fg: #b6bcc6;
     --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-other: #5d6470;
+    --seq-0: #262a31;
+    --seq-1: #0f4a96;
+    --seq-2: #1b64be;
+    --seq-3: #338ced;
+    --seq-4: #84b9f3;
     --gauge-ok: #3fbf72;
     --gauge-warn: #f0a52a;
     --gauge-high: #f0605b;
@@ -94,4 +113,35 @@ code,
 
 .small {
   font-size: 0.85rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  background: var(--muted-bg);
+  color: var(--muted-fg);
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+  font-size: 0.78rem;
+}
+
+.bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--gauge-track);
+  overflow: hidden;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--series-1);
 }

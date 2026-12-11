@@ -128,7 +128,8 @@ func runProject(args []string) int {
 		fmt.Printf("  TODO        %d\n", s.TodoCount)
 	}
 	if !*noHistory {
-		fmt.Printf("  historique  %d sessions passées importées (%d messages)\n", imported, msgs)
+		fmt.Printf("  historique  %s (%s)\n", plural(imported, "session passée importée", "sessions passées importées"),
+			plural(msgs, "message", "messages"))
 	}
 	if s.Partial {
 		fmt.Println("  (instantané partiel : dépôt très gros ou délai dépassé)")
@@ -228,8 +229,15 @@ func importHistory(o hook.Options, sessions []history.Session) (int, int, error)
 		CompactWindow: transcript.CompactWindow(os.Getenv, settingsPath()),
 	}
 	msgs := 0
+	// La progression ne se réécrit sur place que dans un terminal.
+	tty := false
+	if fi, err := os.Stderr.Stat(); err == nil {
+		tty = fi.Mode()&os.ModeCharDevice != 0
+	}
 	for i, h := range sessions {
-		fmt.Fprintf(os.Stderr, "\rconsommation des sessions passées : %d / %d", i+1, len(sessions))
+		if tty {
+			fmt.Fprintf(os.Stderr, "\rconsommation des sessions passées : %d / %d", i+1, len(sessions))
+		}
 		for range 1000 {
 			res, err := rd.Read(h.SessionID, h.Path, h.Cwd)
 			if errors.Is(err, transcript.ErrLocked) {
@@ -269,6 +277,16 @@ func importHistory(o hook.Options, sessions []history.Session) (int, int, error)
 			}
 		}
 	}
-	fmt.Fprintln(os.Stderr)
+	if tty {
+		fmt.Fprintln(os.Stderr)
+	}
 	return len(sessions), msgs, nil
+}
+
+// plural écrit « 1 message », « 2 messages ».
+func plural(n int, one, many string) string {
+	if n > 1 {
+		return fmt.Sprintf("%d %s", n, many)
+	}
+	return fmt.Sprintf("%d %s", n, one)
 }

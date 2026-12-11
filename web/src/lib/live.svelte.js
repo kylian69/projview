@@ -10,6 +10,9 @@ export const live = $state({
   auth: 'unknown',
   error: '',
   loaded: false,
+  /** @type {any[]} */
+  projects: [],
+  projectsLoaded: false,
 });
 
 /** @type {Set<(e: any) => void>} */
@@ -48,6 +51,24 @@ export async function refresh() {
   }
 }
 
+export async function refreshProjects() {
+  try {
+    const r = await api('/api/projects');
+    live.projects = r.projects;
+    live.projectsLoaded = true;
+  } catch (e) {
+    if (e instanceof AuthError) live.auth = 'needed';
+  }
+}
+
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let projectTimer;
+/** Regroupe les rafales d'instantanés (plusieurs racines, import). */
+function refreshProjectsSoon() {
+  clearTimeout(projectTimer);
+  projectTimer = setTimeout(refreshProjects, 800);
+}
+
 /** @type {EventSource | undefined} */
 let es;
 
@@ -57,10 +78,20 @@ export function connect() {
   es.addEventListener('hello', () => {
     live.connected = true;
     refresh();
+    refreshProjects();
     emit({ type: 'resync' });
   });
+  es.addEventListener('project', (m) => {
+    const p = JSON.parse(m.data);
+    refreshProjectsSoon();
+    emit({ type: 'project', id: p.id });
+  });
   es.addEventListener('session', (m) => {
-    live.sessions = upsertSession(live.sessions, JSON.parse(m.data));
+    const s = JSON.parse(m.data);
+    const before = live.sessions.find((x) => x.id === s.id);
+    live.sessions = upsertSession(live.sessions, s);
+    // Une session nouvellement rattachée peut faire apparaître un projet.
+    if (s.project_id && before?.project_id !== s.project_id) refreshProjectsSoon();
   });
   es.addEventListener('event', (m) => emit(JSON.parse(m.data)));
   es.onerror = () => {

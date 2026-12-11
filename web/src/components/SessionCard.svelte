@@ -7,7 +7,10 @@
   /** @type {{ session: any, now: number }} */
   let { session, now } = $props();
   const state = $derived(effectiveState(session, now));
-  const task = $derived(session.current_task || session.last_prompt);
+  const task = $derived(session.current_task || session.title || session.last_prompt);
+  const folder = $derived(folderName(session.cwd));
+  // Le nom du projet d'abord ; le dossier seulement s'il apporte quelque chose.
+  const name = $derived(session.project_name || folder);
 </script>
 
 <a class="card session tone-{state}" href={sessionHref(session.id)}>
@@ -16,9 +19,11 @@
     <span class="muted small">{timeAgo(session.last_event_at, now)}</span>
   </div>
   <div class="title">
-    <strong>{folderName(session.cwd)}</strong>
+    <strong>{name}</strong>
     <span class="muted small">
-      {session.machine}{session.model ? ' · ' + modelName(session.model) : ''}
+      {name !== folder ? folder + ' · ' : ''}{session.machine}{session.model
+        ? ' · ' + modelName(session.model)
+        : ''}
     </span>
   </div>
   {#if state === 'waiting'}

@@ -2,9 +2,10 @@
   import { onMount } from 'svelte';
   import Home from './components/Home.svelte';
   import Login from './components/Login.svelte';
+  import ProjectPage from './components/ProjectPage.svelte';
   import SessionPage from './components/SessionPage.svelte';
   import { logout } from './lib/api.js';
-  import { connect, disconnect, live, refresh } from './lib/live.svelte.js';
+  import { connect, disconnect, live, refresh, refreshProjects } from './lib/live.svelte.js';
   import { parseHash } from './lib/router.js';
   import { todoCount } from './lib/sessions.js';
 
@@ -14,7 +15,10 @@
 
   async function start() {
     await refresh();
-    if (live.auth === 'ok') connect();
+    if (live.auth === 'ok') {
+      refreshProjects();
+      connect();
+    }
   }
 
   async function signOut() {
@@ -22,6 +26,8 @@
     await logout();
     live.auth = 'needed';
     live.sessions = [];
+    live.projects = [];
+    live.projectsLoaded = false;
   }
 
   onMount(() => {
@@ -61,6 +67,10 @@
   {:else if route.page === 'session'}
     {#key route.id}
       <SessionPage id={route.id} {now} />
+    {/key}
+  {:else if route.page === 'project'}
+    {#key route.id}
+      <ProjectPage id={route.id} {now} />
     {/key}
   {:else}
     <Home {now} />
