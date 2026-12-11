@@ -1,0 +1,208 @@
+# projview — plan du projet
+
+Version 1 du plan, 11 décembre 2026. Nom de travail : `projview` (à changer si besoin).
+
+## 1. Objectif
+
+Voir, depuis un navigateur (PC ou téléphone), pour n'importe quel projet :
+
+- **le projet lui-même** : ce que c'est, sa stack, son état et sa progression dans le temps, sous forme graphique ;
+- **les sessions Claude Code qui travaillent dessus, en direct** : la tâche en cours, la liste de tâches de l'agent, le dernier outil utilisé, le remplissage du contexte, la consommation de tokens ;
+- **les moments où il faut agir** : une permission à accorder, une question posée, une session terminée ou en erreur, avec une alerte Discord.
+
+Contraintes :
+
+- fonctionner pour tous les projets, sans configuration propre à chacun ;
+- serveur central sur le homelab, plusieurs machines émettrices (d'abord la VM Claude-Code V2 `.27`, ensuite le poste) ;
+- ne jamais ralentir ni bloquer une session Claude Code, même si le serveur est éteint ;
+- accessible seulement depuis le réseau local et Tailscale.
+
+Hors périmètre : les conversations de l'app Claude (web, mobile, desktop) qui ne passent pas par Claude Code. Elles ne sont pas accessibles en local.
+
+## 2. D'où viennent les données
+
+| Source | Ce qu'elle fournit | Comment |
+| --- | --- | --- |
+| Hooks Claude Code | début et fin de session, prompt envoyé, chaque outil (avant, après, échec), permission demandée, notification (attente d'entrée, permission, tâche finie), tâche créée ou terminée, sous-agents, compaction, erreur d'API | Script `projview-hook` appelé en hook `command` avec `"async": true`, qui lit le JSON sur stdin et l'envoie au serveur |
+| Barre d'état (statusline) | modèle, pourcentage de contexte utilisé, tokens du contexte, coût de la session | Script `projview-statusline` : affiche la ligne habituelle et envoie les valeurs au serveur en arrière-plan, au plus une fois toutes les 5 s |
+| Transcription de session (`transcript_path`, fichier JSONL) | messages, tokens par message, appels d'outils détaillés | Lu par morceaux par le script de hook, à partir du dernier décalage connu |
+| Le dépôt du projet | racine Git, remote, branche, commits, fichiers, stack, README, `CLAUDE.md`, cases à cocher et TODO | Commande `projview` et script de hook (instantané limité à un toutes les 5 min par projet) |
+| Claude en mode non interactif (`claude -p`) | interprétation : phase du projet, jalons, avancement estimé, prochaines étapes | Commande `projview analyse`, lancée à la main ou en fin de session |
+
+Points de vigilance :
+
+- Le format des fichiers JSONL de transcription n'est pas documenté et peut changer. L'analyseur doit être défensif (champ inconnu ignoré, jamais d'erreur bloquante) et testé sur des fichiers d'exemple.
+- `claude -p` lancé par projview déclenche lui-même les hooks : la variable `PROJVIEW_DISABLE=1` doit faire ignorer ces sessions.
+- Les hooks HTTP natifs existent, mais ils sont synchrones et ajouteraient de la latence à chaque appel d'outil. On garde des hooks `command` asynchrones. Seule exception, la phase 6 (répondre aux permissions à distance).
+
+## 3. Architecture
+
+```
+ Machine émettrice (VM .27, puis poste)            Homelab (serveur central)
+ ┌───────────────────────────────────┐          ┌──────────────────────────────┐
+ │ Claude Code                       │          │ projview-server (Docker)     │
+ │  ├─ hooks ──► projview-hook ──────┼── HTTPS ─►  API d'ingestion (jeton)     │
+ │  └─ statusline ► projview-statusl.│  ou HTTP │  SQLite                      │
+ │                                   │  sur LAN │  Flux temps réel (SSE)       │
+ │ projview (CLI) dans un dossier ───┼──────────►  Interface web               │
+ │                                   │          │  Alertes Discord (webhook)   │
+ │ File d'attente locale si le       │          └──────────────────────────────┘
+ │ serveur ne répond pas             │                     ▲
+ └───────────────────────────────────┘                     │ navigateur
+                                                     PC, téléphone (LAN, Tailscale)
+```
+
+### Composants
+
+1. **projview-server** : API, base, interface web et alertes, dans un seul conteneur.
+   - Proposition : Python 3.12, FastAPI, SQLite (mode WAL), Server-Sent Events pour le direct.
+   - Interface : Svelte + Vite, compilée dans l'image. Graphiques avec ECharts.
+2. **projview-hook** : petit script, sans dépendance au-delà de Python standard (ou `curl` et `jq`).
+   - Lit le JSON du hook, ajoute machine, utilisateur et horodatage, masque les secrets, envoie au serveur (délai max 2 s).
+   - Si l'envoi échoue : écrit l'événement dans `~/.cache/projview/queue/`, renvoyé au prochain appel.
+   - Sur `Stop`, `PostToolUse` et `SessionEnd` : lit la suite de la transcription et envoie les tokens et messages.
+   - Sort toujours avec le code 0.
+3. **projview-statusline** : enveloppe la barre d'état existante, avec envoi limité dans le temps.
+4. **projview (CLI)** :
+   - `projview` : détecte le projet du dossier courant, l'enregistre, envoie un instantané, affiche l'URL de sa page.
+   - `projview install` : installe hooks et barre d'état dans `~/.claude/settings.json`, avec sauvegarde du fichier et fusion propre (ne jamais écraser une configuration existante).
+   - `projview analyse` : lance l'interprétation par `claude -p`.
+   - `projview status` : santé de la file d'attente et de la connexion au serveur.
+
+### Identité d'un projet
+
+- Clé : l'URL du remote Git normalisée (`github.com/kylian69/homelab_infra`). Sans remote : chemin absolu + nom de la machine.
+- Une session est rattachée au projet dont la racine contient son `cwd`. Une session lancée hors d'un projet connu crée un projet « non enregistré », visible dans une liste à part.
+- Le même dépôt sur deux machines est un seul projet. Les sessions affichent la machine d'origine.
+
+### Modèle de données (première version)
+
+- `projects` : id, clé, nom, racine(s) par machine, stack détectée, date d'enregistrement.
+- `snapshots` : projet, date, branche, dernier commit, nombre de commits, fichiers par dossier, cases cochées / total, TODO.
+- `sessions` : id Claude, projet, machine, modèle, mode de permission, début, fin, état, dernier événement.
+- `events` : session, type, horodatage, outil, résumé, contenu masqué (JSON).
+- `tasks` : session, intitulé, état (créée, en cours, terminée).
+- `usage` : session, horodatage, pourcentage de contexte, tokens d'entrée, de sortie et de cache, coût.
+- `analyses` : projet, date, phase, jalons, avancement estimé, résumé, prochaines étapes (JSON produit par `claude -p`).
+- `alerts` : session, type, date d'envoi, date de prise en compte.
+
+### États d'une session
+
+| État | Déclencheur |
+| --- | --- |
+| Travaille | `UserPromptSubmit`, `PreToolUse`, `PostToolUse` |
+| Attend ton action | `Notification` (`permission_prompt`, `agent_needs_input`, `idle_prompt`, `elicitation_dialog`) ou `PermissionRequest` |
+| Tour terminé | `Stop` |
+| En erreur | `StopFailure`, `PostToolUseFailure` répétés |
+| Fermée | `SessionEnd` |
+| Silencieuse | aucun événement depuis 30 min sans `SessionEnd` |
+
+### Interface
+
+1. **Accueil** : cartes des projets (avancement, dernière activité), bandeau des sessions actives, compteur « à traiter » en tête.
+2. **Projet** :
+   - en-tête : nom, stack, branche, machines ;
+   - frise : commits, sessions et jalons sur le même axe du temps ;
+   - avancement : jalons de l'analyse et cases à cocher des fichiers de plan ;
+   - carte du dépôt : treemap par dossier, colorée par activité récente ;
+   - sessions du projet, en cours et passées.
+3. **Session** : état en grand, tâche en cours, liste des tâches de l'agent, fil des événements en direct, jauge de contexte, tokens et coût, fichiers modifiés.
+4. Interface pensée d'abord pour le téléphone : une colonne, gros indicateurs d'état.
+
+### Alertes
+
+- Discord, par webhook, dans un salon dédié : « Session X sur projet Y attend ta permission pour : Bash `…` ».
+- Une alerte par attente, pas de répétition tant que l'état ne change pas. Lien direct vers la page de la session.
+
+### Sécurité
+
+- Écoute seulement sur le réseau local ; accès extérieur par Tailscale. Pas d'exposition Cloudflare en V1.
+- Jeton d'écriture partagé (en-tête `Authorization: Bearer`), stocké dans Vault, fourni aux machines par variable d'environnement `PROJVIEW_TOKEN`. La lecture de l'interface est protégée par un second jeton ou un mot de passe simple.
+- Masquage avant envoi et à l'ingestion : jetons GitHub, clés API, `Authorization:`, `password=`, contenus de fichiers `.env`, clés privées.
+- Liste de dossiers exclus (`~/.config/projview/exclude`) : aucune donnée envoyée pour les sessions lancées dessous.
+- Pas de contenu complet de fichiers dans la base : chemins, résumés et diffs tronqués seulement.
+- Rétention : événements détaillés 30 jours, agrégats conservés.
+
+## 4. Phases
+
+Chaque phase se termine par une démonstration et la validation de Kylian avant la suivante.
+
+### Phase 0 — Socle
+
+- Dépôt structuré : `server/`, `web/`, `client/` (hook, statusline, CLI), `docs/`, `tests/`.
+- `docker-compose.yml` du serveur, volume pour SQLite, `healthcheck`.
+- API d'ingestion `POST /api/events` avec jeton, `GET /api/health`.
+- Schéma de base et migrations.
+- Lint, tests, CI GitHub Actions.
+- `docs/decisions.md` (décisions d'architecture) et `docs/installation.md`.
+
+Fini quand : le conteneur tourne sur l'hôte choisi, un `curl` avec jeton enregistre un événement, sans jeton il est refusé, la CI est verte.
+
+### Phase 1 — Sessions en direct
+
+- `projview-hook` avec file d'attente locale et masquage.
+- `projview install` (fusion sûre de `~/.claude/settings.json`, sauvegarde préalable).
+- Machine d'états des sessions, flux SSE.
+- Pages Accueil (sessions) et Session (fil d'événements, tâche en cours, tâches de l'agent).
+- Alertes Discord sur « attend ton action ».
+
+Fini quand : une session lancée sur la VM .27 apparaît en moins de 2 s ; une demande de permission passe la session en « Attend ton action » et envoie une alerte Discord ; serveur coupé, la session Claude Code continue normalement et les événements arrivent au redémarrage.
+
+### Phase 2 — Contexte et consommation
+
+- `projview-statusline` (enveloppe de la barre existante).
+- Lecture incrémentale des transcriptions : tokens par message, appels d'outils.
+- Jauge de contexte, courbe de tokens par session, coût.
+- Alerte optionnelle au-delà de 80 % de contexte.
+
+Fini quand : la jauge suit la valeur de `/context` à quelques pour cent près, et la courbe de tokens est cohérente avec la session.
+
+### Phase 3 — Projets
+
+- Commande `projview` : détection de la racine, du remote, de la stack (fichiers `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `*.tf`, `docker-compose.yml`, `Chart.yaml`, playbooks Ansible…), lecture du README et du `CLAUDE.md`.
+- Instantanés : à la commande, en début et fin de session (limités).
+- Rattachement des sessions aux projets.
+- Page Projet : en-tête, frise, treemap, sessions, cases à cocher.
+
+Fini quand : `projview` lancé dans `~/homelab_infra` crée la page du projet avec sa stack, sa frise et ses sessions passées ; un dépôt sans remote fonctionne aussi.
+
+### Phase 4 — Interprétation
+
+- `projview analyse` : prompt envoyé à `claude -p` avec README, `CLAUDE.md`, fichiers de plan, derniers commits et résumé des dernières sessions ; réponse en JSON validé par un schéma (phase, jalons avec état, avancement estimé, risques, prochaines étapes).
+- Historique des analyses, comparaison avec la précédente.
+- Option : analyse automatique à `SessionEnd`, au plus une par jour et par projet.
+- Aucune session lancée par `projview analyse` ne remonte dans le tableau de bord.
+
+Fini quand : sur deux projets différents (par ex. `homelab_infra` et StellarStack), l'analyse donne des jalons crédibles, relus par Kylian.
+
+### Phase 5 — Poste de travail et multi-machine
+
+- Installation du client sur le poste (selon son système).
+- Même projet vu depuis deux machines.
+- Accès Tailscale depuis le téléphone vérifié.
+
+Fini quand : une session sur le poste et une sur la VM, dans le même dépôt, apparaissent dans le même projet avec leur machine.
+
+### Phase 6 — Optionnelle : agir depuis le tableau de bord
+
+- Hook `PermissionRequest` en HTTP synchrone : la demande s'affiche dans l'interface avec Autoriser / Refuser ; sans réponse sous le délai, Claude Code reprend la main normalement.
+- Désactivée par défaut, activable par projet. À décider après la phase 5, car elle donne au serveur le pouvoir d'autoriser des commandes.
+
+## 5. Décisions à valider avant de commencer
+
+| # | Sujet | Proposition |
+| --- | --- | --- |
+| D1 | Langage du serveur | Python 3.12 + FastAPI |
+| D2 | Interface | Svelte + Vite, ECharts |
+| D3 | Base | SQLite (passage à PostgreSQL seulement si besoin) |
+| D4 | Hôte du serveur | VM 104 « Docker » (pve3), qui porte déjà les services ; sinon la VM .27 |
+| D5 | Accès | LAN + Tailscale, pas de Cloudflare en V1 |
+| D6 | Hooks | `command` asynchrones, pas de hooks HTTP sauf phase 6 |
+| D7 | Nom | `projview` |
+
+## 6. Risques
+
+- Format des transcriptions qui change avec une mise à jour de Claude Code → analyseur défensif, tests sur fichiers d'exemple, version de Claude Code enregistrée avec chaque session.
+- Fuite de secrets ou de code du travail → masquage, dossiers exclus, pas de contenu complet.
+- Bruit d'alertes → une alerte par changement d'état, réglages par type.
+- Coût de l'analyse par `claude -p` → déclenchement manuel par défaut, limité à une par jour et par projet en automatique.

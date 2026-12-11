@@ -1,0 +1,34 @@
+# projview — consignes pour Claude Code
+
+Le projet est décrit dans `PLAN.md`. Le lire en entier avant toute action.
+
+## Façon de travailler
+
+- Une phase à la fois, dans l'ordre de `PLAN.md`. Commencer chaque phase en mode plan, présenter le plan détaillé, attendre l'accord de Kylian avant de coder.
+- À la fin de chaque phase : démonstration des critères « Fini quand », mise à jour de `docs/avancement.md` (cases cochées, date), commit, puis arrêt. Ne pas enchaîner sur la phase suivante sans accord.
+- Une décision d'architecture nouvelle ou modifiée va dans `docs/decisions.md` (date, contexte, choix, raison).
+- Si une hypothèse du plan s'avère fausse (format d'un hook, champ absent, limite de Claude Code), le dire et proposer une correction du plan plutôt que la contourner en silence.
+- Vérifier la documentation de Claude Code (hooks, statusline) plutôt que supposer un format : https://code.claude.com/docs/en/hooks et https://code.claude.com/docs/en/statusline
+
+## Règles impératives
+
+- Les scripts appelés par Claude Code (`projview-hook`, `projview-statusline`) ne doivent jamais bloquer ni faire échouer une session : code de sortie 0 en toutes circonstances, délai réseau de 2 s maximum, aucune exception non rattrapée.
+- Ne jamais écraser `~/.claude/settings.json` : sauvegarde horodatée, fusion des clés existantes, affichage du différentiel et confirmation de Kylian avant écriture.
+- Ignorer tout événement quand `PROJVIEW_DISABLE=1` (sessions lancées par `projview analyse`).
+- Aucun secret dans le dépôt, les logs ou la base. Le jeton vient de la variable `PROJVIEW_TOKEN`. Fournir un `.env.example` sans valeurs.
+- Masquer les secrets avant envoi (client) et à l'ingestion (serveur), avec tests.
+- Ne rien envoyer pour un dossier listé dans `~/.config/projview/exclude`.
+- Le serveur n'écoute pas sur Internet. Pas de tunnel ni d'exposition publique sans demande explicite.
+
+## Environnement
+
+- Exécution : VM Claude-Code V2 (192.168.1.27), compte `homelab` sans sudo. Installer les outils dans l'espace utilisateur (`pipx`, `uv`, `npm` local).
+- Serveur : conteneur Docker sur l'hôte choisi en D4 (voir `PLAN.md`), déployé avec `docker compose`.
+- Secrets : HashiCorp Vault du homelab (192.168.1.201). Ne pas écrire dans Vault sans accord.
+
+## Qualité
+
+- Tests : `pytest` côté serveur et client, avec des fichiers d'exemple de hooks et de transcriptions dans `tests/fixtures/` (anonymisés).
+- Lint et formatage : `ruff` (Python), `eslint` + `prettier` (web).
+- CI GitHub Actions : lint, tests, construction de l'image.
+- Messages de commit en français, à l'impératif, courts.
