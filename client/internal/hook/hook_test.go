@@ -15,6 +15,7 @@ import (
 
 	"github.com/kylian69/projview/client/internal/config"
 	"github.com/kylian69/projview/client/internal/queue"
+	"github.com/kylian69/projview/client/internal/transcript"
 	"github.com/kylian69/projview/internal/hookdata"
 )
 
@@ -243,5 +244,77 @@ func TestFlush(t *testing.T) {
 	o.Cfg.URL = srv.URL
 	if n, err := Flush(t.Context(), o); err != nil || n != 1 || o.Queue.Len() != 0 || len(fs.all()) != 3 {
 		t.Fatalf("n=%d err=%v file=%d reçus=%d", n, err, o.Queue.Len(), len(fs.all()))
+	}
+}
+
+// transcriptCopy copie la transcription de fixture et renvoie son chemin.
+func transcriptCopy(t *testing.T) string {
+	t.Helper()
+	const sid = "00000000-0000-4000-8000-000000000020"
+	src := filepath.Join("..", "..", "..", "tests", "fixtures", "transcripts", sid+".jsonl")
+	b, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), sid+".jsonl")
+	if err := os.WriteFile(p, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func countTypes(envs []hookdata.Envelope) map[string]int {
+	n := map[string]int{}
+	for _, e := range envs {
+		var m map[string]any
+		_ = json.Unmarshal(e.Event, &m)
+		n[m["hook_event_name"].(string)]++
+	}
+	return n
+}
+
+func TestHookSendsTranscriptUsage(t *testing.T) {
+	fs := &fakeServer{}
+	srv := httptest.NewServer(fs)
+	defer srv.Close()
+	o := opts(t, srv.URL)
+	o.Transcripts = &transcript.Reader{Dir: filepath.Join(t.TempDir(), "tr")}
+	p := transcriptCopy(t)
+	ev := `{"session_id":"00000000-0000-4000-8000-000000000020","hook_event_name":"Stop","cwd":"/home/dev/p","transcript_path":"` + p + `"}`
+	Run(strings.NewReader(ev), o)
+	n := countTypes(fs.all())
+	if n["Stop"] != 1 || n["projview:usage"] != 8 || n["projview:compact"] != 1 {
+		t.Fatalf("envoyés : %v", n)
+	}
+	// Second appel : seulement le nouvel événement.
+	Run(strings.NewReader(strings.Replace(ev, "Stop", "UserPromptSubmit", 1)), o)
+	n = countTypes(fs.all())
+	if n["projview:usage"] != 8 || n["UserPromptSubmit"] != 1 {
+		t.Fatalf("relecture : %v", n)
+	}
+	// Événement qui ne déclenche pas de lecture.
+	Run(strings.NewReader(strings.Replace(ev, "Stop", "PreToolUse", 1)), o)
+	if n := countTypes(fs.all()); len(fs.all()) != 12 {
+		t.Fatalf("PreToolUse : %v", n)
+	}
+}
+
+func TestHookTranscriptQueuedWhenDown(t *testing.T) {
+	o := opts(t, deadURL(t))
+	o.Transcripts = &transcript.Reader{Dir: filepath.Join(t.TempDir(), "tr")}
+	p := transcriptCopy(t)
+	ev := `{"session_id":"00000000-0000-4000-8000-000000000020","hook_event_name":"Stop","cwd":"/home/dev/p","transcript_path":"` + p + `"}`
+	Run(strings.NewReader(ev), o)
+	if o.Queue.Len() != 10 {
+		t.Fatalf("file : %d", o.Queue.Len())
+	}
+	fs := &fakeServer{}
+	srv := httptest.NewServer(fs)
+	defer srv.Close()
+	o.Cfg.URL = srv.URL
+	Run(strings.NewReader(strings.Replace(ev, "Stop", "PostToolUse", 1)), o)
+	n := countTypes(fs.all())
+	if n["projview:usage"] != 8 || n["Stop"] != 1 || n["PostToolUse"] != 1 || o.Queue.Len() != 0 {
+		t.Fatalf("après reprise : %v, file %d", n, o.Queue.Len())
 	}
 }

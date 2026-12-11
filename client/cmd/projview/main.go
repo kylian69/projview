@@ -29,6 +29,7 @@ import (
 	"github.com/kylian69/projview/client/internal/hook"
 	"github.com/kylian69/projview/client/internal/queue"
 	"github.com/kylian69/projview/client/internal/settings"
+	"github.com/kylian69/projview/client/internal/transcript"
 )
 
 // version est fixée à la compilation : -ldflags "-X main.version=…".
@@ -87,7 +88,12 @@ func runHook() {
 	if os.Getenv("PROJVIEW_DISABLE") == "1" {
 		return
 	}
-	hook.Run(os.Stdin, options(config.Load()))
+	o := options(config.Load())
+	o.Transcripts = &transcript.Reader{
+		Dir:           filepath.Join(cacheDir(), "transcripts"),
+		CompactWindow: transcript.CompactWindow(os.Getenv, settingsPath()),
+	}
+	hook.Run(os.Stdin, o)
 }
 
 func settingsPath() string {

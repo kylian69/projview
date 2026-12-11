@@ -21,6 +21,7 @@ import (
 
 	"github.com/kylian69/projview/client/internal/config"
 	"github.com/kylian69/projview/client/internal/queue"
+	"github.com/kylian69/projview/client/internal/transcript"
 	"github.com/kylian69/projview/internal/hookdata"
 )
 
@@ -44,6 +45,16 @@ type Options struct {
 	Now    func() time.Time
 	Getenv func(string) string
 	Budget time.Duration
+	// Transcripts lit la consommation dans les transcriptions ; nil pour ne
+	// pas les lire.
+	Transcripts *transcript.Reader
+}
+
+// readTriggers sont les événements après lesquels la transcription est relue.
+var readTriggers = map[string]bool{
+	"SessionStart": true, "UserPromptSubmit": true, "PostToolUse": true,
+	"Stop": true, "SubagentStop": true, "PreCompact": true, "PostCompact": true,
+	"SessionEnd": true,
 }
 
 func (o *Options) defaults() {
@@ -102,33 +113,74 @@ func Run(stdin io.Reader, o Options) {
 	if o.Cfg.Excluded(cwd) {
 		return
 	}
-	env, err := json.Marshal(hookdata.Envelope{
-		UID: newUID(), Machine: o.Cfg.Machine, User: o.Cfg.User,
-		SentAt: start.UTC().Format("2006-01-02T15:04:05.000Z07:00"), Event: data,
-	})
+	sentAt := start.UTC().Format("2006-01-02T15:04:05.000Z07:00")
+	env, err := o.envelope(sentAt, data)
 	if err != nil {
 		o.Log.Printf("enveloppe : %v", err)
 		return
 	}
-	if err := Deliver(ctx, o, env); err != nil {
+	batch := [][]byte{env}
+	var res *transcript.Result
+	if o.Transcripts != nil && readTriggers[hookdata.Str(ev, "hook_event_name")] {
+		res, batch = o.readTranscript(ev, cwd, sentAt, batch)
+	}
+	if err := Deliver(ctx, o, batch...); err != nil {
 		o.Log.Printf("envoi différé : %v", err)
+	}
+	// Envoyés ou mis en file : la position de lecture peut avancer.
+	if err := res.Commit(); err != nil {
+		o.Log.Printf("état de lecture de la transcription : %v", err)
 	}
 }
 
-// Deliver envoie l'événement courant (peut être nil) avec les événements en
-// file, en un seul lot. En cas d'échec, l'événement courant est mis en file et
-// les événements réclamés y sont remis.
-func Deliver(ctx context.Context, o Options, current []byte) error {
+func (o *Options) envelope(sentAt string, data []byte) ([]byte, error) {
+	return json.Marshal(hookdata.Envelope{
+		UID: newUID(), Machine: o.Cfg.Machine, User: o.Cfg.User, SentAt: sentAt, Event: data,
+	})
+}
+
+// readTranscript ajoute au lot la consommation lue dans la transcription.
+func (o *Options) readTranscript(ev map[string]any, cwd, sentAt string, batch [][]byte) (*transcript.Result, [][]byte) {
+	res, err := o.Transcripts.Read(hookdata.Str(ev, "session_id"), hookdata.Str(ev, "transcript_path"), cwd)
+	if err != nil {
+		if !errors.Is(err, transcript.ErrLocked) {
+			o.Log.Printf("transcription : %v", err)
+		}
+		return nil, batch
+	}
+	add := func(v any) {
+		data, err := json.Marshal(v)
+		if err != nil {
+			return
+		}
+		if env, err := o.envelope(sentAt, data); err == nil {
+			batch = append(batch, env)
+		}
+	}
+	for _, u := range res.Usages {
+		add(u)
+	}
+	for _, c := range res.Compacts {
+		add(c)
+	}
+	return res, batch
+}
+
+// Deliver envoie les événements courants (éventuellement aucun) avec les
+// événements en file, en un seul lot. En cas d'échec, les événements courants
+// sont mis en file et les événements réclamés y sont remis.
+func Deliver(ctx context.Context, o Options, current ...[]byte) error {
 	o.defaults()
-	budget := MaxBatchBytes - len(current)
-	items := o.Queue.Claim(MaxBatch, max(budget, 0))
-	batch := make([][]byte, 0, len(items)+1)
+	size := 0
+	for _, c := range current {
+		size += len(c)
+	}
+	items := o.Queue.Claim(max(MaxBatch-len(current), 0), max(MaxBatchBytes-size, 0))
+	batch := make([][]byte, 0, len(items)+len(current))
 	for _, it := range items {
 		batch = append(batch, it.Data)
 	}
-	if current != nil {
-		batch = append(batch, current)
-	}
+	batch = append(batch, current...)
 	if len(batch) == 0 {
 		return nil
 	}
@@ -144,8 +196,8 @@ func Deliver(ctx context.Context, o Options, current []byte) error {
 		return err
 	}
 	o.Queue.Release(items)
-	if current != nil {
-		dropped, qerr := o.Queue.Put(current, uidOf(current))
+	for _, c := range current {
+		dropped, qerr := o.Queue.Put(c, uidOf(c))
 		if qerr != nil {
 			return fmt.Errorf("%w ; mise en file impossible : %w", err, qerr)
 		}
@@ -232,7 +284,7 @@ func Flush(ctx context.Context, o Options) (int, error) {
 	o.defaults()
 	n := 0
 	for left := o.Queue.Len(); left > 0 && n < 100; n++ {
-		if err := Deliver(ctx, o, nil); err != nil {
+		if err := Deliver(ctx, o); err != nil {
 			return n, err
 		}
 		now := o.Queue.Len()
