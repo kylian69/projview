@@ -48,3 +48,32 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 ### D10 — Dossiers exclus
 
 - Aucun au départ (Kylian, 2026-12-11). Le mécanisme `~/.config/projview/exclude` est quand même livré en phase 1.
+
+## 2026-12-11 — Phase 0
+
+### D11 — Un seul module Go, masquage partagé
+
+- Contexte : le serveur et le client doivent masquer les secrets de la même façon (CLAUDE.md : masquage avant envoi et à l'ingestion).
+- Décision : un module `github.com/kylian69/projview` à la racine ; `server/` et `client/` pour les commandes et leurs paquets internes, `internal/redact` partagé par les deux.
+- Raisons : une seule implémentation testée du masquage ; un seul `go.mod`, une seule CI Go.
+
+### D12 — Image publiée sur GHCR par la CI
+
+- Contexte : pas de Docker sur la VM .27, et le serveur tourne sur la VM 104.
+- Décision : la CI construit l'image à chaque PR et la publie sur `ghcr.io/kylian69/projview-server` à chaque push sur `main` (étiquettes `main` et `sha-…`). La VM 104 fait `docker compose pull`. Choix de Kylian.
+- Raisons : aucun outil de construction sur l'hôte de production ; image identique à celle testée par la CI ; retour arrière possible par l'étiquette `sha-…`.
+
+### D13 — Migrations SQL embarquées, migrateur maison
+
+- Décision : fichiers `server/internal/store/migrations/NNNN_nom.sql`, embarqués dans le binaire, appliqués au démarrage dans l'ordre, chacun dans une transaction, version notée dans `schema_migrations`. Pas de migration descendante : on corrige par une nouvelle migration.
+- Raisons : besoin très simple (un seul processus, SQLite) ; aucune dépendance supplémentaire ; une trentaine de lignes testées.
+
+### D14 — Deux jetons, passés par variables d'environnement
+
+- Décision : `PROJVIEW_WRITE_TOKEN` (seul accepté par `POST /api/events`) et `PROJVIEW_READ_TOKEN` (seul accepté par les routes de lecture) ; le serveur refuse de démarrer si l'un manque ou fait moins de 16 caractères. `GET /api/health` est sans jeton et ne révèle que l'état et la version. Comparaison en temps constant.
+- Raisons : une machine émettrice compromise ne peut pas lire le tableau de bord ; le healthcheck Docker n'a pas besoin de secret.
+
+### D15 — Format d'envoi des événements
+
+- Décision : `POST /api/events` reçoit une enveloppe `{"machine", "user", "sent_at", "event"}` où `event` est le JSON brut du hook Claude Code. `event.session_id` et `event.hook_event_name` sont obligatoires ; le reste est conservé tel quel après masquage. Corps limité à 1 Mio.
+- Raisons : le serveur reste tolérant aux évolutions du format des hooks (champ inconnu conservé, jamais d'erreur bloquante) ; la machine et l'heure d'envoi sont ajoutées par le client, comme prévu au PLAN.md §3.

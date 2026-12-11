@@ -206,6 +206,11 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D8 | Machines émettrices | VM .27 (Linux), puis MacBook (macOS) et PC fixe (Windows) en phase 5 |
 | D9 | Secrets | Vault, chemin `secret/projview/server` (`write_token`, `read_token`, `discord_webhook`) ; sur chaque machine, `~/.config/projview/env` (droits 600) |
 | D10 | Dossiers exclus | aucun au départ ; le mécanisme d'exclusion est quand même livré |
+| D11 | Code | un seul module Go ; masquage `internal/redact` partagé client/serveur |
+| D12 | Image | construite par la CI, publiée sur GHCR (`ghcr.io/kylian69/projview-server`) |
+| D13 | Migrations | fichiers SQL embarqués, migrateur maison |
+| D14 | Jetons | écriture et lecture séparés, par variables d'environnement |
+| D15 | Envoi | enveloppe `machine`, `user`, `sent_at`, `event` (JSON brut du hook) |
 
 ## 6. Risques
 
