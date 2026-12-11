@@ -1,6 +1,8 @@
 <script>
   import { onMount } from 'svelte';
   import StateBadge from './StateBadge.svelte';
+  import ContextGauge from './ContextGauge.svelte';
+  import UsageChart from './UsageChart.svelte';
   import { api } from '../lib/api.js';
   import {
     clock,
@@ -15,6 +17,7 @@
   } from '../lib/format.js';
   import { live, onLiveEvent } from '../lib/live.svelte.js';
   import { mergeEvents, oldestId, touchesTasks } from '../lib/sessions.js';
+  import { formatCost, formatPct, formatTokens, resetLabel, statusOf } from '../lib/usage.js';
 
   /** @type {{ id: string, now: number }} */
   let { id, now } = $props();
@@ -33,6 +36,7 @@
   // La version la plus récente de la session : celle du flux si elle existe.
   const session = $derived(live.sessions.find((s) => s.id === id) ?? detail);
   const state = $derived(session ? effectiveState(session, now) : 'unknown');
+  const status = $derived(statusOf(session));
 
   async function loadDetail() {
     try {
@@ -120,7 +124,11 @@
       <dt>Machine</dt>
       <dd>{session.machine || '—'}</dd>
       <dt>Modèle</dt>
-      <dd>{modelName(session.model) || '—'}</dd>
+      <dd>
+        {modelName(session.model) || '—'}{session.claude_code_version
+          ? ` · Claude Code ${session.claude_code_version}`
+          : ''}
+      </dd>
       <dt>Mode</dt>
       <dd>{session.permission_mode || '—'}</dd>
       <dt>Début</dt>
@@ -131,6 +139,57 @@
       <dd class="mono">{session.cwd}</dd>
     </dl>
   </header>
+
+  <section class="card">
+    <h3>Contexte et consommation</h3>
+    <ContextGauge {session} large />
+    {#if session.messages > 0}
+      <dl class="small totals">
+        <dt>Entrée</dt>
+        <dd>{formatTokens(session.tokens_in)}</dd>
+        <dt>Cache lu</dt>
+        <dd>{formatTokens(session.cache_read)}</dd>
+        <dt>Cache écrit</dt>
+        <dd>{formatTokens(session.cache_write)}</dd>
+        <dt>Sortie</dt>
+        <dd>{formatTokens(session.tokens_out)}</dd>
+        <dt>Messages</dt>
+        <dd>{session.messages} · {session.tool_calls} appels d'outils</dd>
+        <dt>Coût</dt>
+        <dd>
+          {formatCost(session.cost_usd)}
+          <span class="muted">équivalent API</span>{#if session.cost_unknown}
+            <span class="muted"> · {session.cost_unknown} messages sans tarif</span>{/if}
+        </dd>
+        {#if status?.cost_usd != null}
+          <dt>Barre d'état</dt>
+          <dd>
+            {formatCost(status.cost_usd)}{status.used_percentage != null
+              ? ` · contexte ${formatPct(status.used_percentage)}`
+              : ''}
+            <span class="muted">({clock(status.at)})</span>
+          </dd>
+        {/if}
+        {#if status?.five_hour}
+          <dt>Quota 5 h</dt>
+          <dd>
+            {formatPct(status.five_hour.used_percentage)}
+            <span class="muted">
+              · remis à zéro à {resetLabel(status.five_hour.resets_at, now)}
+            </span>
+          </dd>
+        {/if}
+        {#if status?.seven_day}
+          <dt>Quota 7 j</dt>
+          <dd>
+            {formatPct(status.seven_day.used_percentage)}
+            <span class="muted">· remis à zéro {resetLabel(status.seven_day.resets_at, now)}</span>
+          </dd>
+        {/if}
+      </dl>
+    {/if}
+    <UsageChart {id} {session} />
+  </section>
 
   <section class="card">
     <h3>Tâche en cours</h3>
@@ -240,6 +299,10 @@
   }
   dt {
     color: var(--muted);
+  }
+  .totals {
+    margin-top: 0.6rem;
+    font-variant-numeric: tabular-nums;
   }
   dd {
     margin: 0;

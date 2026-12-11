@@ -1,5 +1,6 @@
 <script>
   import StateBadge from './StateBadge.svelte';
+  import ContextGauge from './ContextGauge.svelte';
   import { effectiveState, folderName, modelName, reasonLabel, timeAgo } from '../lib/format.js';
   import { sessionHref } from '../lib/router.js';
 
@@ -30,6 +31,7 @@
     <p class="err">{session.error_detail}</p>
   {/if}
   {#if task}<p class="task">{task}</p>{/if}
+  <ContextGauge {session} />
   {#if session.last_tool && state !== 'closed'}
     <p class="muted small last">
       <span class="mono">{session.last_tool}</span>{session.last_summary

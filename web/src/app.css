@@ -17,6 +17,11 @@
   --error-fg: #9b1c14;
   --muted-bg: #eceef2;
   --muted-fg: #4b5260;
+  --series-1: #257de0;
+  --gauge-ok: #1f8a4c;
+  --gauge-warn: #e08a00;
+  --gauge-high: #c9302c;
+  --gauge-track: #e3e6eb;
   font-family:
     system-ui,
     -apple-system,
@@ -43,6 +48,11 @@
     --error-fg: #ffb0a8;
     --muted-bg: #262a31;
     --muted-fg: #b6bcc6;
+    --series-1: #338ced;
+    --gauge-ok: #3fbf72;
+    --gauge-warn: #f0a52a;
+    --gauge-high: #f0605b;
+    --gauge-track: #2b3038;
   }
 }
 
