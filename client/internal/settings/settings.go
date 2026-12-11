@@ -337,10 +337,11 @@ func Write(path string, original, updated []byte, now time.Time) (string, error)
 	backup := ""
 	if st, err := os.Stat(path); err == nil {
 		mode = st.Mode().Perm()
-		backup = path + ".bak-" + now.Format("20060102-150405")
-		if err := os.WriteFile(backup, original, 0o600); err != nil {
+		b, err := writeBackup(path+".bak-"+now.Format("20060102-150405"), original)
+		if err != nil {
 			return "", fmt.Errorf("sauvegarde impossible (aucune modification) : %w", err)
 		}
+		backup = b
 	} else if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return "", err
 	}
@@ -361,4 +362,28 @@ func Write(path string, original, updated []byte, now time.Time) (string, error)
 		return backup, err
 	}
 	return backup, os.Rename(tmp.Name(), path)
+}
+
+// writeBackup crée la sauvegarde sans jamais en écraser une autre : si le nom
+// existe déjà (deux écritures dans la même seconde), un suffixe -2, -3… est ajouté.
+func writeBackup(base string, data []byte) (string, error) {
+	for i := 1; i <= 100; i++ {
+		name := base
+		if i > 1 {
+			name = fmt.Sprintf("%s-%d", base, i)
+		}
+		f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		if _, err := f.Write(data); err != nil {
+			_ = f.Close()
+			return "", err
+		}
+		return name, f.Close()
+	}
+	return "", errors.New("trop de sauvegardes portant le même horodatage")
 }

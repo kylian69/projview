@@ -150,6 +150,15 @@ func TestWriteBackupAndMode(t *testing.T) {
 	if len(entries) != 2 {
 		t.Errorf("fichiers restants : %d", len(entries))
 	}
+	// Seconde écriture dans la même seconde : la première sauvegarde est gardée.
+	back, _ := Merge(out, exe, false)
+	backup2, err := Write(path, out, back, now)
+	if err != nil || backup2 != backup+"-2" {
+		t.Fatalf("seconde sauvegarde : %q %v", backup2, err)
+	}
+	if b, _ := os.ReadFile(backup); string(b) != string(orig) {
+		t.Fatal("première sauvegarde écrasée")
+	}
 }
 
 func TestDiff(t *testing.T) {
