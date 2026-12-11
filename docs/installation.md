@@ -49,7 +49,7 @@ set -a; . ~/.config/projview/env; set +a
 cd ~/projview   # clone du dépôt sur la .27, pour les fichiers d'exemple
 
 curl -s "$PROJVIEW_URL/api/health"
-# {"db":"ok","schema":4,"status":"ok","version":"…"}
+# {"db":"ok","schema":5,"status":"ok","version":"…"}
 
 curl -s -o /dev/null -w '%{http_code}\n' -X POST -d @tests/fixtures/hooks/pre_tool_use.json "$PROJVIEW_URL/api/events"
 # 401
@@ -85,6 +85,8 @@ docker run --rm -v projview_projview-data:/data -v "$PWD":/backup alpine \
 
 Chaque session affiche la jauge de contexte (comme `/context` : rapportée au seuil d'auto-compaction, 400 000 tokens sur un modèle à 1 M) et son coût en équivalent tarif API. La page d'une session ajoute les totaux de tokens, la courbe du contexte avec les compactions, la courbe du coût cumulé et, si la barre d'état projview tourne, son coût et les quotas 5 h / 7 j (D20 à D22).
 
+Le bouton épingle d'une session la garde en tête de l'Accueil, même terminée, sur tous les appareils (D29). La page Réglages (⚙, `#/reglages`) règle les sons joués par la page ouverte : fin du tour, attente d'une action, seuil de contexte (`PROJVIEW_CONTEXT_ALERT`), son, volume, heures de silence, toutes les sessions ou épinglées seulement. Ces réglages sont propres à chaque navigateur ; sur iPhone, toucher la page une fois pour autoriser le son (D30).
+
 ### Réglages du serveur (phase 2)
 
 | Variable | Défaut | Rôle |
@@ -103,16 +105,18 @@ Chaque session affiche la jauge de contexte (comme `/context` : rapportée au se
 | `POST /api/events` | écriture | enregistre un événement (enveloppe D15, `uid` facultatif D17) ; 201, 200 si doublon, 400, 401, 413 |
 | `POST /api/events/batch` | écriture | `{"events":[…]}`, 500 au plus, 8 Mio ; réponse `{"accepted","duplicates","rejected"}` |
 | `GET /api/events?limit=N` | lecture | derniers événements (1 ≤ N ≤ 500, 50 par défaut) |
-| `GET /api/sessions` | lecture | sessions ouvertes et fermées depuis 24 h, compteur `todo` |
+| `GET /api/sessions` | lecture | sessions ouvertes, épinglées et fermées depuis 24 h, compteur `todo` |
 | `GET /api/sessions/{id}` | lecture | une session et les tâches de l'agent |
 | `GET /api/sessions/{id}/events?before=ID&limit=N` | lecture | fil d'événements, du plus récent au plus ancien |
 | `GET /api/sessions/{id}/usage` | lecture | courbe de consommation (un point par message API, 5 000 au plus, cumuls exacts) et compactions |
+| `PUT /api/sessions/{id}/pin`, `DELETE …/pin` | lecture + `X-Projview: 1` | épingle ou désépingle une session (D29) ; 403 sans l'en-tête ou depuis une autre origine |
 | `POST /api/projects` | écriture | enregistre un projet (enveloppe contenant un `projview:snapshot`) ; réponse `{"id"}` |
 | `GET /api/projects` | lecture | projets enregistrés et non enregistrés, avec stack, avancement et sessions actives |
 | `GET /api/projects/{id}` | lecture | un projet, ses racines et le dernier instantané détaillé de chacune |
 | `GET /api/projects/{id}/timeline` | lecture | commits (2 000 au plus), sessions (500 au plus) et points d'avancement |
 | `GET /api/projects/{id}/sessions?before=DATE&limit=N` | lecture | sessions du projet, des plus récentes aux plus anciennes |
 | `GET /api/stream` | lecture | flux SSE : `hello`, `session`, `event`, `project`, battement toutes les 25 s |
+| `GET /api/me` | lecture | `{"ok", "context_alert"}` : vérifie la connexion, seuil de contexte du serveur |
 | `POST /api/login`, `POST /api/logout` | libre | pose ou efface le cookie de l'interface |
 | `GET /` | libre | interface web |
 
@@ -169,7 +173,7 @@ projview --dry-run   # affiche le JSON qui serait envoyé et les sessions passé
 projview             # enregistre le projet, importe ses sessions passées, affiche l'adresse de sa page
 ```
 
-`projview [--dry-run] [--no-history] [DOSSIER]` : sans dossier, le dossier courant. Un dépôt sans remote, ou un dossier hors Git, est accepté (clé `machine:/chemin`). La commande envoie : sujets des commits, intitulés des cases à cocher et des TODO, premier paragraphe du README, et, pour chaque session passée (90 jours, 200 au plus), son titre ou son premier prompt ; tout est masqué. Les hooks envoient ensuite un instantané au plus toutes les 5 min par dépôt (début et fin de session). Rien n'est envoyé pour un dossier exclu ni avec `PROJVIEW_DISABLE=1`.
+`projview [--dry-run] [--no-history] [DOSSIER]` : sans dossier, le dossier courant. Un dépôt sans remote, ou un dossier hors Git, est accepté (clé `machine:/chemin`). Les autres worktrees du dépôt sont déclarés comme emplacements du projet : leurs sessions, passées et futures, y sont rattachées (D31). La commande envoie : sujets des commits, intitulés des cases à cocher et des TODO, premier paragraphe du README, et, pour chaque session passée (90 jours, 200 au plus), son titre ou son premier prompt ; tout est masqué. Les hooks envoient ensuite un instantané au plus toutes les 5 min par dépôt (début et fin de session). Rien n'est envoyé pour un dossier exclu ni avec `PROJVIEW_DISABLE=1`.
 
 Pour essayer la commande contre un autre serveur (par exemple en local), utiliser un cache séparé : `XDG_CACHE_HOME=/tmp/essai projview …`. Sinon la consommation des sessions importées est marquée comme lue et ne partira plus vers le vrai serveur (D27).
 

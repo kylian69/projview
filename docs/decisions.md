@@ -159,3 +159,22 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 
 - Décision : page Projet avec une frise ECharts à deux couloirs (commits en points, sessions en barres du début à la fin qui ouvrent la session, trois rangées au plus quand elles se chevauchent), zoom au doigt et vue en tableau ; l'avancement des cases (barre globale, détail par fichier et section, courbe du pourcentage dès deux instantanés différents, sur un graphique séparé) ; une carte du dépôt en treemap (surface = nombre de fichiers, couleur = modifications des 30 derniers jours sur une seule teinte bleue, du clair au foncé en mode clair et inversement en mode sombre, avec légende et tableau, navigation par dossier). Couleurs catégorielles dans l'ordre fixe de la palette validée (bleu, orange, aqua, jaune ; « Autres » en gris), vérifiées avec le validateur de la skill dataviz en clair et en sombre.
 - Raisons : lisible sur téléphone ; l'identité ne repose jamais sur la couleur seule (couloirs nommés, légendes, tableaux).
+
+## 2026-12-11 — Phase 3 bis
+
+### D29 — Épingle des sessions : seule écriture de l'interface
+
+- Contexte : l'épingle doit être la même sur le téléphone et sur l'ordinateur, donc gardée sur le serveur ; or l'interface n'a que le jeton de lecture (cookie, D16), et le jeton d'écriture reste réservé aux machines émettrices.
+- Décision : `PUT` / `DELETE /api/sessions/{id}/pin` acceptent les mêmes droits que la lecture (cookie de connexion ou jeton de lecture en Bearer), plus l'en-tête `X-Projview: 1` obligatoire et, s'il est présent, un en-tête `Origin` du même hôte. L'épingle est une colonne `sessions.pinned_at` (migration 0005), écrite seulement par cette route, jamais par l'ingestion. Le changement est publié sur le flux (`session`) ; les sessions épinglées sont toujours listées par `/api/sessions`, même fermées depuis plus de 24 h, et passent en tête de l'Accueil.
+- Raisons : d'autres services du homelab tournent sur la même IP, et SameSite ne tient pas compte du port : sans l'en-tête, une page d'un autre service pourrait envoyer la requête avec le cookie. Un en-tête personnalisé impose une requête préalable CORS, que le serveur n'accepte pas. Le droit reste limité à cette action, sans effet sur les données reçues des machines.
+
+### D30 — Sons joués par la page, réglages dans le navigateur
+
+- Décision : la page ouverte joue un son à partir des changements d'état reçus en direct (`session`) : fin du tour (`working` → `idle`), attente d'une action (passage à `waiting`), seuil de contexte franchi (seuil du serveur, `PROJVIEW_CONTEXT_ALERT`, renvoyé par `/api/me`). Rien au chargement ni à la resynchronisation ; un même son n'est pas rejoué dans les 3 s. Les sons (carillon, bip, goutte, cloche) sont synthétisés avec Web Audio, sans fichier. Les réglages (son par événement, volume, heures de silence pouvant passer minuit, toutes les sessions ou épinglées seulement) sont gardés dans le `localStorage` du navigateur.
+- Raisons : aucun fichier audio à fournir ni licence à vérifier ; chaque appareil a ses propres envies de son (silence sur l'ordinateur, son sur le téléphone). Limites : Safari sur iPhone ne joue un son qu'après un premier appui sur la page ; aucun son page fermée ou téléphone verrouillé (Discord s'en charge).
+
+### D31 — Worktrees déclarés comme racines
+
+- Contexte : la session `a2208f1f` de programmesenclair, importée depuis un autre worktree que celui où `projview` avait été lancé, était restée sans projet : le serveur ne connaissait que la racine principale.
+- Décision : la commande `projview` envoie, dans le champ `worktrees` de l'instantané, les autres worktrees du dépôt (`git worktree list`, 20 au plus, chemins absolus, dossiers exclus retirés). Le serveur les ajoute comme racines du projet (sans instantané propre, branche et date conservées si la racine existe déjà), puis rattache les sessions qu'elles contiennent ; un projet « non enregistré » créé par le hook dans un worktree, vidé ainsi, est supprimé. Le hook ne déclare pas de worktrees : seul l'enregistrement le fait.
+- Raisons : les sessions de tous les worktrees rejoignent le projet sans intervention manuelle.
