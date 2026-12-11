@@ -1,6 +1,8 @@
 // État partagé alimenté par /api/sessions puis par le flux SSE /api/stream.
 import { api, AuthError, setPin } from './api.js';
 import { applySession, upsertSession } from './sessions.js';
+import { allowReplay, inQuiet, loadSettings, saveSettings, soundFor } from './settings.js';
+import { play } from './sounds.js';
 
 export const live = $state({
   /** @type {any[]} */
@@ -15,7 +17,39 @@ export const live = $state({
   projectsLoaded: false,
   /** Message bref affiché en haut de page (échec d'une épingle…). */
   notice: '',
+  /** Seuil d'alerte de contexte du serveur, en % (0 : aucun). */
+  contextAlert: 0,
 });
+
+/** Réglages des sons, gardés dans ce navigateur (D30). */
+export const prefs = $state(loadSettings());
+
+export function savePrefs() {
+  saveSettings($state.snapshot(prefs));
+}
+
+/** @type {Record<string, number>} */
+const lastPlayed = {};
+
+/**
+ * Joue le son d'un changement d'état reçu en direct, selon les réglages.
+ * @param {any} before
+ * @param {any} after
+ */
+function ring(before, after) {
+  const kind = soundFor(before, after, prefs, live.contextAlert);
+  if (!kind || inQuiet(new Date(), prefs.quiet)) return;
+  if (allowReplay(lastPlayed, kind, Date.now())) play(prefs.kinds[kind].sound, prefs.volume);
+}
+
+async function loadMe() {
+  try {
+    const r = await api('/api/me');
+    live.contextAlert = Number(r.context_alert) || 0;
+  } catch {
+    // sans effet : le son de contexte reste muet
+  }
+}
 
 /** @type {Set<(e: any) => void>} */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- liste d'abonnés, pas un état affiché
@@ -81,6 +115,7 @@ export function connect() {
     live.connected = true;
     refresh();
     refreshProjects();
+    loadMe();
     emit({ type: 'resync' });
   });
   es.addEventListener('project', (m) => {
@@ -92,6 +127,7 @@ export function connect() {
     const s = JSON.parse(m.data);
     const before = live.sessions.find((x) => x.id === s.id);
     live.sessions = applySession(live.sessions, s, Date.now());
+    ring(before, s);
     // Une session nouvellement rattachée peut faire apparaître un projet.
     if (s.project_id && before?.project_id !== s.project_id) refreshProjectsSoon();
   });

@@ -10,6 +10,9 @@ describe('router', () => {
     expect(parseHash('#/session/')).toEqual({ page: 'home' });
     expect(parseHash('#/session/%E0%A4%A')).toEqual({ page: 'home' });
     expect(parseHash('#/autre')).toEqual({ page: 'home' });
+    expect(parseHash('#/reglages')).toEqual({ page: 'settings' });
+    expect(parseHash('#/reglages/')).toEqual({ page: 'settings' });
+    expect(parseHash('#/reglages/x')).toEqual({ page: 'home' });
   });
   it('reconnaît les projets', () => {
     expect(parseHash('#/projet/12')).toEqual({ page: 'project', id: 12 });

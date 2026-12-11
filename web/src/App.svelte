@@ -4,9 +4,11 @@
   import Login from './components/Login.svelte';
   import ProjectPage from './components/ProjectPage.svelte';
   import SessionPage from './components/SessionPage.svelte';
+  import Settings from './components/Settings.svelte';
   import { logout } from './lib/api.js';
   import { connect, disconnect, live, refresh, refreshProjects } from './lib/live.svelte.js';
-  import { parseHash } from './lib/router.js';
+  import { parseHash, settingsHref } from './lib/router.js';
+  import { unlock, unlocked } from './lib/sounds.js';
   import { todoCount } from './lib/sessions.js';
 
   let route = $state(parseHash(location.hash));
@@ -34,10 +36,19 @@
     const onHash = () => (route = parseHash(location.hash));
     window.addEventListener('hashchange', onHash);
     const tick = setInterval(() => (now = Date.now()), 15000);
+    // Safari sur iPhone : le son n'est permis qu'après un premier appui
+    // (touchend ou click selon les versions) ; on réessaie jusqu'à réussite.
+    const gestures = ['touchend', 'click', 'keydown'];
+    const onGesture = () => {
+      unlock();
+      if (unlocked()) for (const g of gestures) window.removeEventListener(g, onGesture);
+    };
+    for (const g of gestures) window.addEventListener(g, onGesture);
     start();
     return () => {
       window.removeEventListener('hashchange', onHash);
       clearInterval(tick);
+      for (const g of gestures) window.removeEventListener(g, onGesture);
       disconnect();
     };
   });
@@ -54,6 +65,7 @@
       <span class="status small" class:off={!live.connected}>
         {live.connected ? 'en direct' : 'reconnexion…'}
       </span>
+      <a class="gear" href={settingsHref} aria-label="Réglages" title="Réglages">⚙</a>
       <button class="link small" onclick={signOut}>Déconnexion</button>
     {/if}
   </nav>
@@ -69,6 +81,8 @@
     {#key route.id}
       <SessionPage id={route.id} {now} />
     {/key}
+  {:else if route.page === 'settings'}
+    <Settings {now} />
   {:else if route.page === 'project'}
     {#key route.id}
       <ProjectPage id={route.id} {now} />
@@ -101,6 +115,15 @@
     color: var(--idle-fg);
   }
   .status.off {
+    color: var(--muted);
+  }
+  .gear {
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 1.3rem;
+    text-decoration: none;
     color: var(--muted);
   }
   .link {
