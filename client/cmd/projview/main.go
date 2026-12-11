@@ -100,6 +100,7 @@ func runHook() {
 		Dir:           filepath.Join(cacheDir(), "transcripts"),
 		CompactWindow: transcript.CompactWindow(os.Getenv, settingsPath()),
 	}
+	o.SettleQuiet, o.SettleMax = 300*time.Millisecond, 1200*time.Millisecond
 	hook.Run(os.Stdin, o)
 }
 

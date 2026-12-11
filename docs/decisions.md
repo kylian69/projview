@@ -126,3 +126,10 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 
 - Décision : une purge quotidienne supprime les `events` reçus il y a plus de `PROJVIEW_EVENTS_RETENTION_DAYS` jours (30 par défaut, 0 : jamais). Sessions, consommation, compactions, tâches et alertes sont gardées. Alerte Discord optionnelle `PROJVIEW_CONTEXT_ALERT` (en %, désactivée par défaut) : une alerte au franchissement, réarmée quand le contexte redescend de 10 points sous le seuil (compaction).
 - Raisons : le fil détaillé n'a d'intérêt qu'à court terme et occupe l'essentiel de la base ; une alerte par franchissement évite le bruit.
+
+### D24 — Attendre l'écriture de la transcription à Stop et PostCompact
+
+- Contexte : démonstration du 11/12/2026 (Claude Code 2.1.345). Claude Code écrit les lignes de la transcription avec retard : l'horodatage d'une ligne est celui de sa création, pas de son écriture. À `Stop`, la réponse finale n'était pas encore dans le fichier ; à `PostCompact`, la frontière de compaction a été écrite 4 ms après le déclenchement du hook. La jauge restait un message en retard, et la compaction n'apparaissait qu'au prompt suivant.
+- Décision : à `Stop` et `PostCompact`, le hook attend que la transcription ait grossi puis soit restée stable 300 ms, 1,2 s au plus, avant de la lire (`transcript.WaitWrites`). Le délai réseau de 2 s court après cette attente.
+- Raisons : les hooks sont asynchrones, l'attente ne ralentit pas la session ; elle reste bornée, et un message manqué est rattrapé au hook suivant.
+- Limite connue : juste après une compaction, la jauge affiche la taille du résumé (`postTokens`, par exemple 15 k), alors que `/context` compte aussi le prompt système, les outils et les fichiers rattachés (par exemple 38 k). Elle se recale au message suivant.

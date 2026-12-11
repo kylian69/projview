@@ -426,3 +426,38 @@ func ParseTokens(s string) int64 {
 	}
 	return v
 }
+
+// WaitWrites attend que Claude Code ait fini d'écrire la fin du tour dans la
+// transcription. Il écrit ses lignes avec retard : à l'événement Stop, la
+// réponse finale n'est souvent pas encore dans le fichier, ni la frontière de
+// compaction à PostCompact (constaté avec Claude Code 2.1.345) ; les lire tout
+// de suite laisserait la jauge un message en retard jusqu'au prompt suivant. L'attente dure jusqu'à ce que le
+// fichier ait grossi puis soit resté stable pendant quiet, sans dépasser max.
+// Les hooks sont asynchrones : elle ne ralentit pas la session.
+func WaitWrites(path string, quiet, max time.Duration) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return
+	}
+	deadline := time.Now().Add(max)
+	size, grown := st.Size(), false
+	changed := time.Now()
+	step := quiet / 6
+	if step < 5*time.Millisecond {
+		step = 5 * time.Millisecond
+	}
+	for time.Now().Add(step).Before(deadline) {
+		time.Sleep(step)
+		st, err := os.Stat(path)
+		if err != nil {
+			return
+		}
+		if st.Size() != size {
+			size, grown, changed = st.Size(), true, time.Now()
+			continue
+		}
+		if grown && time.Since(changed) >= quiet {
+			return
+		}
+	}
+}

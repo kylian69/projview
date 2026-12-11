@@ -6,6 +6,7 @@ import {
   gaugeLevel,
   gaugeWidth,
   prepareSeries,
+  axisCost,
   resetLabel,
   statusOf,
 } from './usage.js';
@@ -92,6 +93,14 @@ describe('courbes', () => {
       compactions: [],
       subagentMessages: 0,
     });
+  });
+});
+
+describe('axe du coût', () => {
+  it('décimales selon l’échelle', () => {
+    expect(n(axisCost(0.015, 0.02))).toBe('0,015 $');
+    expect(n(axisCost(0.02, 0.02))).toBe('0,020 $');
+    expect(n(axisCost(20, 22.4))).toBe('20,00 $');
   });
 });
 

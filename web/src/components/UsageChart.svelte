@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { api } from '../lib/api.js';
   import { clock } from '../lib/format.js';
-  import { formatCost, formatTokens, prepareSeries } from '../lib/usage.js';
+  import { axisCost, formatCost, formatTokens, prepareSeries } from '../lib/usage.js';
 
   /** @type {{ id: string, session: any }} */
   let { id, session } = $props();
@@ -74,6 +74,7 @@
     const series1 = css('--series-1');
     const muted = css('--muted');
     const limit = session?.context_limit || 0;
+    const maxCost = data.cost.length ? data.cost[data.cost.length - 1][1] : 0;
     const maxCtx = Math.max(limit, ...data.context.map((p) => p[1]), 1);
     const grid = { left: 48, right: 14, top: 14, bottom: 22, containLabel: false };
     const common = axisCommon();
@@ -158,7 +159,7 @@
           axisLabel: {
             color: muted,
             fontSize: 11,
-            formatter: (/** @type {number} */ v) => formatCost(v),
+            formatter: (/** @type {number} */ v) => axisCost(v, maxCost),
           },
         },
         series: [

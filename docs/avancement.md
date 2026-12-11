@@ -31,10 +31,19 @@ Terminée le 2026-12-11 (commit déployé `946610d`, CI verte, run 48780972707).
 
 ## Phase 2 — Contexte et consommation
 
-- [ ] `projview-statusline`
-- [ ] Lecture incrémentale des transcriptions
-- [ ] Jauge de contexte, courbe de tokens, coût
-- [ ] Alerte optionnelle au-delà de 80 % de contexte
+Terminée le 11/12/2026.
+
+- [x] `projview statusline` (barre enveloppée, D22)
+- [x] Lecture incrémentale des transcriptions (source principale, D20 ; attente de l'écriture à Stop et PostCompact, D24)
+- [x] Jauge de contexte, courbe de tokens, coût (équivalent API, D21)
+- [x] Alerte optionnelle au-delà de 80 % de contexte (D23)
+
+Démonstration du 11/12/2026 (session `claude` interactive, Haiku 5.5) :
+
+- Jauge : 57 341 tokens (14,3 %) pour `/context` « 57.3k/400k (14%) », puis 45 353 (11,3 %) pour « 45.4k/400k (11%) ».
+- `/compact` : la compaction (57 729 → 14 498) est reçue dès `PostCompact`, la courbe s'interrompt et le marqueur apparaît. Juste après, la jauge montre le résumé (15 k) quand `/context` compte 38 k : elle se recale au message suivant (D24).
+- Totaux : 7 messages, entrée 14, sortie 1 422, cache lu 245 611, cache écrit 78 311, 0,01883 $, identiques à un calcul indépendant sur la transcription.
+- Session Remote Control (sans barre d'état) : jauge à 183 829 tokens pour 185 239 dans la transcription, soit un appel d'outil d'écart.
 
 ## Phase 3 — Projets
 

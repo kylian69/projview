@@ -48,6 +48,10 @@ type Options struct {
 	// Transcripts lit la consommation dans les transcriptions ; nil pour ne
 	// pas les lire.
 	Transcripts *transcript.Reader
+	// SettleQuiet et SettleMax règlent l'attente de la fin d'écriture de la
+	// transcription à Stop et PostCompact (voir transcript.WaitWrites) ; 0 pour
+	// ne pas attendre.
+	SettleQuiet, SettleMax time.Duration
 }
 
 // readTriggers sont les événements après lesquels la transcription est relue.
@@ -56,6 +60,11 @@ var readTriggers = map[string]bool{
 	"Stop": true, "SubagentStop": true, "PreCompact": true, "PostCompact": true,
 	"SessionEnd": true,
 }
+
+// settleTriggers sont les événements déclenchés avant que Claude Code ait
+// écrit leur ligne dans la transcription (réponse finale, frontière de
+// compaction) : le hook attend la fin de l'écriture avant de lire.
+var settleTriggers = map[string]bool{"Stop": true, "PostCompact": true}
 
 func (o *Options) defaults() {
 	if o.Now == nil {
@@ -85,8 +94,6 @@ func Run(stdin io.Reader, o Options) {
 		return
 	}
 	start := o.Now()
-	ctx, cancel := context.WithTimeout(context.Background(), o.Budget)
-	defer cancel()
 
 	raw, err := io.ReadAll(io.LimitReader(stdin, MaxInput+1))
 	if err != nil || len(raw) == 0 {
@@ -124,6 +131,10 @@ func Run(stdin io.Reader, o Options) {
 	if o.Transcripts != nil && readTriggers[hookdata.Str(ev, "hook_event_name")] {
 		res, batch = o.readTranscript(ev, cwd, sentAt, batch)
 	}
+	// Le délai réseau court à partir d'ici : l'attente de la transcription
+	// (Stop) ne l'entame pas.
+	ctx, cancel := context.WithTimeout(context.Background(), o.Budget)
+	defer cancel()
 	if err := Deliver(ctx, o, batch...); err != nil {
 		o.Log.Printf("envoi différé : %v", err)
 	}
@@ -146,6 +157,9 @@ func (o *Options) envelope(sentAt string, data []byte) ([]byte, error) {
 
 // readTranscript ajoute au lot la consommation lue dans la transcription.
 func (o *Options) readTranscript(ev map[string]any, cwd, sentAt string, batch [][]byte) (*transcript.Result, [][]byte) {
+	if settleTriggers[hookdata.Str(ev, "hook_event_name")] && o.SettleMax > 0 {
+		transcript.WaitWrites(hookdata.Str(ev, "transcript_path"), o.SettleQuiet, o.SettleMax)
+	}
 	res, err := o.Transcripts.Read(hookdata.Str(ev, "session_id"), hookdata.Str(ev, "transcript_path"), cwd)
 	if err != nil {
 		if !errors.Is(err, transcript.ErrLocked) {

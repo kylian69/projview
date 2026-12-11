@@ -219,6 +219,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D21 | Coût | équivalent tarif API, table intégrée remplaçable (`PROJVIEW_PRICING_FILE`) |
 | D22 | Barre d'état | `projview statusline` enveloppe la barre existante ; instantané toutes les 5 s au plus, sans file |
 | D23 | Rétention | événements gardés 30 jours ; alerte de contexte optionnelle, une par franchissement |
+| D24 | Écriture différée de la transcription | à Stop et PostCompact, le hook attend la fin d'écriture (1,2 s au plus) avant de lire |
 
 ## 6. Risques
 

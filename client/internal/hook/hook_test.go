@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"net"
@@ -317,4 +318,47 @@ func TestHookTranscriptQueuedWhenDown(t *testing.T) {
 	if n["projview:usage"] != 8 || n["Stop"] != 1 || n["PostToolUse"] != 1 || o.Queue.Len() != 0 {
 		t.Fatalf("après reprise : %v, file %d", n, o.Queue.Len())
 	}
+}
+
+// À Stop, la réponse finale est écrite après le déclenchement du hook : le
+// hook l'attend au lieu de la laisser pour le prompt suivant.
+func TestHookStopWaitsForLateWrite(t *testing.T) {
+	// Sans attente, le dernier message manque (témoin) ; avec, il est envoyé.
+	if n := stopWithLateWrite(t, 0); n != 7 {
+		t.Fatalf("témoin sans attente : %d messages", n)
+	}
+	if n := stopWithLateWrite(t, time.Second); n != 8 {
+		t.Fatalf("avec attente : %d messages", n)
+	}
+}
+
+func stopWithLateWrite(t *testing.T, settle time.Duration) int {
+	t.Helper()
+	fs := &fakeServer{}
+	srv := httptest.NewServer(fs)
+	defer srv.Close()
+	o := opts(t, srv.URL)
+	o.Transcripts = &transcript.Reader{Dir: filepath.Join(t.TempDir(), "tr")}
+	o.SettleQuiet, o.SettleMax = 60*time.Millisecond, settle
+	full := transcriptCopy(t)
+	data, err := os.ReadFile(full)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Couper avant la dernière ligne « assistant » ; l'ajouter 100 ms plus tard.
+	cut := bytes.LastIndex(data, []byte(`"type":"assistant"`))
+	cut = bytes.LastIndexByte(data[:cut], '\n') + 1
+	if err := os.WriteFile(full, data[:cut], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		time.Sleep(100 * time.Millisecond)
+		_ = os.WriteFile(full, data, 0o600)
+	}()
+	defer func() { <-done }()
+	ev := `{"session_id":"00000000-0000-4000-8000-000000000020","hook_event_name":"Stop","cwd":"/home/dev/p","transcript_path":"` + full + `"}`
+	Run(strings.NewReader(ev), o)
+	return countTypes(fs.all())["projview:usage"]
 }

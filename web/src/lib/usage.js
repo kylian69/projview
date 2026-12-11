@@ -89,6 +89,17 @@ export function prepareSeries(series) {
   return { context: breakContext(main, compactions), cost, compactions, subagentMessages };
 }
 
+/**
+ * Graduation de l'axe du coût : assez de décimales pour que deux graduations
+ * ne s'affichent pas pareil sur une petite session (0,005 $, 0,010 $…).
+ * @param {number} v
+ * @param {number} max coût maximal de la série
+ */
+export function axisCost(v, max) {
+  const d = max < 0.1 ? 3 : 2;
+  return `${v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d })} $`;
+}
+
 /** Pause au-delà de laquelle la courbe du contexte est interrompue. */
 export const CONTEXT_GAP_MS = 60 * 60 * 1000;
 

@@ -410,3 +410,40 @@ func BenchmarkLargeTranscript(b *testing.B) {
 		_ = res.Commit()
 	}
 }
+
+func TestWaitWrites(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.jsonl")
+	if err := os.WriteFile(path, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Écriture tardive : l'attente doit la voir, puis attendre le calme.
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+		if err == nil {
+			_, _ = f.WriteString("{\"type\":\"assistant\"}\n")
+			_ = f.Close()
+		}
+	}()
+	start := time.Now()
+	WaitWrites(path, 80*time.Millisecond, time.Second)
+	got, _ := os.ReadFile(path)
+	if !strings.Contains(string(got), "assistant") {
+		t.Fatal("la ligne tardive n'a pas été attendue")
+	}
+	if d := time.Since(start); d < 180*time.Millisecond || d > 600*time.Millisecond {
+		t.Fatalf("durée inattendue : %v", d)
+	}
+	// Sans écriture : on rend la main au plus tard à max.
+	start = time.Now()
+	WaitWrites(path, 50*time.Millisecond, 200*time.Millisecond)
+	if d := time.Since(start); d > 300*time.Millisecond {
+		t.Fatalf("max non respecté : %v", d)
+	}
+	// Fichier absent : retour immédiat.
+	start = time.Now()
+	WaitWrites(filepath.Join(t.TempDir(), "absent"), time.Second, time.Second)
+	if d := time.Since(start); d > 50*time.Millisecond {
+		t.Fatalf("fichier absent : %v", d)
+	}
+}
