@@ -127,6 +127,11 @@ func (s *Store) Ingest(ctx context.Context, e NewEvent) (IngestResult, error) {
 		setIf(&sess.Model, hookdata.Str(ev, "model"))
 		setIf(&sess.PermissionMode, hookdata.Str(ev, "permission_mode"))
 		setIf(&sess.TranscriptPath, hookdata.Str(ev, "transcript_path"))
+		if cw := hookdata.Obj(ev, "context_window"); cw != nil {
+			if n := toInt(cw["context_window_size"]); n > 0 && n <= 100_000_000 {
+				sess.ContextWindow = n
+			}
+		}
 		if e.Tool != "" {
 			sess.LastTool = e.Tool
 		}
@@ -151,7 +156,7 @@ func (s *Store) Ingest(ctx context.Context, e NewEvent) (IngestResult, error) {
 	}
 	if change.LeftWait {
 		if _, err := tx.ExecContext(ctx,
-			"UPDATE alerts SET acked_at = ? WHERE session_id = ? AND acked_at IS NULL", ts, e.SessionID); err != nil {
+			"UPDATE alerts SET acked_at = ? WHERE session_id = ? AND acked_at IS NULL AND reason != 'context'", ts, e.SessionID); err != nil {
 			return res, err
 		}
 	}

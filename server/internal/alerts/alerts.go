@@ -51,6 +51,8 @@ type Alerter struct {
 type job struct {
 	sessionID    string
 	waitingSince string
+	// contextPct non nul : alerte de contexte (seuil franchi).
+	contextPct float64
 }
 
 // Enabled indique si un webhook est configuré.
@@ -107,10 +109,36 @@ func (a *Alerter) Notify(s store.Session) {
 	})
 }
 
+// NotifyContext est appelé quand le contexte d'une session franchit le seuil
+// d'alerte ; l'appelant garantit une seule alerte par franchissement.
+func (a *Alerter) NotifyContext(s store.Session, pct float64) {
+	if !a.Enabled() {
+		return
+	}
+	a.init()
+	select {
+	case a.jobs <- job{sessionID: s.ID, contextPct: pct}:
+	default:
+		a.Log.Warn("file d'alertes pleine, alerte abandonnée", "session", s.ID)
+	}
+}
+
 func (a *Alerter) handle(ctx context.Context, j job) {
 	s, err := a.Store.GetSession(ctx, j.sessionID)
 	if err != nil {
 		a.Log.Error("alerte : lecture de la session", "err", err)
+		return
+	}
+	if j.contextPct > 0 {
+		if err := a.send(ctx, ContextMessage(s, j.contextPct, a.PublicURL)); err != nil {
+			a.Log.Error("alerte Discord non envoyée", "session", s.ID, "err", err)
+			return
+		}
+		if err := a.Store.InsertAlert(ctx, store.Alert{SessionID: s.ID, Reason: "context",
+			Detail: fmt.Sprintf("%.0f %%", j.contextPct), WaitingSince: s.ContextAt, SentAt: time.Now()}); err != nil {
+			a.Log.Error("alerte : enregistrement", "err", err)
+		}
+		a.Log.Info("alerte Discord envoyée", "session", s.ID, "motif", "context")
 		return
 	}
 	// Toujours le même épisode d'attente ?
@@ -157,6 +185,24 @@ func Message(s store.Session, publicURL string) string {
 	if d := strings.TrimSpace(s.WaitingDetail); d != "" && s.WaitingReason == "permission" {
 		fmt.Fprintf(&b, " pour : %s", code(redact.String(hookdata.Truncate(d, 300))))
 	}
+	if publicURL != "" {
+		fmt.Fprintf(&b, "\n%s/#/session/%s", strings.TrimRight(publicURL, "/"), url.PathEscape(s.ID))
+	}
+	return hookdata.Truncate(b.String(), 1900)
+}
+
+// ContextMessage compose l'alerte de contexte.
+func ContextMessage(s store.Session, pct float64, publicURL string) string {
+	short := s.ID
+	if len(short) > 8 {
+		short = short[:8]
+	}
+	folder := path.Base(strings.ReplaceAll(s.Cwd, `\`, "/"))
+	if folder == "." || folder == "/" {
+		folder = s.Cwd
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "📈 Session %s (%s, %s) : contexte à %.0f %%", code(short), code(folder), clean(s.Machine), pct)
 	if publicURL != "" {
 		fmt.Fprintf(&b, "\n%s/#/session/%s", strings.TrimRight(publicURL, "/"), url.PathEscape(s.ID))
 	}

@@ -14,10 +14,12 @@ import (
 	"time"
 
 	"github.com/kylian69/projview/internal/hookdata"
+	"github.com/kylian69/projview/internal/usagedata"
 	"github.com/kylian69/projview/server/internal/alerts"
 	"github.com/kylian69/projview/server/internal/live"
 	"github.com/kylian69/projview/server/internal/sessions"
 	"github.com/kylian69/projview/server/internal/store"
+	"github.com/kylian69/projview/server/internal/usage"
 )
 
 const (
@@ -44,7 +46,17 @@ type Server struct {
 	Alerts     *alerts.Alerter
 	// Heartbeat est l'intervalle des battements du flux SSE (25 s par défaut).
 	Heartbeat time.Duration
+	// Pricing calcule le coût des messages (table intégrée par défaut).
+	Pricing *usage.Pricing
+	// ContextAlert est le seuil d'alerte de contexte en % (0 : désactivée).
+	ContextAlert float64
 }
+
+// MaxUsagePoints borne la courbe renvoyée par /api/sessions/{id}/usage.
+const MaxUsagePoints = 5000
+
+// ContextRearm est l'écart sous le seuil qui réarme l'alerte de contexte.
+const ContextRearm = 10
 
 // Handler construit le routeur.
 func (s *Server) Handler() http.Handler {
@@ -60,6 +72,9 @@ func (s *Server) Handler() http.Handler {
 	if s.Heartbeat == 0 {
 		s.Heartbeat = 25 * time.Second
 	}
+	if s.Pricing == nil {
+		s.Pricing = usage.New(usage.Defaults())
+	}
 	write := func(h http.HandlerFunc) http.Handler { return s.requireToken(s.WriteToken, h) }
 	read := func(h http.HandlerFunc) http.Handler { return s.requireRead(h) }
 
@@ -71,6 +86,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/sessions", read(s.listSessions))
 	mux.Handle("GET /api/sessions/{id}", read(s.getSession))
 	mux.Handle("GET /api/sessions/{id}/events", read(s.sessionEvents))
+	mux.Handle("GET /api/sessions/{id}/usage", read(s.sessionUsage))
 	mux.Handle("GET /api/stream", read(s.stream))
 	mux.Handle("GET /api/me", read(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -145,6 +161,9 @@ func (s *Server) ingest(ctx context.Context, env hookdata.Envelope) (store.Inges
 	if len(env.UID) > 64 {
 		return res, errInvalid("uid trop long")
 	}
+	if peek := peekType(env.Event); usagedata.IsSynthetic(peek) {
+		return res, s.ingestUsage(ctx, env, peek)
+	}
 	// Mêmes traitements que le client : réduction et masquage refaits ici.
 	ev, content, err := hookdata.Prepare(env.Event)
 	if err != nil {
@@ -184,6 +203,84 @@ func (s *Server) ingest(ctx context.Context, env hookdata.Envelope) (store.Inges
 		s.Alerts.Notify(res.Session)
 	}
 	return res, nil
+}
+
+// peekType lit hook_event_name sans décoder tout l'événement.
+func peekType(raw []byte) string {
+	var e struct {
+		Name string `json:"hook_event_name"`
+	}
+	_ = json.Unmarshal(raw, &e)
+	return e.Name
+}
+
+// ingestUsage enregistre un événement de consommation (projview:usage,
+// projview:compact ou projview:status), validé strictement : chiffres et
+// identifiants seulement.
+func (s *Server) ingestUsage(ctx context.Context, env hookdata.Envelope, typ string) error {
+	n := store.NewUsage{
+		Machine:    hookdata.Truncate(env.Machine, 128),
+		OSUser:     hookdata.Truncate(env.User, 128),
+		ReceivedAt: s.Now(),
+	}
+	var cwd *string
+	switch typ {
+	case usagedata.EventUsage:
+		u, err := usagedata.ParseUsage(env.Event)
+		if err != nil {
+			return errInvalid(err.Error())
+		}
+		n.Usage, cwd = &u, &u.Cwd
+		n.Cost, n.CostKnown = s.Pricing.Cost(u.Model, usage.Tokens{Input: u.Input, Output: u.Output,
+			CacheRead: u.CacheRead, CacheWrite: u.CacheWrite, CacheWrite1h: u.CacheWrite1h})
+	case usagedata.EventCompact:
+		c, err := usagedata.ParseCompact(env.Event)
+		if err != nil {
+			return errInvalid(err.Error())
+		}
+		n.Compact, cwd = &c, &c.Cwd
+	case usagedata.EventStatus:
+		st, err := usagedata.ParseStatus(env.Event)
+		if err != nil {
+			return errInvalid(err.Error())
+		}
+		n.Status, cwd = &st, &st.Cwd
+	default:
+		return errInvalid("type d'événement projview inconnu")
+	}
+	*cwd = hookdata.Truncate(*cwd, 1024)
+	sess, err := s.Store.IngestUsage(ctx, n)
+	if err != nil {
+		return err
+	}
+	sess = s.checkContextAlert(ctx, s.view(sess))
+	s.Hub.Publish("session", sess)
+	return nil
+}
+
+// checkContextAlert envoie une alerte quand le contexte franchit le seuil, et
+// la réarme quand il redescend nettement en dessous (compaction).
+func (s *Server) checkContextAlert(ctx context.Context, sess store.Session) store.Session {
+	if s.ContextAlert <= 0 || sess.ContextPct == nil {
+		return sess
+	}
+	pct := *sess.ContextPct
+	switch {
+	case !sess.ContextAlerted && pct >= s.ContextAlert:
+		if err := s.Store.SetContextAlerted(ctx, sess.ID, true); err != nil {
+			s.Log.Error("alerte de contexte", "err", err)
+			return sess
+		}
+		sess.ContextAlerted = true
+		s.Alerts.NotifyContext(sess, pct)
+	case sess.ContextAlerted && pct < s.ContextAlert-ContextRearm:
+		if err := s.Store.SetContextAlerted(ctx, sess.ID, false); err != nil {
+			s.Log.Error("alerte de contexte", "err", err)
+			return sess
+		}
+		sess.ContextAlerted = false
+	}
+	return sess
 }
 
 func (s *Server) postEvent(w http.ResponseWriter, r *http.Request) {
@@ -291,7 +388,28 @@ func (s *Server) view(sess store.Session) store.Session {
 	if err == nil {
 		sess.State = string(sessions.Effective(sessions.State(sess.State), last, s.Now()))
 	}
+	// Jauge : contexte rapporté à la fenêtre d'auto-compaction, comme /context.
+	sess.ContextLimit, sess.ContextEstimated = usage.Window(sess.ContextWindow, sess.CompactWindow, sess.Model)
+	sess.ContextPct = nil
+	if sess.ContextAt != "" && sess.ContextLimit > 0 {
+		pct := float64(sess.ContextTokens) * 100 / float64(sess.ContextLimit)
+		sess.ContextPct = &pct
+	}
 	return sess
+}
+
+func (s *Server) sessionUsage(w http.ResponseWriter, r *http.Request) {
+	series, err := s.Store.SessionUsage(r.Context(), r.PathValue("id"), MaxUsagePoints)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "session inconnue")
+		return
+	}
+	if err != nil {
+		s.Log.Error("lecture de la consommation", "err", err)
+		writeError(w, http.StatusInternalServerError, "lecture impossible")
+		return
+	}
+	writeJSON(w, http.StatusOK, series)
 }
 
 func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {

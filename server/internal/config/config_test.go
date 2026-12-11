@@ -53,3 +53,24 @@ func TestInvalid(t *testing.T) {
 		t.Fatal("jeton court accepté")
 	}
 }
+
+func TestUsageSettings(t *testing.T) {
+	setTokens(t)
+	c, err := FromEnv()
+	if err != nil || c.ContextAlert != 0 || c.RetentionDays != 30 || c.PricingFile != "" {
+		t.Fatalf("défauts : %+v %v", c, err)
+	}
+	t.Setenv("PROJVIEW_CONTEXT_ALERT", "80%")
+	t.Setenv("PROJVIEW_EVENTS_RETENTION_DAYS", "0")
+	t.Setenv("PROJVIEW_PRICING_FILE", "/data/tarifs.json")
+	c, err = FromEnv()
+	if err != nil || c.ContextAlert != 80 || c.RetentionDays != 0 || c.PricingFile != "/data/tarifs.json" {
+		t.Fatalf("%+v %v", c, err)
+	}
+	t.Setenv("PROJVIEW_CONTEXT_ALERT", "150")
+	t.Setenv("PROJVIEW_EVENTS_RETENTION_DAYS", "-1")
+	_, err = FromEnv()
+	if err == nil || !strings.Contains(err.Error(), "CONTEXT_ALERT") || !strings.Contains(err.Error(), "RETENTION") {
+		t.Fatalf("%v", err)
+	}
+}

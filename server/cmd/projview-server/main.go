@@ -22,6 +22,7 @@ import (
 	"github.com/kylian69/projview/server/internal/config"
 	"github.com/kylian69/projview/server/internal/store"
 	"github.com/kylian69/projview/server/internal/ui"
+	"github.com/kylian69/projview/server/internal/usage"
 )
 
 // version est fixée à la compilation : -ldflags "-X main.version=…".
@@ -71,9 +72,18 @@ func serve() error {
 	}
 	go al.Run(ctx)
 
+	pricing, err := usage.Load(cfg.PricingFile)
+	if err != nil {
+		return err
+	}
+	if cfg.RetentionDays > 0 {
+		go purgeLoop(ctx, st, log, time.Duration(cfg.RetentionDays)*24*time.Hour)
+	}
+
 	h := (&api.Server{
 		Store: st, WriteToken: cfg.WriteToken, ReadToken: cfg.ReadToken,
 		Version: version, UI: ui.FS(), Log: log, Alerts: al,
+		Pricing: pricing, ContextAlert: cfg.ContextAlert,
 	}).Handler()
 
 	srv := &http.Server{
@@ -87,7 +97,9 @@ func serve() error {
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("démarrage", "addr", cfg.Addr, "db", cfg.DBPath, "version", version,
-			"alertes_discord", al.Enabled(), "delai_alerte", cfg.AlertDelay.String())
+			"alertes_discord", al.Enabled(), "delai_alerte", cfg.AlertDelay.String(),
+			"alerte_contexte", cfg.ContextAlert, "retention_jours", cfg.RetentionDays,
+			"tarifs", cfg.PricingFile != "")
 		errc <- srv.ListenAndServe()
 	}()
 	select {
@@ -102,6 +114,27 @@ func serve() error {
 		return err
 	}
 	return nil
+}
+
+// purgeLoop supprime chaque jour les événements plus anciens que keep (D23) ;
+// première purge une minute après le démarrage.
+func purgeLoop(ctx context.Context, st *store.Store, log *slog.Logger, keep time.Duration) {
+	t := time.NewTimer(time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		n, err := st.PurgeEvents(ctx, time.Now().Add(-keep))
+		if err != nil {
+			log.Error("purge des événements", "err", err)
+		} else if n > 0 {
+			log.Info("purge des événements", "supprimés", n)
+		}
+		t.Reset(24 * time.Hour)
+	}
 }
 
 // healthcheck renvoie 0 si /api/health répond 200 sur le port local.

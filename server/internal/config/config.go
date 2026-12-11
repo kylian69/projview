@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -21,11 +22,16 @@ type Config struct {
 	PublicURL      string          // URL de l'interface, pour le lien des alertes
 	AlertDelay     time.Duration   // attente avant d'alerter (5 s par défaut)
 	AlertReasons   map[string]bool // motifs d'attente qui déclenchent une alerte
+
+	ContextAlert  float64 // seuil d'alerte de contexte en %, 0 : désactivée
+	PricingFile   string  // tarifs remplaçant ou complétant la table intégrée
+	RetentionDays int     // durée de conservation des événements, 0 : sans limite
 }
 
 // FromEnv lit PROJVIEW_ADDR, PROJVIEW_DB, PROJVIEW_WRITE_TOKEN, PROJVIEW_READ_TOKEN,
 // PROJVIEW_DISCORD_WEBHOOK, PROJVIEW_PUBLIC_URL, PROJVIEW_ALERT_DELAY et
-// PROJVIEW_ALERT_REASONS. Les deux jetons sont obligatoires.
+// PROJVIEW_ALERT_REASONS, PROJVIEW_CONTEXT_ALERT, PROJVIEW_PRICING_FILE et
+// PROJVIEW_EVENTS_RETENTION_DAYS. Les deux jetons sont obligatoires.
 func FromEnv() (Config, error) {
 	c := Config{
 		Addr:       env("PROJVIEW_ADDR", ":8090"),
@@ -37,8 +43,24 @@ func FromEnv() (Config, error) {
 		PublicURL:      strings.TrimRight(strings.TrimSpace(os.Getenv("PROJVIEW_PUBLIC_URL")), "/"),
 		AlertDelay:     5 * time.Second,
 		AlertReasons:   map[string]bool{},
+		PricingFile:    strings.TrimSpace(os.Getenv("PROJVIEW_PRICING_FILE")),
+		RetentionDays:  30,
 	}
 	var errs []error
+	if v := strings.TrimSpace(os.Getenv("PROJVIEW_CONTEXT_ALERT")); v != "" {
+		f, err := strconv.ParseFloat(strings.TrimSuffix(v, "%"), 64)
+		if err != nil || f <= 0 || f > 100 {
+			errs = append(errs, fmt.Errorf("PROJVIEW_CONTEXT_ALERT invalide (%q), exemple : 80", v))
+		}
+		c.ContextAlert = f
+	}
+	if v := strings.TrimSpace(os.Getenv("PROJVIEW_EVENTS_RETENTION_DAYS")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			errs = append(errs, fmt.Errorf("PROJVIEW_EVENTS_RETENTION_DAYS invalide (%q), exemple : 30 (0 : sans limite)", v))
+		}
+		c.RetentionDays = n
+	}
 	if v := os.Getenv("PROJVIEW_ALERT_DELAY"); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil || d < 0 {

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"time"
@@ -36,24 +37,54 @@ type Session struct {
 	StartedAt         string  `json:"started_at"`
 	EndedAt           *string `json:"ended_at"`
 	LastEventAt       string  `json:"last_event_at"`
+
+	// Contexte et consommation (phase 2).
+	ContextWindow  int64           `json:"context_window"`
+	CompactWindow  int64           `json:"compact_window"`
+	ContextTokens  int64           `json:"context_tokens"`
+	ContextAt      string          `json:"context_at,omitempty"`
+	TokensIn       int64           `json:"tokens_in"`
+	TokensOut      int64           `json:"tokens_out"`
+	CacheRead      int64           `json:"cache_read"`
+	CacheWrite     int64           `json:"cache_write"`
+	CostUSD        float64         `json:"cost_usd"`
+	CostUnknown    int64           `json:"cost_unknown"`
+	Messages       int64           `json:"messages"`
+	ToolCalls      int64           `json:"tool_calls"`
+	Status         json.RawMessage `json:"status,omitempty"`
+	ContextAlerted bool            `json:"-"`
+
+	// Champs calculés à la lecture (api.view).
+	ContextLimit     int64    `json:"context_limit,omitempty"`
+	ContextPct       *float64 `json:"context_pct,omitempty"`
+	ContextEstimated bool     `json:"context_estimated,omitempty"`
 }
 
 const sessionColumns = `id, machine, os_user, cwd, model, permission_mode, claude_code_version,
 	transcript_path, state, state_at, waiting_reason, waiting_detail, waiting_since, error_detail,
 	failure_streak, current_task, last_tool, last_summary, last_prompt, event_count,
-	started_at, ended_at, last_event_at`
+	started_at, ended_at, last_event_at, context_window, compact_window, context_tokens, context_at,
+	tokens_in, tokens_out, cache_read, cache_write, cost_usd, cost_unknown, messages, tool_calls,
+	status_json, context_alerted`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanSession(r scanner) (Session, error) {
 	var s Session
 	var ended sql.NullString
+	var status string
 	err := r.Scan(&s.ID, &s.Machine, &s.OSUser, &s.Cwd, &s.Model, &s.PermissionMode,
 		&s.ClaudeCodeVersion, &s.TranscriptPath, &s.State, &s.StateAt, &s.WaitingReason,
 		&s.WaitingDetail, &s.WaitingSince, &s.ErrorDetail, &s.FailureStreak, &s.CurrentTask,
-		&s.LastTool, &s.LastSummary, &s.LastPrompt, &s.EventCount, &s.StartedAt, &ended, &s.LastEventAt)
+		&s.LastTool, &s.LastSummary, &s.LastPrompt, &s.EventCount, &s.StartedAt, &ended, &s.LastEventAt,
+		&s.ContextWindow, &s.CompactWindow, &s.ContextTokens, &s.ContextAt, &s.TokensIn, &s.TokensOut,
+		&s.CacheRead, &s.CacheWrite, &s.CostUSD, &s.CostUnknown, &s.Messages, &s.ToolCalls,
+		&status, &s.ContextAlerted)
 	if ended.Valid {
 		s.EndedAt = &ended.String
+	}
+	if status != "" {
+		s.Status = json.RawMessage(status)
 	}
 	return s, err
 }
@@ -71,10 +102,16 @@ func updateSession(ctx context.Context, q querier, s *Session) error {
 		permission_mode = ?, transcript_path = ?, state = ?, state_at = ?, waiting_reason = ?,
 		waiting_detail = ?, waiting_since = ?, error_detail = ?, failure_streak = ?, current_task = ?,
 		last_tool = ?, last_summary = ?, last_prompt = ?, event_count = ?, started_at = ?,
-		ended_at = ?, last_event_at = ? WHERE id = ?`,
+		ended_at = ?, last_event_at = ?, claude_code_version = ?, context_window = ?,
+		compact_window = ?, context_tokens = ?, context_at = ?, tokens_in = ?, tokens_out = ?,
+		cache_read = ?, cache_write = ?, cost_usd = ?, cost_unknown = ?, messages = ?, tool_calls = ?,
+		status_json = ?, context_alerted = ? WHERE id = ?`,
 		s.Machine, s.OSUser, s.Cwd, s.Model, s.PermissionMode, s.TranscriptPath, s.State, s.StateAt,
 		s.WaitingReason, s.WaitingDetail, s.WaitingSince, s.ErrorDetail, s.FailureStreak, s.CurrentTask,
-		s.LastTool, s.LastSummary, s.LastPrompt, s.EventCount, s.StartedAt, s.EndedAt, s.LastEventAt, s.ID)
+		s.LastTool, s.LastSummary, s.LastPrompt, s.EventCount, s.StartedAt, s.EndedAt, s.LastEventAt,
+		s.ClaudeCodeVersion, s.ContextWindow, s.CompactWindow, s.ContextTokens, s.ContextAt,
+		s.TokensIn, s.TokensOut, s.CacheRead, s.CacheWrite, s.CostUSD, s.CostUnknown, s.Messages,
+		s.ToolCalls, string(s.Status), s.ContextAlerted, s.ID)
 	return err
 }
 
