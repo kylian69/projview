@@ -1,0 +1,48 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestLoadEnvFileAndOverride(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PROJVIEW_URL", "")
+	t.Setenv("PROJVIEW_TOKEN", "")
+	t.Setenv("PROJVIEW_MACHINE", "")
+	dir := filepath.Join(home, ".config", "projview")
+	_ = os.MkdirAll(dir, 0o700)
+	_ = os.WriteFile(filepath.Join(dir, "env"), []byte("# commentaire\nexport PROJVIEW_URL=\"http://srv:8090/\"\nPROJVIEW_TOKEN='abc'\nAUTRE\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(dir, "exclude"), []byte("~/travail\n# x\n\nrelatif\n/srv/secret/\n"), 0o600)
+	c := Load()
+	if c.URL != "http://srv:8090" || c.Token != "abc" || c.EnvFileMode != 0o600 || c.Machine == "" {
+		t.Fatalf("%+v", c)
+	}
+	if len(c.Excludes) != 2 || c.Excludes[0] != filepath.Join(home, "travail") || c.Excludes[1] != "/srv/secret" {
+		t.Fatalf("exclusions : %v", c.Excludes)
+	}
+	t.Setenv("PROJVIEW_TOKEN", "env")
+	t.Setenv("PROJVIEW_MACHINE", "vm27")
+	if c = Load(); c.Token != "env" || c.Machine != "vm27" {
+		t.Fatalf("la variable d'environnement doit primer : %+v", c)
+	}
+}
+
+func TestExcluded(t *testing.T) {
+	c := Config{Excludes: []string{"/home/dev/travail"}}
+	for dir, want := range map[string]bool{
+		"/home/dev/travail":          true,
+		"/home/dev/travail/":         true,
+		"/home/dev/travail/a/b":      true,
+		"/home/dev/travail-perso":    false,
+		"/home/dev":                  false,
+		"/home/dev/travail/../autre": false,
+		"":                           false,
+	} {
+		if got := c.Excluded(dir); got != want {
+			t.Errorf("%q : %v", dir, got)
+		}
+	}
+}
