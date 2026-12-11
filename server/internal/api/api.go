@@ -88,6 +88,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/sessions/{id}", read(s.getSession))
 	mux.Handle("GET /api/sessions/{id}/events", read(s.sessionEvents))
 	mux.Handle("GET /api/sessions/{id}/usage", read(s.sessionUsage))
+	mux.Handle("PUT /api/sessions/{id}/pin", s.requireUIWrite(http.HandlerFunc(s.pin)))
+	mux.Handle("DELETE /api/sessions/{id}/pin", s.requireUIWrite(http.HandlerFunc(s.pin)))
 	mux.Handle("POST /api/projects", write(s.postProject))
 	mux.Handle("GET /api/projects", read(s.listProjects))
 	mux.Handle("GET /api/projects/{id}", read(s.getProject))
@@ -95,7 +97,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/projects/{id}/sessions", read(s.projectSessions))
 	mux.Handle("GET /api/stream", read(s.stream))
 	mux.Handle("GET /api/me", read(func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		// Seuil d'alerte de contexte, repris par le son de contexte (0 : désactivé).
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "context_alert": s.ContextAlert})
 	}))
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)

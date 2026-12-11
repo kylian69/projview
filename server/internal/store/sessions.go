@@ -60,6 +60,9 @@ type Session struct {
 	Title       string `json:"title,omitempty"`
 	Imported    bool   `json:"imported,omitempty"`
 
+	// Épingle (phase 3 bis) : écrite seulement par SetPinned, jamais par l'ingestion.
+	PinnedAt string `json:"pinned_at,omitempty"`
+
 	// Champs calculés à la lecture (api.view).
 	ContextLimit     int64    `json:"context_limit,omitempty"`
 	ContextPct       *float64 `json:"context_pct,omitempty"`
@@ -72,7 +75,7 @@ const sessionColumns = `id, machine, os_user, cwd, model, permission_mode, claud
 	started_at, ended_at, last_event_at, context_window, compact_window, context_tokens, context_at,
 	tokens_in, tokens_out, cache_read, cache_write, cost_usd, cost_unknown, messages, tool_calls,
 	status_json, context_alerted, project_id,
-	COALESCE((SELECT p.name FROM projects p WHERE p.id = sessions.project_id), ''), title, imported`
+	COALESCE((SELECT p.name FROM projects p WHERE p.id = sessions.project_id), ''), title, imported, pinned_at`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -86,7 +89,7 @@ func scanSession(r scanner) (Session, error) {
 		&s.LastTool, &s.LastSummary, &s.LastPrompt, &s.EventCount, &s.StartedAt, &ended, &s.LastEventAt,
 		&s.ContextWindow, &s.CompactWindow, &s.ContextTokens, &s.ContextAt, &s.TokensIn, &s.TokensOut,
 		&s.CacheRead, &s.CacheWrite, &s.CostUSD, &s.CostUnknown, &s.Messages, &s.ToolCalls,
-		&status, &s.ContextAlerted, &s.ProjectID, &s.ProjectName, &s.Title, &s.Imported)
+		&status, &s.ContextAlerted, &s.ProjectID, &s.ProjectName, &s.Title, &s.Imported, &s.PinnedAt)
 	if ended.Valid {
 		s.EndedAt = &ended.String
 	}
@@ -158,12 +161,12 @@ func (s *Store) GetSession(ctx context.Context, id string) (Session, error) {
 	return getSession(ctx, s.db, id)
 }
 
-// ListSessions renvoie les sessions non fermées et celles fermées après
-// closedSince, de la plus récemment active à la plus ancienne.
+// ListSessions renvoie les sessions non fermées, les épinglées et celles fermées après
+// closedSince, épinglées en tête, puis de la plus récemment active à la plus ancienne.
 func (s *Store) ListSessions(ctx context.Context, closedSince time.Time, limit int) ([]Session, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT "+sessionColumns+` FROM sessions
-		WHERE state != 'closed' OR ended_at >= ?
-		ORDER BY last_event_at DESC LIMIT ?`, fmtTime(closedSince), limit)
+		WHERE state != 'closed' OR ended_at >= ? OR pinned_at != ''
+		ORDER BY pinned_at != '' DESC, last_event_at DESC LIMIT ?`, fmtTime(closedSince), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -177,6 +180,23 @@ func (s *Store) ListSessions(ctx context.Context, closedSince time.Time, limit i
 		out = append(out, sess)
 	}
 	return out, rows.Err()
+}
+
+// SetPinned épingle (at non vide) ou désépingle (at vide) une session et la
+// renvoie à jour.
+func (s *Store) SetPinned(ctx context.Context, id string, at time.Time) (Session, error) {
+	v := ""
+	if !at.IsZero() {
+		v = fmtTime(at)
+	}
+	res, err := s.db.ExecContext(ctx, "UPDATE sessions SET pinned_at = ? WHERE id = ?", v, id)
+	if err != nil {
+		return Session{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return Session{}, ErrNotFound
+	}
+	return getSession(ctx, s.db, id)
 }
 
 // Task est une tâche de l'agent.
