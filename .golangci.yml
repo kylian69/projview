@@ -18,6 +18,8 @@ linters:
         - name: exported
         - name: package-comments
   exclusions:
+    paths:
+      - web/node_modules
     rules:
       - path: _test\.go
         linters: [gosec, noctx, bodyclose]

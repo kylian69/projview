@@ -3,8 +3,11 @@ package config
 
 import (
 	"errors"
+	"fmt"
+	"net/url"
 	"os"
 	"strings"
+	"time"
 )
 
 // Config du serveur.
@@ -13,18 +16,53 @@ type Config struct {
 	DBPath     string // chemin du fichier SQLite
 	WriteToken string // jeton d'écriture (machines émettrices)
 	ReadToken  string // jeton de lecture (interface, API de lecture)
+
+	DiscordWebhook string          // URL du webhook Discord (secret), vide : pas d'alerte
+	PublicURL      string          // URL de l'interface, pour le lien des alertes
+	AlertDelay     time.Duration   // attente avant d'alerter (5 s par défaut)
+	AlertReasons   map[string]bool // motifs d'attente qui déclenchent une alerte
 }
 
-// FromEnv lit PROJVIEW_ADDR, PROJVIEW_DB, PROJVIEW_WRITE_TOKEN et PROJVIEW_READ_TOKEN.
-// Les deux jetons sont obligatoires.
+// FromEnv lit PROJVIEW_ADDR, PROJVIEW_DB, PROJVIEW_WRITE_TOKEN, PROJVIEW_READ_TOKEN,
+// PROJVIEW_DISCORD_WEBHOOK, PROJVIEW_PUBLIC_URL, PROJVIEW_ALERT_DELAY et
+// PROJVIEW_ALERT_REASONS. Les deux jetons sont obligatoires.
 func FromEnv() (Config, error) {
 	c := Config{
 		Addr:       env("PROJVIEW_ADDR", ":8090"),
 		DBPath:     env("PROJVIEW_DB", "/data/projview.db"),
 		WriteToken: strings.TrimSpace(os.Getenv("PROJVIEW_WRITE_TOKEN")),
 		ReadToken:  strings.TrimSpace(os.Getenv("PROJVIEW_READ_TOKEN")),
+
+		DiscordWebhook: strings.TrimSpace(os.Getenv("PROJVIEW_DISCORD_WEBHOOK")),
+		PublicURL:      strings.TrimRight(strings.TrimSpace(os.Getenv("PROJVIEW_PUBLIC_URL")), "/"),
+		AlertDelay:     5 * time.Second,
+		AlertReasons:   map[string]bool{},
 	}
 	var errs []error
+	if v := os.Getenv("PROJVIEW_ALERT_DELAY"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < 0 {
+			errs = append(errs, fmt.Errorf("PROJVIEW_ALERT_DELAY invalide (%q), exemple : 5s", v))
+		}
+		c.AlertDelay = d
+	}
+	reasons := env("PROJVIEW_ALERT_REASONS", "permission,input,elicitation,idle")
+	for _, r := range strings.Split(reasons, ",") {
+		if r = strings.TrimSpace(r); r != "" {
+			c.AlertReasons[r] = true
+		}
+	}
+	if c.DiscordWebhook != "" {
+		// Le message d'erreur ne reprend pas l'URL : elle contient le secret du webhook.
+		if u, err := url.Parse(c.DiscordWebhook); err != nil || u.Scheme != "https" || u.Host == "" {
+			errs = append(errs, errors.New("PROJVIEW_DISCORD_WEBHOOK invalide (URL https attendue)"))
+		}
+	}
+	if c.PublicURL != "" {
+		if u, err := url.Parse(c.PublicURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+			errs = append(errs, errors.New("PROJVIEW_PUBLIC_URL invalide (http:// ou https:// attendu)"))
+		}
+	}
 	if len(c.WriteToken) < 16 {
 		errs = append(errs, errors.New("PROJVIEW_WRITE_TOKEN absent ou trop court (16 caractères minimum)"))
 	}

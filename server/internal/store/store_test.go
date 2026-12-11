@@ -23,8 +23,8 @@ func TestMigrationsAppliquees(t *testing.T) {
 	s, path := openTest(t)
 	ctx := context.Background()
 	v, err := s.SchemaVersion(ctx)
-	if err != nil || v != 1 {
-		t.Fatalf("version = %d, %v ; attendu 1", v, err)
+	if err != nil || v != 2 {
+		t.Fatalf("version = %d, %v ; attendu 2", v, err)
 	}
 	for _, table := range []string{"projects", "project_roots", "snapshots", "sessions", "events", "tasks", "usage", "analyses", "alerts"} {
 		var n int
@@ -50,7 +50,7 @@ func TestMigrationsAppliquees(t *testing.T) {
 	}
 	defer func() { _ = s2.Close() }()
 	var n int
-	if err := s2.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations").Scan(&n); err != nil || n != 1 {
+	if err := s2.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations").Scan(&n); err != nil || n != 2 {
 		t.Errorf("schema_migrations = %d lignes, %v", n, err)
 	}
 }

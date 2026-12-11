@@ -1,0 +1,259 @@
+// Package alerts envoie une alerte Discord quand une session attend une action.
+//
+// Une alerte part si la session attend toujours après Delay (une permission
+// accordée tout de suite ne déclenche rien), une seule fois par épisode
+// d'attente. L'URL du webhook est un secret : elle n'apparaît jamais dans le
+// journal.
+package alerts
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"path"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/kylian69/projview/internal/hookdata"
+	"github.com/kylian69/projview/internal/redact"
+	"github.com/kylian69/projview/server/internal/store"
+)
+
+// AllReasons est la liste des motifs d'attente qui déclenchent une alerte par défaut.
+var AllReasons = []string{"permission", "input", "elicitation", "idle"}
+
+// Alerter planifie et envoie les alertes.
+type Alerter struct {
+	Store     *store.Store
+	Webhook   string
+	PublicURL string
+	Delay     time.Duration
+	Reasons   map[string]bool
+	Client    *http.Client
+	Log       *slog.Logger
+	// MaxAttempts est le nombre d'essais d'envoi (3 par défaut).
+	MaxAttempts int
+	// backoff entre deux essais ; remplacé dans les tests.
+	backoff func(attempt int) time.Duration
+
+	jobs chan job
+	once sync.Once
+}
+
+type job struct {
+	sessionID    string
+	waitingSince string
+}
+
+// Enabled indique si un webhook est configuré.
+func (a *Alerter) Enabled() bool { return a != nil && a.Webhook != "" }
+
+func (a *Alerter) init() {
+	a.once.Do(func() {
+		a.jobs = make(chan job, 256)
+		if a.Client == nil {
+			a.Client = &http.Client{Timeout: 5 * time.Second}
+		}
+		if a.Log == nil {
+			a.Log = slog.Default()
+		}
+		if a.MaxAttempts <= 0 {
+			a.MaxAttempts = 3
+		}
+		if a.backoff == nil {
+			a.backoff = func(n int) time.Duration { return time.Duration(n) * 2 * time.Second }
+		}
+	})
+}
+
+// Run traite les alertes jusqu'à l'annulation du contexte.
+func (a *Alerter) Run(ctx context.Context) {
+	if !a.Enabled() {
+		return
+	}
+	a.init()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case j := <-a.jobs:
+			a.handle(ctx, j)
+		}
+	}
+}
+
+// Notify est appelé quand une session commence à attendre : l'alerte est
+// examinée après Delay.
+func (a *Alerter) Notify(s store.Session) {
+	if !a.Enabled() || !a.Reasons[s.WaitingReason] {
+		return
+	}
+	a.init()
+	j := job{sessionID: s.ID, waitingSince: s.WaitingSince}
+	time.AfterFunc(a.Delay, func() {
+		select {
+		case a.jobs <- j:
+		default:
+			a.Log.Warn("file d'alertes pleine, alerte abandonnée", "session", s.ID)
+		}
+	})
+}
+
+func (a *Alerter) handle(ctx context.Context, j job) {
+	s, err := a.Store.GetSession(ctx, j.sessionID)
+	if err != nil {
+		a.Log.Error("alerte : lecture de la session", "err", err)
+		return
+	}
+	// Toujours le même épisode d'attente ?
+	if s.State != "waiting" || s.WaitingSince != j.waitingSince {
+		return
+	}
+	if sent, err := a.Store.AlertSent(ctx, s.ID, s.WaitingSince); err != nil || sent {
+		return
+	}
+	if err := a.send(ctx, Message(s, a.PublicURL)); err != nil {
+		a.Log.Error("alerte Discord non envoyée", "session", s.ID, "err", err)
+		return
+	}
+	if err := a.Store.InsertAlert(ctx, store.Alert{SessionID: s.ID, Reason: s.WaitingReason,
+		Detail: s.WaitingDetail, WaitingSince: s.WaitingSince, SentAt: time.Now()}); err != nil {
+		a.Log.Error("alerte : enregistrement", "err", err)
+	}
+	a.Log.Info("alerte Discord envoyée", "session", s.ID, "motif", s.WaitingReason)
+}
+
+var reasonText = map[string]string{
+	"permission":  "attend ta permission",
+	"input":       "attend ta réponse",
+	"elicitation": "attend une réponse à un formulaire",
+	"idle":        "attend ta prochaine consigne",
+}
+
+// Message compose le texte de l'alerte (masqué, tronqué, sans mention).
+func Message(s store.Session, publicURL string) string {
+	short := s.ID
+	if len(short) > 8 {
+		short = short[:8]
+	}
+	folder := path.Base(strings.ReplaceAll(s.Cwd, `\`, "/"))
+	if folder == "." || folder == "/" {
+		folder = s.Cwd
+	}
+	what := reasonText[s.WaitingReason]
+	if what == "" {
+		what = "attend ton action"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "⏳ Session %s (%s, %s) %s", code(short), code(folder), clean(s.Machine), what)
+	if d := strings.TrimSpace(s.WaitingDetail); d != "" && s.WaitingReason == "permission" {
+		fmt.Fprintf(&b, " pour : %s", code(redact.String(hookdata.Truncate(d, 300))))
+	}
+	if publicURL != "" {
+		fmt.Fprintf(&b, "\n%s/#/session/%s", strings.TrimRight(publicURL, "/"), url.PathEscape(s.ID))
+	}
+	return hookdata.Truncate(b.String(), 1900)
+}
+
+// code entoure de backticks, sans permettre d'en sortir.
+func code(s string) string {
+	return "`" + strings.ReplaceAll(clean(s), "`", "ʹ") + "`"
+}
+
+func clean(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
+type payload struct {
+	Content         string `json:"content"`
+	AllowedMentions struct {
+		Parse []string `json:"parse"`
+	} `json:"allowed_mentions"`
+}
+
+func (a *Alerter) send(ctx context.Context, content string) error {
+	a.init()
+	p := payload{Content: content}
+	p.AllowedMentions.Parse = []string{}
+	body, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+	var last error
+	for attempt := 1; attempt <= a.MaxAttempts; attempt++ {
+		wait, err := a.post(ctx, body)
+		if err == nil {
+			return nil
+		}
+		last = err
+		var perm permanentError
+		if errors.As(err, &perm) || attempt == a.MaxAttempts {
+			break
+		}
+		if wait <= 0 {
+			wait = a.backoff(attempt)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(wait):
+		}
+	}
+	return last
+}
+
+type permanentError struct{ code int }
+
+func (e permanentError) Error() string { return "refus de Discord : HTTP " + strconv.Itoa(e.code) }
+
+// post envoie une fois ; renvoie le délai demandé par Discord en cas de 429.
+func (a *Alerter) post(ctx context.Context, body []byte) (time.Duration, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.Webhook, bytes.NewReader(body))
+	if err != nil {
+		return 0, errors.New("URL du webhook invalide")
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := a.Client.Do(req)
+	if err != nil {
+		// *url.Error contient l'URL du webhook (secret) : on ne garde que la cause.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			return 0, fmt.Errorf("envoi impossible : %w", ue.Err)
+		}
+		return 0, errors.New("envoi impossible")
+	}
+	defer func() { _ = resp.Body.Close() }()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	switch {
+	case resp.StatusCode >= 200 && resp.StatusCode < 300:
+		return 0, nil
+	case resp.StatusCode == http.StatusTooManyRequests:
+		return retryAfter(resp.Header.Get("Retry-After"), raw), fmt.Errorf("HTTP 429")
+	case resp.StatusCode >= 500:
+		return 0, fmt.Errorf("HTTP %d", resp.StatusCode)
+	default:
+		return 0, permanentError{resp.StatusCode}
+	}
+}
+
+func retryAfter(header string, body []byte) time.Duration {
+	var secs float64
+	var b struct {
+		RetryAfter float64 `json:"retry_after"`
+	}
+	if json.Unmarshal(body, &b) == nil && b.RetryAfter > 0 {
+		secs = b.RetryAfter
+	} else if f, err := strconv.ParseFloat(header, 64); err == nil {
+		secs = f
+	}
+	d := time.Duration(secs * float64(time.Second))
+	return min(max(d, 500*time.Millisecond), 30*time.Second)
+}

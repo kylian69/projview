@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/kylian69/projview/server/internal/alerts"
 	"github.com/kylian69/projview/server/internal/api"
 	"github.com/kylian69/projview/server/internal/config"
 	"github.com/kylian69/projview/server/internal/store"
@@ -64,9 +65,15 @@ func serve() error {
 	}
 	defer func() { _ = st.Close() }()
 
+	al := &alerts.Alerter{
+		Store: st, Webhook: cfg.DiscordWebhook, PublicURL: cfg.PublicURL,
+		Delay: cfg.AlertDelay, Reasons: cfg.AlertReasons, Log: log,
+	}
+	go al.Run(ctx)
+
 	h := (&api.Server{
 		Store: st, WriteToken: cfg.WriteToken, ReadToken: cfg.ReadToken,
-		Version: version, UI: ui.FS(), Log: log,
+		Version: version, UI: ui.FS(), Log: log, Alerts: al,
 	}).Handler()
 
 	srv := &http.Server{
@@ -75,11 +82,12 @@ func serve() error {
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		IdleTimeout:       60 * time.Second,
-		// Pas de WriteTimeout : le flux SSE (phase 1) garde les réponses ouvertes.
+		// Pas de WriteTimeout : le flux SSE garde les réponses ouvertes.
 	}
 	errc := make(chan error, 1)
 	go func() {
-		log.Info("démarrage", "addr", cfg.Addr, "db", cfg.DBPath, "version", version)
+		log.Info("démarrage", "addr", cfg.Addr, "db", cfg.DBPath, "version", version,
+			"alertes_discord", al.Enabled(), "delai_alerte", cfg.AlertDelay.String())
 		errc <- srv.ListenAndServe()
 	}()
 	select {

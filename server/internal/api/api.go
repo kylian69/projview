@@ -13,12 +13,23 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kylian69/projview/internal/redact"
+	"github.com/kylian69/projview/internal/hookdata"
+	"github.com/kylian69/projview/server/internal/alerts"
+	"github.com/kylian69/projview/server/internal/live"
+	"github.com/kylian69/projview/server/internal/sessions"
 	"github.com/kylian69/projview/server/internal/store"
 )
 
-// MaxBodyBytes limite la taille d'un événement reçu.
-const MaxBodyBytes = 1 << 20
+const (
+	// MaxBodyBytes limite la taille d'un événement reçu seul.
+	MaxBodyBytes = 1 << 20
+	// MaxBatchBytes limite la taille d'un lot.
+	MaxBatchBytes = 8 << 20
+	// MaxBatchEvents limite le nombre d'événements d'un lot.
+	MaxBatchEvents = 500
+	// ClosedVisibleFor est la durée pendant laquelle une session fermée reste listée.
+	ClosedVisibleFor = 24 * time.Hour
+)
 
 // Server porte les dépendances des gestionnaires HTTP.
 type Server struct {
@@ -29,6 +40,10 @@ type Server struct {
 	UI         fs.FS // contenu web compilé ; nil pour ne servir que l'API
 	Log        *slog.Logger
 	Now        func() time.Time
+	Hub        *live.Hub
+	Alerts     *alerts.Alerter
+	// Heartbeat est l'intervalle des battements du flux SSE (25 s par défaut).
+	Heartbeat time.Duration
 }
 
 // Handler construit le routeur.
@@ -39,10 +54,29 @@ func (s *Server) Handler() http.Handler {
 	if s.Log == nil {
 		s.Log = slog.Default()
 	}
+	if s.Hub == nil {
+		s.Hub = live.NewHub()
+	}
+	if s.Heartbeat == 0 {
+		s.Heartbeat = 25 * time.Second
+	}
+	write := func(h http.HandlerFunc) http.Handler { return s.requireToken(s.WriteToken, h) }
+	read := func(h http.HandlerFunc) http.Handler { return s.requireRead(h) }
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.health)
-	mux.Handle("POST /api/events", s.requireToken(s.WriteToken, http.HandlerFunc(s.postEvent)))
-	mux.Handle("GET /api/events", s.requireToken(s.ReadToken, http.HandlerFunc(s.listEvents)))
+	mux.Handle("POST /api/events", write(s.postEvent))
+	mux.Handle("POST /api/events/batch", write(s.postBatch))
+	mux.Handle("GET /api/events", read(s.listEvents))
+	mux.Handle("GET /api/sessions", read(s.listSessions))
+	mux.Handle("GET /api/sessions/{id}", read(s.getSession))
+	mux.Handle("GET /api/sessions/{id}/events", read(s.sessionEvents))
+	mux.Handle("GET /api/stream", read(s.stream))
+	mux.Handle("GET /api/me", read(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	}))
+	mux.HandleFunc("POST /api/login", s.login)
+	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "route inconnue")
 	})
@@ -64,14 +98,22 @@ func (s *Server) Handler() http.Handler {
 // requireToken vérifie l'en-tête « Authorization: Bearer <jeton> » en temps constant.
 func (s *Server) requireToken(token string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !ok || token == "" || subtle.ConstantTimeCompare([]byte(strings.TrimSpace(got)), []byte(token)) != 1 {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="projview"`)
-			writeError(w, http.StatusUnauthorized, "jeton absent ou invalide")
+		if !bearerOK(r, token) {
+			unauthorized(w)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func bearerOK(r *http.Request, token string) bool {
+	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return ok && token != "" && subtle.ConstantTimeCompare([]byte(strings.TrimSpace(got)), []byte(token)) == 1
+}
+
+func unauthorized(w http.ResponseWriter) {
+	w.Header().Set("WWW-Authenticate", `Bearer realm="projview"`)
+	writeError(w, http.StatusUnauthorized, "jeton absent ou invalide")
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
@@ -88,52 +130,30 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, code, resp)
 }
 
-// envelope est le format envoyé par les machines émettrices : l'événement brut
-// du hook Claude Code, accompagné de la machine, de l'utilisateur et de l'heure d'envoi.
-type envelope struct {
-	Machine string          `json:"machine"`
-	User    string          `json:"user"`
-	SentAt  string          `json:"sent_at"`
-	Event   json.RawMessage `json:"event"`
-}
+// errInvalid est une erreur de validation d'un événement (réponse 400).
+type errInvalid string
 
-type hookFields struct {
-	SessionID     string          `json:"session_id"`
-	HookEventName string          `json:"hook_event_name"`
-	Cwd           string          `json:"cwd"`
-	ToolName      string          `json:"tool_name"`
-	ToolInput     json.RawMessage `json:"tool_input"`
-	Prompt        string          `json:"prompt"`
-	Message       string          `json:"message"`
-}
+func (e errInvalid) Error() string { return string(e) }
 
-func (s *Server) postEvent(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
-	var env envelope
-	dec := json.NewDecoder(r.Body)
-	if err := dec.Decode(&env); err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			writeError(w, http.StatusRequestEntityTooLarge, "événement trop volumineux")
-			return
-		}
-		writeError(w, http.StatusBadRequest, "JSON invalide")
-		return
-	}
+// ingest valide, prépare et enregistre une enveloppe, puis diffuse le
+// changement et prévient le module d'alertes.
+func (s *Server) ingest(ctx context.Context, env hookdata.Envelope) (store.IngestResult, error) {
+	var res store.IngestResult
 	if len(env.Event) == 0 || env.Event[0] != '{' {
-		writeError(w, http.StatusBadRequest, "champ event absent ou non objet")
-		return
+		return res, errInvalid("champ event absent ou non objet")
 	}
-	var h hookFields
-	if err := json.Unmarshal(env.Event, &h); err != nil {
-		writeError(w, http.StatusBadRequest, "champ event invalide")
-		return
+	if len(env.UID) > 64 {
+		return res, errInvalid("uid trop long")
 	}
-	if h.SessionID == "" || h.HookEventName == "" {
-		writeError(w, http.StatusBadRequest, "session_id et hook_event_name sont obligatoires")
-		return
+	// Mêmes traitements que le client : réduction et masquage refaits ici.
+	ev, content, err := hookdata.Prepare(env.Event)
+	if err != nil {
+		return res, errInvalid("champ event invalide")
 	}
-
+	sid, typ := hookdata.Str(ev, "session_id"), hookdata.Str(ev, "hook_event_name")
+	if sid == "" || typ == "" {
+		return res, errInvalid("session_id et hook_event_name sont obligatoires")
+	}
 	now := s.Now()
 	ts := now
 	if env.SentAt != "" {
@@ -141,35 +161,107 @@ func (s *Server) postEvent(w http.ResponseWriter, r *http.Request) {
 			ts = t
 		}
 	}
-	id, err := s.Store.InsertEvent(r.Context(), store.NewEvent{
-		SessionID:  truncate(h.SessionID, 128),
-		Type:       truncate(h.HookEventName, 64),
+	res, err = s.Store.Ingest(ctx, store.NewEvent{
+		UID:        env.UID,
+		SessionID:  hookdata.Truncate(sid, 128),
+		Type:       hookdata.Truncate(typ, 64),
 		TS:         ts,
 		ReceivedAt: now,
-		Machine:    truncate(env.Machine, 128),
-		OSUser:     truncate(env.User, 128),
-		Cwd:        truncate(h.Cwd, 1024),
-		Tool:       truncate(h.ToolName, 128),
-		Summary:    redact.String(summarize(h)),
-		Content:    redact.JSON(env.Event),
+		Machine:    hookdata.Truncate(env.Machine, 128),
+		OSUser:     hookdata.Truncate(env.User, 128),
+		Cwd:        hookdata.Truncate(hookdata.Str(ev, "cwd"), 1024),
+		Tool:       hookdata.Truncate(hookdata.Str(ev, "tool_name"), 128),
+		Summary:    hookdata.Summarize(ev),
+		Content:    content,
+		Parsed:     ev,
 	})
-	if err != nil {
-		s.Log.Error("enregistrement d'un événement", "err", err)
-		writeError(w, http.StatusInternalServerError, "enregistrement impossible")
+	if err != nil || res.Duplicate {
+		return res, err
+	}
+	s.Hub.Publish("event", res.Event)
+	s.Hub.Publish("session", s.view(res.Session))
+	if res.Change.EnteredWait {
+		s.Alerts.Notify(res.Session)
+	}
+	return res, nil
+}
+
+func (s *Server) postEvent(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
+	var env hookdata.Envelope
+	if !decodeBody(w, r, &env) {
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"id": id})
+	res, err := s.ingest(r.Context(), env)
+	var inv errInvalid
+	switch {
+	case errors.As(err, &inv):
+		writeError(w, http.StatusBadRequest, inv.Error())
+	case err != nil:
+		s.Log.Error("enregistrement d'un événement", "err", err)
+		writeError(w, http.StatusInternalServerError, "enregistrement impossible")
+	case res.Duplicate:
+		writeJSON(w, http.StatusOK, map[string]any{"duplicate": true})
+	default:
+		writeJSON(w, http.StatusCreated, map[string]any{"id": res.Event.ID})
+	}
+}
+
+type rejected struct {
+	Index int    `json:"index"`
+	Error string `json:"error"`
+}
+
+func (s *Server) postBatch(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxBatchBytes)
+	var b hookdata.Batch
+	if !decodeBody(w, r, &b) {
+		return
+	}
+	if len(b.Events) > MaxBatchEvents {
+		writeError(w, http.StatusRequestEntityTooLarge, "trop d'événements dans le lot")
+		return
+	}
+	accepted, duplicates := 0, 0
+	rej := []rejected{}
+	for i, env := range b.Events {
+		res, err := s.ingest(r.Context(), env)
+		var inv errInvalid
+		switch {
+		case errors.As(err, &inv):
+			rej = append(rej, rejected{Index: i, Error: inv.Error()})
+		case err != nil:
+			// Erreur du serveur : le client gardera tout le lot et le renverra
+			// (les événements déjà enregistrés seront ignorés grâce à leur uid).
+			s.Log.Error("enregistrement d'un lot", "err", err, "index", i)
+			writeError(w, http.StatusInternalServerError, "enregistrement impossible")
+			return
+		case res.Duplicate:
+			duplicates++
+		default:
+			accepted++
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"accepted": accepted, "duplicates": duplicates, "rejected": rej})
+}
+
+func decodeBody(w http.ResponseWriter, r *http.Request, v any) bool {
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeError(w, http.StatusRequestEntityTooLarge, "corps trop volumineux")
+			return false
+		}
+		writeError(w, http.StatusBadRequest, "JSON invalide")
+		return false
+	}
+	return true
 }
 
 func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
-	limit := 50
-	if v := r.URL.Query().Get("limit"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > 500 {
-			writeError(w, http.StatusBadRequest, "limit doit être compris entre 1 et 500")
-			return
-		}
-		limit = n
+	limit, ok := queryLimit(w, r, 50)
+	if !ok {
+		return
 	}
 	evs, err := s.Store.RecentEvents(r.Context(), limit)
 	if err != nil {
@@ -180,32 +272,128 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"events": evs})
 }
 
-// summarize produit un résumé court et lisible de l'événement.
-func summarize(h hookFields) string {
-	var in struct {
-		Command     string `json:"command"`
-		FilePath    string `json:"file_path"`
-		Pattern     string `json:"pattern"`
-		URL         string `json:"url"`
-		Description string `json:"description"`
+func queryLimit(w http.ResponseWriter, r *http.Request, def int) (int, bool) {
+	v := r.URL.Query().Get("limit")
+	if v == "" {
+		return def, true
 	}
-	if len(h.ToolInput) > 0 {
-		_ = json.Unmarshal(h.ToolInput, &in)
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 || n > 500 {
+		writeError(w, http.StatusBadRequest, "limit doit être compris entre 1 et 500")
+		return 0, false
 	}
-	for _, v := range []string{in.Command, in.FilePath, in.Pattern, in.URL, in.Description, h.Prompt, h.Message} {
-		if v = strings.TrimSpace(v); v != "" {
-			return truncate(strings.Join(strings.Fields(v), " "), 200)
-		}
-	}
-	return ""
+	return n, true
 }
 
-func truncate(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
+// view renvoie la session telle qu'affichée (état « silencieuse » calculé).
+func (s *Server) view(sess store.Session) store.Session {
+	last, err := time.Parse(time.RFC3339Nano, sess.LastEventAt)
+	if err == nil {
+		sess.State = string(sessions.Effective(sessions.State(sess.State), last, s.Now()))
 	}
-	return string(r[:n-1]) + "…"
+	return sess
+}
+
+func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
+	now := s.Now()
+	list, err := s.Store.ListSessions(r.Context(), now.Add(-ClosedVisibleFor), 200)
+	if err != nil {
+		s.Log.Error("lecture des sessions", "err", err)
+		writeError(w, http.StatusInternalServerError, "lecture impossible")
+		return
+	}
+	todo := 0
+	for i := range list {
+		list[i] = s.view(list[i])
+		if list[i].State == string(sessions.Waiting) || list[i].State == string(sessions.Error) {
+			todo++
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sessions": list, "todo": todo,
+		"now": now.UTC().Format(store.TimeFormat)})
+}
+
+func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	sess, err := s.Store.GetSession(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "session inconnue")
+		return
+	}
+	if err != nil {
+		s.Log.Error("lecture d'une session", "err", err)
+		writeError(w, http.StatusInternalServerError, "lecture impossible")
+		return
+	}
+	tasks, err := s.Store.Tasks(r.Context(), id)
+	if err != nil {
+		s.Log.Error("lecture des tâches", "err", err)
+		writeError(w, http.StatusInternalServerError, "lecture impossible")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"session": s.view(sess), "tasks": tasks})
+}
+
+func (s *Server) sessionEvents(w http.ResponseWriter, r *http.Request) {
+	limit, ok := queryLimit(w, r, 100)
+	if !ok {
+		return
+	}
+	var before int64
+	if v := r.URL.Query().Get("before"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 1 {
+			writeError(w, http.StatusBadRequest, "before invalide")
+			return
+		}
+		before = n
+	}
+	evs, err := s.Store.SessionEvents(r.Context(), r.PathValue("id"), before, limit)
+	if err != nil {
+		s.Log.Error("lecture du fil", "err", err)
+		writeError(w, http.StatusInternalServerError, "lecture impossible")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"events": evs})
+}
+
+// stream est le flux Server-Sent Events : messages « session » et « event ».
+func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
+	rc := http.NewResponseController(w)
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	ch, unsubscribe := s.Hub.Subscribe()
+	defer unsubscribe()
+	if _, err := w.Write([]byte("retry: 3000\nevent: hello\ndata: {}\n\n")); err != nil {
+		return
+	}
+	if rc.Flush() != nil {
+		return
+	}
+	tick := time.NewTicker(s.Heartbeat)
+	defer tick.Stop()
+	for {
+		var chunk []byte
+		select {
+		case <-r.Context().Done():
+			return
+		case <-tick.C:
+			chunk = []byte(": ping\n\n")
+		case msg, ok := <-ch:
+			if !ok {
+				return // abonné trop lent : le navigateur se reconnectera
+			}
+			chunk = []byte("event: " + msg.Type + "\ndata: " + string(msg.Data) + "\n\n")
+		}
+		if _, err := w.Write(chunk); err != nil {
+			return
+		}
+		if rc.Flush() != nil {
+			return
+		}
+	}
 }
 
 func (s *Server) logRequests(next http.Handler) http.Handler {
@@ -233,6 +421,9 @@ func (r *statusRecorder) WriteHeader(code int) {
 	r.status = code
 	r.ResponseWriter.WriteHeader(code)
 }
+
+// Unwrap permet à http.ResponseController d'atteindre Flush (flux SSE).
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
