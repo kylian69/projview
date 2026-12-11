@@ -199,7 +199,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D1 | Langage | Go pour le serveur et le client (un binaire client par système, sans dépendance) |
 | D2 | Interface | Svelte + Vite, ECharts, embarquée dans le binaire du serveur |
 | D3 | Base | SQLite (passage à PostgreSQL seulement si besoin) |
-| D4 | Hôte du serveur | VM 104 « Docker » (pve3), port **8090** (libre, vérifié le 11/12) |
+| D4 | Hôte du serveur | VM 104 « Docker » (pve3), 192.168.1.21, port **8090** (libre, vérifié le 11/12) |
 | D5 | Accès | LAN + Tailscale, pas de Cloudflare en V1 |
 | D6 | Hooks | `command` asynchrones, pas de hooks HTTP sauf phase 6 |
 | D7 | Nom | `projview` |

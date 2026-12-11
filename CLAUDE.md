@@ -23,7 +23,7 @@ Le projet est décrit dans `PLAN.md`. Le lire en entier avant toute action.
 ## Environnement
 
 - Exécution : VM Claude-Code V2 (192.168.1.27), compte `homelab` sans sudo. Installer les outils dans l'espace utilisateur : Go dans `~/.local/go`, `npm` local, `uv` (déjà installé).
-- Serveur : conteneur Docker sur la VM 104 « Docker » (pve3), port 8090, déployé avec `docker compose` (D4).
+- Serveur : conteneur Docker sur la VM 104 « Docker » (pve3, 192.168.1.21), port 8090, déployé avec `docker compose` (D4).
 - Secrets : HashiCorp Vault du homelab (192.168.1.201). Ne pas écrire dans Vault sans accord.
 
 ## Qualité
@@ -32,3 +32,10 @@ Le projet est décrit dans `PLAN.md`. Le lire en entier avant toute action.
 - Lint et formatage : `gofmt`, `go vet` et `golangci-lint` (Go), `eslint` + `prettier` (web).
 - CI GitHub Actions : lint, tests, construction de l'image du serveur et des binaires client (Linux, macOS, Windows).
 - Messages de commit en français, à l'impératif, courts.
+
+## État de la VM .27 au 11 décembre 2026
+
+- Go 1.27.5 dans `~/.local/go`, présent dans le `PATH` des sessions Remote Control (`claude-rc@.service`).
+- `~/.config/projview/env` en place (droits 600) : `PROJVIEW_TOKEN` (jeton d'écriture) et `PROJVIEW_URL=http://192.168.1.21:8090`.
+- Vault : `secret/projview/server` contient `write_token`, `read_token` et `discord_webhook`. La politique `admin` n'a pas la capacité `patch` : utiliser `vault kv put` plutôt que `vault kv patch`.
+- `~/.claude/settings.json` : aucune barre d'état ni aucun hook configurés (sauvegarde `settings.json.bak-2026-12-11`), donc rien à fusionner pour la barre d'état et les hooks.
