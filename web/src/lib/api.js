@@ -1,0 +1,41 @@
+// Appels à l'API de lecture (cookie de connexion envoyé automatiquement).
+
+export class AuthError extends Error {
+  constructor() {
+    super('connexion requise');
+    this.name = 'AuthError';
+  }
+}
+
+/**
+ * @param {string} path
+ * @param {RequestInit} [init]
+ * @param {typeof fetch} [fetcher]
+ */
+export async function api(path, init = {}, fetcher = fetch) {
+  const res = await fetcher(path, { credentials: 'same-origin', ...init });
+  if (res.status === 401) throw new AuthError();
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+  return body;
+}
+
+/**
+ * @param {string} token
+ * @param {typeof fetch} [fetcher]
+ * @returns {Promise<boolean>}
+ */
+export async function login(token, fetcher = fetch) {
+  const res = await fetcher('/api/login', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  return res.ok;
+}
+
+/** @param {typeof fetch} [fetcher] */
+export async function logout(fetcher = fetch) {
+  await fetcher('/api/logout', { method: 'POST', credentials: 'same-origin' });
+}

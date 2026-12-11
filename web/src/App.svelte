@@ -1,34 +1,104 @@
 <script>
   import { onMount } from 'svelte';
-  import { checkHealth } from './lib/health.js';
+  import Home from './components/Home.svelte';
+  import Login from './components/Login.svelte';
+  import SessionPage from './components/SessionPage.svelte';
+  import { logout } from './lib/api.js';
+  import { connect, disconnect, live, refresh } from './lib/live.svelte.js';
+  import { parseHash } from './lib/router.js';
+  import { todoCount } from './lib/sessions.js';
 
-  let health = $state({ ok: false, label: 'Vérification…', version: undefined });
+  let route = $state(parseHash(location.hash));
+  let now = $state(Date.now());
+  const todo = $derived(todoCount(live.sessions, now));
 
-  onMount(async () => {
-    health = await checkHealth();
+  async function start() {
+    await refresh();
+    if (live.auth === 'ok') connect();
+  }
+
+  async function signOut() {
+    disconnect();
+    await logout();
+    live.auth = 'needed';
+    live.sessions = [];
+  }
+
+  onMount(() => {
+    const onHash = () => (route = parseHash(location.hash));
+    window.addEventListener('hashchange', onHash);
+    const tick = setInterval(() => (now = Date.now()), 15000);
+    start();
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      clearInterval(tick);
+      disconnect();
+    };
+  });
+
+  $effect(() => {
+    document.title = todo > 0 ? `(${todo}) projview` : 'projview';
   });
 </script>
 
-<main>
-  <h1>projview</h1>
-  <p>Interface en construction (phase 0).</p>
-  <p class="status" class:ok={health.ok}>
-    {health.label}{#if health.version}&nbsp;· version {health.version}{/if}
-  </p>
-</main>
+<div class="page">
+  <nav>
+    <a href="#/" class="brand">projview</a>
+    {#if live.auth === 'ok'}
+      <span class="status small" class:off={!live.connected}>
+        {live.connected ? 'en direct' : 'reconnexion…'}
+      </span>
+      <button class="link small" onclick={signOut}>Déconnexion</button>
+    {/if}
+  </nav>
+
+  {#if live.error}<p class="card error small">Erreur : {live.error}</p>{/if}
+
+  {#if live.auth === 'needed'}
+    <Login onSuccess={start} />
+  {:else if live.auth === 'unknown'}
+    <p class="muted">Chargement…</p>
+  {:else if route.page === 'session'}
+    {#key route.id}
+      <SessionPage id={route.id} {now} />
+    {/key}
+  {:else}
+    <Home {now} />
+  {/if}
+</div>
 
 <style>
-  main {
-    font-family: system-ui, sans-serif;
-    max-width: 40rem;
-    margin: 2rem auto;
-    padding: 0 1rem;
+  .page {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 0.75rem 0.85rem 3rem;
+  }
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin-bottom: 1rem;
+  }
+  .brand {
+    font-weight: 800;
+    font-size: 1.25rem;
+    text-decoration: none;
+    color: var(--text);
+    margin-right: auto;
   }
   .status {
-    font-weight: 600;
-    color: #b42318;
+    color: var(--idle-fg);
   }
-  .status.ok {
-    color: #067647;
+  .status.off {
+    color: var(--muted);
+  }
+  .link {
+    background: none;
+    border: 0;
+    color: var(--link);
+    padding: 0;
+  }
+  .error {
+    color: var(--error-fg);
   }
 </style>

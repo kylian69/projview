@@ -1,0 +1,92 @@
+<script>
+  import StateBadge from './StateBadge.svelte';
+  import { effectiveState, folderName, modelName, reasonLabel, timeAgo } from '../lib/format.js';
+  import { sessionHref } from '../lib/router.js';
+
+  /** @type {{ session: any, now: number }} */
+  let { session, now } = $props();
+  const state = $derived(effectiveState(session, now));
+  const task = $derived(session.current_task || session.last_prompt);
+</script>
+
+<a class="card session tone-{state}" href={sessionHref(session.id)}>
+  <div class="top">
+    <StateBadge {state} />
+    <span class="muted small">{timeAgo(session.last_event_at, now)}</span>
+  </div>
+  <div class="title">
+    <strong>{folderName(session.cwd)}</strong>
+    <span class="muted small">
+      {session.machine}{session.model ? ' · ' + modelName(session.model) : ''}
+    </span>
+  </div>
+  {#if state === 'waiting'}
+    <p class="waiting">
+      {reasonLabel(session.waiting_reason)}{#if session.waiting_detail}&nbsp;: <code>
+          {session.waiting_detail}
+        </code>{/if}
+    </p>
+  {:else if state === 'error' && session.error_detail}
+    <p class="err">{session.error_detail}</p>
+  {/if}
+  {#if task}<p class="task">{task}</p>{/if}
+  {#if session.last_tool && state !== 'closed'}
+    <p class="muted small last">
+      <span class="mono">{session.last_tool}</span>{session.last_summary
+        ? ' — ' + session.last_summary
+        : ''}
+    </p>
+  {/if}
+</a>
+
+<style>
+  .session {
+    display: grid;
+    gap: 0.35rem;
+    color: inherit;
+    text-decoration: none;
+  }
+  .session.tone-waiting {
+    border-color: var(--waiting-strong);
+    border-width: 2px;
+  }
+  .session.tone-error {
+    border-color: var(--error-fg);
+  }
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.6rem;
+    align-items: baseline;
+    font-size: 1.1rem;
+  }
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .task {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .last {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .waiting {
+    color: var(--waiting-fg);
+    font-weight: 600;
+  }
+  .err {
+    color: var(--error-fg);
+  }
+</style>

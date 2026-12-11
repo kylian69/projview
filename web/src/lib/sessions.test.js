@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import {
+  mergeEvents,
+  oldestId,
+  sortSessions,
+  splitSessions,
+  todoCount,
+  touchesTasks,
+  upsertSession,
+} from './sessions.js';
+
+const now = Date.parse('2026-12-11T12:00:00Z');
+const s = (id, state, last = '2026-12-11T11:59:00Z') => ({ id, state, last_event_at: last });
+
+describe('sessions', () => {
+  it('ajoute ou remplace une session reçue', () => {
+    const list = [s('a', 'idle'), s('b', 'working')];
+    expect(upsertSession(list, s('b', 'waiting')).map((x) => x.state)).toEqual(['idle', 'waiting']);
+    expect(upsertSession(list, s('c', 'working')).map((x) => x.id)).toEqual(['c', 'a', 'b']);
+    expect(list[1].state).toBe('working'); // pas de mutation
+  });
+
+  it("met en tête ce qui attend une action, puis l'activité récente", () => {
+    const list = [
+      s('idle', 'idle', '2026-12-11T11:59:50Z'),
+      s('old', 'working', '2026-12-11T11:00:00Z'), // silencieuse
+      s('work2', 'working', '2026-12-11T11:58:00Z'),
+      s('work1', 'working', '2026-12-11T11:59:00Z'),
+      s('wait', 'waiting', '2026-12-11T11:40:00Z'),
+      s('fin', 'closed'),
+    ];
+    expect(sortSessions(list, now).map((x) => x.id)).toEqual([
+      'wait',
+      'work1',
+      'work2',
+      'idle',
+      'old',
+      'fin',
+    ]);
+    const { open, closed } = splitSessions(list, now);
+    expect(open).toHaveLength(5);
+    expect(closed.map((x) => x.id)).toEqual(['fin']);
+  });
+
+  it('compte les sessions à traiter', () => {
+    expect(todoCount([s('a', 'waiting'), s('b', 'error'), s('c', 'working')], now)).toBe(2);
+    // Une attente ancienne reste… silencieuse, donc plus « à traiter ».
+    expect(todoCount([s('a', 'waiting', '2026-12-11T10:00:00Z')], now)).toBe(0);
+  });
+});
+
+describe('fil des événements', () => {
+  const e = (id, ts, type = 'PreToolUse', tool = '') => ({ id, session_id: 'x', ts, type, tool });
+
+  it('fusionne sans doublon et replace les retards à leur heure', () => {
+    const feed = [e(3, '2026-12-11T11:00:03Z'), e(2, '2026-12-11T11:00:02Z')];
+    const late = e(9, '2026-12-11T11:00:01Z'); // arrivé après, mais plus ancien
+    const merged = mergeEvents(feed, [
+      e(3, '2026-12-11T11:00:03Z'),
+      late,
+      e(10, '2026-12-11T11:00:04Z'),
+    ]);
+    expect(merged.map((x) => x.id)).toEqual([10, 3, 2, 9]);
+    expect(oldestId(merged)).toBe(2);
+    expect(oldestId([])).toBe(Infinity);
+  });
+
+  it('repère les événements qui changent les tâches', () => {
+    expect(touchesTasks(e(1, '', 'TaskCreated'))).toBe(true);
+    expect(touchesTasks(e(1, '', 'PostToolUse', 'TaskUpdate'))).toBe(true);
+    expect(touchesTasks(e(1, '', 'PostToolUse', 'Bash'))).toBe(false);
+    expect(touchesTasks(e(1, '', 'PreToolUse', 'TaskUpdate'))).toBe(false);
+  });
+});

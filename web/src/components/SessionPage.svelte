@@ -1,0 +1,323 @@
+<script>
+  import { onMount } from 'svelte';
+  import StateBadge from './StateBadge.svelte';
+  import { api } from '../lib/api.js';
+  import {
+    clock,
+    effectiveState,
+    eventLabel,
+    eventTone,
+    folderName,
+    modelName,
+    reasonLabel,
+    shortId,
+    timeAgo,
+  } from '../lib/format.js';
+  import { live, onLiveEvent } from '../lib/live.svelte.js';
+  import { mergeEvents, oldestId, touchesTasks } from '../lib/sessions.js';
+
+  /** @type {{ id: string, now: number }} */
+  let { id, now } = $props();
+
+  /** @type {any} */
+  let detail = $state(null);
+  /** @type {any[]} */
+  let tasks = $state([]);
+  /** @type {any[]} */
+  let feed = $state([]);
+  let error = $state('');
+  let more = $state(true);
+  let loadingMore = $state(false);
+  const PAGE = 100;
+
+  // La version la plus récente de la session : celle du flux si elle existe.
+  const session = $derived(live.sessions.find((s) => s.id === id) ?? detail);
+  const state = $derived(session ? effectiveState(session, now) : 'unknown');
+
+  async function loadDetail() {
+    try {
+      const r = await api(`/api/sessions/${encodeURIComponent(id)}`);
+      detail = r.session;
+      tasks = r.tasks;
+      error = '';
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  async function loadFeed() {
+    const r = await api(`/api/sessions/${encodeURIComponent(id)}/events?limit=${PAGE}`);
+    feed = mergeEvents(feed, r.events);
+    if (r.events.length < PAGE) more = false;
+  }
+
+  async function loadOlder() {
+    loadingMore = true;
+    try {
+      const r = await api(
+        `/api/sessions/${encodeURIComponent(id)}/events?limit=${PAGE}&before=${oldestId(feed)}`,
+      );
+      feed = mergeEvents(feed, r.events);
+      if (r.events.length < PAGE) more = false;
+    } finally {
+      loadingMore = false;
+    }
+  }
+
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let taskTimer;
+  onMount(() => {
+    loadDetail();
+    loadFeed().catch(() => {});
+    const off = onLiveEvent((e) => {
+      if (e.type === 'resync') {
+        loadDetail();
+        loadFeed().catch(() => {});
+        return;
+      }
+      if (e.session_id !== id) return;
+      feed = mergeEvents(feed, [e]);
+      if (touchesTasks(e)) {
+        clearTimeout(taskTimer);
+        taskTimer = setTimeout(loadDetail, 300);
+      }
+    });
+    return () => {
+      off();
+      clearTimeout(taskTimer);
+    };
+  });
+
+  /** @param {string} s */
+  const taskIcon = (s) => (s === 'completed' ? '✓' : s === 'in_progress' ? '▶' : '○');
+</script>
+
+<a class="back" href="#/">← Sessions</a>
+
+{#if error && !session}
+  <p class="card">Session introuvable ({error}).</p>
+{:else if !session}
+  <p class="muted">Chargement…</p>
+{:else}
+  <header class="card head tone-{state}">
+    <div class="title">
+      <h2>{folderName(session.cwd)}</h2>
+      <span class="muted small mono">{shortId(session.id)}</span>
+    </div>
+    <StateBadge {state} large />
+    {#if state === 'waiting'}
+      <div class="waiting">
+        <strong>{reasonLabel(session.waiting_reason)}</strong>
+        {#if session.waiting_detail}<code>{session.waiting_detail}</code>{/if}
+        <span class="small">
+          depuis {timeAgo(session.waiting_since, now).replace('il y a ', '')}
+        </span>
+      </div>
+    {:else if state === 'error' && session.error_detail}
+      <p class="err">{session.error_detail}</p>
+    {/if}
+    <dl class="small">
+      <dt>Machine</dt>
+      <dd>{session.machine || '—'}</dd>
+      <dt>Modèle</dt>
+      <dd>{modelName(session.model) || '—'}</dd>
+      <dt>Mode</dt>
+      <dd>{session.permission_mode || '—'}</dd>
+      <dt>Début</dt>
+      <dd>{timeAgo(session.started_at, now)}</dd>
+      <dt>Activité</dt>
+      <dd>{timeAgo(session.last_event_at, now)} · {session.event_count} événements</dd>
+      <dt>Dossier</dt>
+      <dd class="mono">{session.cwd}</dd>
+    </dl>
+  </header>
+
+  <section class="card">
+    <h3>Tâche en cours</h3>
+    <p>{session.current_task || session.last_prompt || '—'}</p>
+    {#if tasks.length > 0}
+      <h3>Tâches de l'agent</h3>
+      <ul class="tasks">
+        {#each tasks as t (t.id)}
+          <li class="task-{t.state}">
+            <span class="icon">{taskIcon(t.state)}</span>
+            {t.state === 'in_progress' && t.active_form ? t.active_form : t.title}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+
+  <section class="card">
+    <h3>
+      Événements
+      <span
+        class="dot"
+        class:on={live.connected}
+        title={live.connected ? 'en direct' : 'hors ligne'}
+      ></span>
+    </h3>
+    <ol class="feed">
+      {#each feed as e (e.id)}
+        <li class="ev tone-{eventTone(e.type)}">
+          <span class="time mono small">{clock(e.ts)}</span>
+          <span class="what">
+            <strong>{eventLabel(e.type)}</strong>{#if e.tool}&nbsp;<span class="mono">
+                {e.tool}
+              </span>{/if}
+            {#if e.summary}<span class="summary">{e.summary}</span>{/if}
+          </span>
+        </li>
+      {/each}
+    </ol>
+    {#if more && feed.length > 0}
+      <button class="more" onclick={loadOlder} disabled={loadingMore}>Plus anciens</button>
+    {/if}
+  </section>
+{/if}
+
+<style>
+  .back {
+    display: inline-block;
+    margin-bottom: 0.75rem;
+    text-decoration: none;
+  }
+  section,
+  header {
+    margin-bottom: 0.75rem;
+  }
+  .head {
+    display: grid;
+    gap: 0.6rem;
+    justify-items: start;
+  }
+  .head.tone-waiting {
+    border: 2px solid var(--waiting-strong);
+  }
+  .title {
+    display: flex;
+    gap: 0.6rem;
+    align-items: baseline;
+    flex-wrap: wrap;
+  }
+  h2,
+  h3 {
+    margin: 0;
+  }
+  h3 {
+    font-size: 0.95rem;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  h3:not(:first-child) {
+    margin-top: 0.9rem;
+  }
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .waiting {
+    display: grid;
+    gap: 0.3rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: 8px;
+    background: var(--waiting-bg);
+    color: var(--waiting-fg);
+    width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .err {
+    color: var(--error-fg);
+  }
+  dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.15rem 0.8rem;
+    margin: 0;
+  }
+  dt {
+    color: var(--muted);
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .tasks {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.25rem;
+  }
+  .icon {
+    display: inline-block;
+    width: 1.3rem;
+  }
+  .task-completed {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+  .task-in_progress {
+    font-weight: 650;
+    color: var(--working-fg);
+  }
+  .feed {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .ev {
+    display: grid;
+    grid-template-columns: 4.6rem 1fr;
+    gap: 0.5rem;
+    padding: 0.35rem 0 0.35rem 0.5rem;
+    border-top: 1px solid var(--line);
+    border-left: 3px solid transparent;
+  }
+  .ev.tone-waiting {
+    border-left-color: var(--waiting-strong);
+  }
+  .ev.tone-error {
+    border-left-color: var(--error-fg);
+  }
+  .ev.tone-idle {
+    border-left-color: var(--idle-fg);
+  }
+  .ev.tone-working {
+    border-left-color: var(--working-fg);
+  }
+  .time {
+    color: var(--muted);
+    padding-top: 0.1rem;
+  }
+  .what {
+    overflow-wrap: anywhere;
+  }
+  .summary {
+    display: block;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--muted-bg);
+    display: inline-block;
+  }
+  .dot.on {
+    background: #22c55e;
+  }
+  .more {
+    margin-top: 0.6rem;
+    width: 100%;
+    padding: 0.55rem;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text);
+  }
+</style>
