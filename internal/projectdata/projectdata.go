@@ -43,6 +43,7 @@ const (
 	MaxTodoText      = 120
 	MaxTitle         = 120
 	MaxPath          = 1024
+	MaxWorktrees     = 20
 )
 
 // Commit est un commit de la branche courante.
@@ -100,6 +101,7 @@ type Snapshot struct {
 	Key         string     `json:"key"`
 	Name        string     `json:"name"`
 	Root        string     `json:"root"`
+	Worktrees   []string   `json:"worktrees,omitempty"` // autres worktrees, déclarés par la commande projview (D31)
 	Git         bool       `json:"git"`
 	WebURL      string     `json:"web_url,omitempty"`
 	Branch      string     `json:"branch,omitempty"`
@@ -182,6 +184,16 @@ func pathOK(p string, allowEmpty bool) bool {
 	return true
 }
 
+// absPath accepte un chemin absolu Unix ou Windows (C:\…), quelle que soit la
+// plateforme du serveur.
+func absPath(p string) bool {
+	if strings.HasPrefix(p, "/") {
+		return true
+	}
+	return len(p) >= 3 && p[1] == ':' && (p[2] == '\\' || p[2] == '/') &&
+		((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z'))
+}
+
 func decodeStrict(raw []byte, v any) error {
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
@@ -213,6 +225,14 @@ func ParseSnapshot(raw []byte) (Snapshot, error) {
 	}
 	if !pathOK(s.Key, false) || !pathOK(s.Root, false) || !pathOK(s.Cwd, true) {
 		return s, errors.New("clé, racine ou cwd invalide")
+	}
+	if len(s.Worktrees) > MaxWorktrees {
+		return s, errors.New("instantané : trop de worktrees")
+	}
+	for _, w := range s.Worktrees {
+		if !pathOK(w, false) || !absPath(w) || w == s.Root {
+			return s, errors.New("worktree invalide")
+		}
 	}
 	if !textOK(s.Name, 200) || s.Name == "" {
 		return s, errors.New("nom invalide")

@@ -38,19 +38,32 @@ func TestParseSnapshotMasksAgain(t *testing.T) {
 	}
 }
 
+func TestParseSnapshotWorktrees(t *testing.T) {
+	s := valid()
+	s.Worktrees = []string{s.Root + "/.claude/worktrees/x", `C:\\src\\wt`}
+	raw, _ := json.Marshal(s)
+	got, err := ParseSnapshot(raw)
+	if err != nil || len(got.Worktrees) != 2 {
+		t.Fatalf("worktrees : %v %v", got.Worktrees, err)
+	}
+}
+
 func TestParseSnapshotRejects(t *testing.T) {
 	cases := map[string]func(*Snapshot){
-		"type":        func(s *Snapshot) { s.Event = "Stop" },
-		"ts":          func(s *Snapshot) { s.TS = "hier" },
-		"clé vide":    func(s *Snapshot) { s.Key = "" },
-		"contrôle":    func(s *Snapshot) { s.Root = "/a\x00b" },
-		"web_url":     func(s *Snapshot) { s.WebURL = "https://" + fakeToken + "@github.com/x" },
-		"web http":    func(s *Snapshot) { s.WebURL = "javascript:alert(1)" },
-		"hash":        func(s *Snapshot) { s.Commits[0].Hash = "zz" },
-		"compteurs":   func(s *Snapshot) { s.Checked = 3 },
-		"section":     func(s *Snapshot) { s.Sections[0].Done = 5 },
-		"stack":       func(s *Snapshot) { s.Stack = []string{"<script>"} },
-		"trop commit": func(s *Snapshot) { s.Commits = make([]Commit, MaxCommits+1) },
+		"type":             func(s *Snapshot) { s.Event = "Stop" },
+		"ts":               func(s *Snapshot) { s.TS = "hier" },
+		"clé vide":         func(s *Snapshot) { s.Key = "" },
+		"contrôle":         func(s *Snapshot) { s.Root = "/a\x00b" },
+		"web_url":          func(s *Snapshot) { s.WebURL = "https://" + fakeToken + "@github.com/x" },
+		"web http":         func(s *Snapshot) { s.WebURL = "javascript:alert(1)" },
+		"hash":             func(s *Snapshot) { s.Commits[0].Hash = "zz" },
+		"compteurs":        func(s *Snapshot) { s.Checked = 3 },
+		"section":          func(s *Snapshot) { s.Sections[0].Done = 5 },
+		"stack":            func(s *Snapshot) { s.Stack = []string{"<script>"} },
+		"trop commit":      func(s *Snapshot) { s.Commits = make([]Commit, MaxCommits+1) },
+		"worktree relatif": func(s *Snapshot) { s.Worktrees = []string{"wt/a"} },
+		"worktree racine":  func(s *Snapshot) { s.Worktrees = []string{s.Root} },
+		"trop worktrees":   func(s *Snapshot) { s.Worktrees = make([]string, MaxWorktrees+1) },
 	}
 	for name, mut := range cases {
 		s := valid()

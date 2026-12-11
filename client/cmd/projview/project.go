@@ -71,13 +71,20 @@ func runProject(args []string) int {
 	}
 	s.Register = true
 	s.Cwd = abs
+	roots := []string{s.Root}
+	if s.Git {
+		// Les autres worktrees deviennent des racines du projet (D31).
+		roots = project.Worktrees(ctx, s.Root, popt)
+		for _, w := range roots[1:] {
+			if !cfg.Excluded(w) && len(s.Worktrees) < projectdata.MaxWorktrees {
+				s.Worktrees = append(s.Worktrees, w)
+			}
+		}
+		roots = append([]string{s.Root}, s.Worktrees...)
+	}
 
 	var sessions []history.Session
 	if !*noHistory {
-		roots := []string{s.Root}
-		if s.Git {
-			roots = project.Worktrees(ctx, s.Root, popt)
-		}
 		sessions, err = history.Find(history.Options{
 			ProjectsDir: filepath.Join(claudeDir(), "projects"),
 			Roots:       roots,
@@ -117,6 +124,9 @@ func runProject(args []string) int {
 	fmt.Printf("Projet %s enregistré.\n", s.Name)
 	fmt.Printf("  clé         %s\n", s.Key)
 	fmt.Printf("  racine      %s%s\n", s.Root, branchSuffix(s.Branch))
+	for _, w := range s.Worktrees {
+		fmt.Printf("  worktree    %s\n", w)
+	}
 	if len(s.Stack) > 0 {
 		fmt.Printf("  stack       %s\n", strings.Join(s.Stack, ", "))
 	}

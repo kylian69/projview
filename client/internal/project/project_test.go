@@ -170,6 +170,14 @@ func TestWorktreeSameProject(t *testing.T) {
 	if s.Key != "github.com/moi/exemple" || s.Branch != "travail" || !strings.HasSuffix(s.Root, "wt") {
 		t.Fatalf("worktree : %q %q %q", s.Key, s.Branch, s.Root)
 	}
+	// Depuis l'un ou l'autre, la liste commence par la racine demandée et
+	// contient l'autre worktree.
+	for _, from := range []string{root, s.Root} {
+		got := Worktrees(context.Background(), from, Options{Machine: "vm"})
+		if len(got) != 2 || got[0] != from {
+			t.Fatalf("Worktrees(%s) : %v", from, got)
+		}
+	}
 }
 
 func TestNoRemoteAndNotGit(t *testing.T) {

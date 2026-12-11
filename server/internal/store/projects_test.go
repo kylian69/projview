@@ -151,6 +151,57 @@ func TestAttachSessionsLongestRoot(t *testing.T) {
 	}
 }
 
+func TestWorktreeRoots(t *testing.T) {
+	s, _ := openTest(t)
+	ctx := context.Background()
+	recv := parseTime("2026-12-11T12:00:00Z")
+	wt := "/home/u/p/.claude/worktrees/b"
+	// Session vue par le hook dans le worktree avant l'enregistrement : le hook
+	// a créé un projet « non enregistré » à la racine du worktree.
+	hookOnly, _ := s.IngestSnapshot(ctx, NewSnapshot{Machine: "vm", ReceivedAt: recv,
+		Snap: snap("vm:"+wt, wt, "bbbbbbb2", 0, "2026-12-11T09:00:00Z")})
+	known := event(t, s, "s-wt", "vm", wt+"/pipeline", "SessionStart", "2026-12-11T09:30:00Z")
+	if known.ProjectID == nil || *known.ProjectID != hookOnly {
+		t.Fatal("session du worktree non rattachée au projet du hook")
+	}
+	sn := snap("github.com/moi/p", "/home/u/p", "ddddddd4", 0, "2026-12-11T10:00:00Z")
+	sn.Register = true
+	sn.Worktrees = []string{wt, "/home/u/p-wt2"}
+	pid, err := s.IngestSnapshot(ctx, NewSnapshot{Machine: "vm", ReceivedAt: recv, Snap: sn})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.GetSession(ctx, "s-wt")
+	if got.ProjectID == nil || *got.ProjectID != pid {
+		t.Fatalf("session du worktree : %v", got.ProjectID)
+	}
+	if _, err := s.GetProject(ctx, hookOnly, recv); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("projet du hook devenu vide : %v", err)
+	}
+	// Session importée après coup depuis l'autre worktree.
+	later := event(t, s, "s-wt2", "vm", "/home/u/p-wt2/src", "SessionStart", "2026-12-11T11:00:00Z")
+	if later.ProjectID == nil || *later.ProjectID != pid {
+		t.Fatalf("session importée : %v", later.ProjectID)
+	}
+	p, err := s.GetProject(ctx, pid, recv)
+	if err != nil || len(p.Roots) != 3 {
+		t.Fatalf("racines : %+v %v", p.Roots, err)
+	}
+	// Le worktree garde sa branche et son instantané.
+	for _, r := range p.Roots {
+		if r.Path == wt && (r.Branch != "main" || r.LastSnapshotAt == "") {
+			t.Fatalf("racine du worktree écrasée : %+v", r)
+		}
+	}
+	// Un nouvel enregistrement ne duplique rien.
+	if _, err := s.IngestSnapshot(ctx, NewSnapshot{Machine: "vm", ReceivedAt: recv, Snap: sn}); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := s.GetProject(ctx, pid, recv); len(p.Roots) != 3 {
+		t.Fatalf("racines après second enregistrement : %d", len(p.Roots))
+	}
+}
+
 func TestIngestHistory(t *testing.T) {
 	s, _ := openTest(t)
 	ctx := context.Background()

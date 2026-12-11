@@ -160,14 +160,51 @@ func (s *Store) IngestSnapshot(ctx context.Context, n NewSnapshot) (int64, error
 		return 0, fmt.Errorf("rattachement : %w", err)
 	}
 	if old.Valid && old.Int64 != pid {
-		// Ancien projet sans racine ni session : supprimé.
-		if _, err := tx.ExecContext(ctx, `DELETE FROM projects WHERE id = ?
-			AND NOT EXISTS (SELECT 1 FROM project_roots WHERE project_id = ?)
-			AND NOT EXISTS (SELECT 1 FROM sessions WHERE project_id = ?)`, old.Int64, old.Int64, old.Int64); err != nil {
+		if err := dropIfEmpty(ctx, tx, old.Int64); err != nil {
 			return 0, err
 		}
 	}
+	// Autres worktrees du dépôt (D31) : racines sans instantané propre.
+	for _, w := range sn.Worktrees {
+		if err := addWorktreeRoot(ctx, tx, pid, n.Machine, w); err != nil {
+			return 0, fmt.Errorf("worktree : %w", err)
+		}
+	}
 	return pid, tx.Commit()
+}
+
+// addWorktreeRoot déclare un worktree comme racine du projet. Une racine déjà
+// connue garde sa branche et la date de son dernier instantané ; si elle
+// appartenait à un autre projet, elle change de projet.
+func addWorktreeRoot(ctx context.Context, tx *sql.Tx, pid int64, machine, path string) error {
+	var old sql.NullInt64
+	err := tx.QueryRowContext(ctx, "SELECT project_id FROM project_roots WHERE machine = ? AND path = ?",
+		machine, path).Scan(&old)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO project_roots (project_id, machine, path, branch, git, last_snapshot_at)
+		VALUES (?, ?, ?, '', 1, '')
+		ON CONFLICT(machine, path) DO UPDATE SET project_id = excluded.project_id`,
+		pid, machine, path); err != nil {
+		return err
+	}
+	if err := reattach(ctx, tx, machine, path); err != nil {
+		return err
+	}
+	if old.Valid && old.Int64 != pid {
+		return dropIfEmpty(ctx, tx, old.Int64)
+	}
+	return nil
+}
+
+// dropIfEmpty supprime un projet qui n'a plus ni racine ni session.
+func dropIfEmpty(ctx context.Context, tx *sql.Tx, id int64) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM projects WHERE id = ?
+		AND NOT EXISTS (SELECT 1 FROM project_roots WHERE project_id = ?)
+		AND NOT EXISTS (SELECT 1 FROM sessions WHERE project_id = ?)`, id, id, id)
+	return err
 }
 
 func nonNil[T any](v []T) []T {
@@ -184,7 +221,7 @@ func insertSnapshot(ctx context.Context, tx *sql.Tx, pid int64, machine, taken s
 	}
 	d := sn
 	d.Commits = nil
-	d.SessionID, d.Cwd, d.Register = "", "", false
+	d.SessionID, d.Cwd, d.Register, d.Worktrees = "", "", false, nil
 	detail, err := json.Marshal(d)
 	if err != nil {
 		return err

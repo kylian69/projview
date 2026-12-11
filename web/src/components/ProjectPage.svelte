@@ -207,7 +207,11 @@
             >
               <span class="mono path">{r.machine}:{short(r.path)}</span>
               <span class="muted">
-                {r.branch ? r.branch + ' · ' : ''}instantané {timeAgo(r.last_snapshot_at, now)}
+                {#if r.last_snapshot_at}
+                  {r.branch ? r.branch + ' · ' : ''}instantané {timeAgo(r.last_snapshot_at, now)}
+                {:else}
+                  worktree, sans instantané
+                {/if}
               </span>
             </button>
           </li>
