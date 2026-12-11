@@ -1,0 +1,74 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000030",
+  "transcript_path": "/home/dev/.claude/projects/-home-dev-exemple/00000000-0000-4000-8000-000000000030.jsonl",
+  "cwd": "/home/dev/exemple",
+  "prompt_id": "00000000-0000-4000-9000-000000000001",
+  "effort": {
+    "level": "medium"
+  },
+  "session_name": "Exemple",
+  "model": {
+    "id": "claude-haiku-5-5",
+    "display_name": "Haiku 5.5"
+  },
+  "workspace": {
+    "current_dir": "/home/dev/exemple",
+    "project_dir": "/home/dev/exemple",
+    "added_dirs": []
+  },
+  "version": "2.1.345",
+  "output_style": {
+    "name": "default"
+  },
+  "cost": {
+    "total_cost_usd": 0.009587779999999999,
+    "total_duration_ms": 33757,
+    "total_api_duration_ms": 3861,
+    "total_lines_added": 0,
+    "total_lines_removed": 0
+  },
+  "context_window": {
+    "total_input_tokens": 34520,
+    "total_output_tokens": 40,
+    "context_window_size": 1000000,
+    "current_usage": {
+      "input_tokens": 2,
+      "output_tokens": 40,
+      "cache_creation_input_tokens": 113,
+      "cache_read_input_tokens": 34405
+    },
+    "used_percentage": 9,
+    "remaining_percentage": 91
+  },
+  "exceeds_200k_tokens": false,
+  "prompt_cache": {
+    "warm": true,
+    "caching_observed": true,
+    "ttl": "1h",
+    "expires_at": 1797021391,
+    "requests": 3,
+    "misses": 1,
+    "expected_rebuilds": 0,
+    "hit_ratio": 0.5736138407768494,
+    "cache_write_tokens": 44035,
+    "miss_recache_tokens": 20301,
+    "last_miss_at": 1797017788,
+    "last_miss_cause": null,
+    "miss_causes": {},
+    "recache_tokens_if_cold": 34520
+  },
+  "fast_mode": false,
+  "thinking": {
+    "enabled": true
+  },
+  "rate_limits": {
+    "five_hour": {
+      "used_percentage": 14,
+      "resets_at": 1797021600
+    },
+    "seven_day": {
+      "used_percentage": 36,
+      "resets_at": 1797534000
+    }
+  }
+}
