@@ -4,15 +4,17 @@ Suivi des phases de `PLAN.md`. Une phase est cochée après la démonstration de
 
 ## Phase 0 — Socle
 
+Terminée le 2026-12-11 (commit déployé `77fa978`, CI verte, run 48773850518).
+
 - [x] Dépôt structuré : `server/`, `web/`, `client/`, `docs/`, `tests/`
 - [x] `docker-compose.yml` du serveur, volume pour SQLite, `healthcheck`
 - [x] API d'ingestion `POST /api/events` avec jeton, `GET /api/health`
 - [x] Schéma de base et migrations
 - [x] Lint, tests, CI GitHub Actions
 - [x] `docs/decisions.md` et `docs/installation.md`
-- [ ] Fini quand : le conteneur tourne sur la VM 104
-- [ ] Fini quand : un `curl` avec jeton enregistre un événement, sans jeton il est refusé
-- [ ] Fini quand : la CI est verte
+- [x] Fini quand : le conteneur tourne sur la VM 104 (`/root/projview`, état « healthy », données conservées après redémarrage)
+- [x] Fini quand : un `curl` avec jeton enregistre un événement (201), sans jeton ou avec un mauvais jeton il est refusé (401), secret masqué à la relecture
+- [x] Fini quand : la CI est verte (Go, web, image publiée sur GHCR, client pour 6 plateformes)
 
 ## Phase 1 — Sessions en direct
 

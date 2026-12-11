@@ -8,4 +8,4 @@ Tableau de bord auto-hébergé qui montre, pour n'importe quel projet, son état
 - Décisions d'architecture : [docs/decisions.md](docs/decisions.md)
 - Avancement : [docs/avancement.md](docs/avancement.md)
 
-État : phase 0 (socle) en cours de validation : serveur d'ingestion, base SQLite, CI.
+État : phase 0 (socle) terminée : serveur d'ingestion déployé sur la VM 104, base SQLite, CI. Prochaine étape : phase 1 (sessions en direct).
