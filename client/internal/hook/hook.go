@@ -133,6 +133,11 @@ func Run(stdin io.Reader, o Options) {
 	}
 }
 
+// Envelope construit l'enveloppe d'un événement.
+func (o *Options) Envelope(sentAt string, data []byte) ([]byte, error) {
+	return o.envelope(sentAt, data)
+}
+
 func (o *Options) envelope(sentAt string, data []byte) ([]byte, error) {
 	return json.Marshal(hookdata.Envelope{
 		UID: newUID(), Machine: o.Cfg.Machine, User: o.Cfg.User, SentAt: sentAt, Event: data,
@@ -219,6 +224,12 @@ type batchResult struct {
 		Index int    `json:"index"`
 		Error string `json:"error"`
 	} `json:"rejected"`
+}
+
+// Send envoie un lot d'enveloppes au serveur, sans file d'attente.
+func Send(ctx context.Context, o Options, batch [][]byte) error {
+	o.defaults()
+	return send(ctx, o, batch)
 }
 
 func send(ctx context.Context, o Options, batch [][]byte) error {

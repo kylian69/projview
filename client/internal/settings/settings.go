@@ -214,9 +214,20 @@ func joinArray(items []json.RawMessage) json.RawMessage {
 	return b.Bytes()
 }
 
+// Options règle la fusion.
+type Options struct {
+	// StatusLine installe aussi la barre d'état projview (la désinstallation
+	// la retire toujours).
+	StatusLine bool
+}
+
 // Merge renvoie le contenu de settings.json avec les hooks projview installés
 // (install=true) ou retirés (install=false). original peut être vide (fichier absent).
-func Merge(original []byte, exe string, install bool) ([]byte, error) {
+func Merge(original []byte, exe string, install bool, opts ...Options) ([]byte, error) {
+	var opt Options
+	if len(opts) > 0 {
+		opt = opts[0]
+	}
 	if len(bytes.TrimSpace(original)) == 0 {
 		original = []byte("{}")
 	}
@@ -306,6 +317,12 @@ func Merge(original []byte, exe string, install bool) ([]byte, error) {
 			root.remove("hooks")
 		} else {
 			root.set("hooks", hooks.marshal())
+		}
+	}
+	// La désinstallation retire toujours la barre projview si elle est là.
+	if opt.StatusLine || !install {
+		if _, err := mergeStatusLine(root, exe, install); err != nil {
+			return nil, err
 		}
 	}
 	var out bytes.Buffer

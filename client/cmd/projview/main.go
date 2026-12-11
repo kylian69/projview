@@ -1,14 +1,16 @@
 // Commande projview : client installé sur les machines émettrices.
 //
 //	projview hook                     appelé par Claude Code (lit l'événement sur stdin)
-//	projview install [--dry-run] [--yes] [--exe CHEMIN]
-//	                                  ajoute les hooks dans ~/.claude/settings.json
+//	projview statusline [--wrap-b64 COMMANDE]
+//	                                  barre d'état de Claude Code (lit son entrée sur stdin)
+//	projview install [--dry-run] [--yes] [--exe CHEMIN] [--no-statusline]
+//	                                  ajoute les hooks et la barre d'état dans ~/.claude/settings.json
 //	projview uninstall [--dry-run] [--yes]
-//	                                  retire les hooks projview
+//	                                  retire les hooks et la barre d'état projview
 //	projview status                   configuration, serveur, file d'attente (et l'envoie)
 //	projview version
 //
-// « projview hook » sort toujours avec le code 0 (CLAUDE.md, règles impératives).
+// « projview hook » et « projview statusline » sortent toujours avec le code 0 (CLAUDE.md, règles impératives).
 package main
 
 import (
@@ -29,6 +31,7 @@ import (
 	"github.com/kylian69/projview/client/internal/hook"
 	"github.com/kylian69/projview/client/internal/queue"
 	"github.com/kylian69/projview/client/internal/settings"
+	"github.com/kylian69/projview/client/internal/statusline"
 	"github.com/kylian69/projview/client/internal/transcript"
 )
 
@@ -37,7 +40,8 @@ var version = "dev"
 
 const usage = `usage :
   projview hook                    (appelé par Claude Code)
-  projview install [--dry-run] [--yes] [--exe CHEMIN]
+  projview statusline              (barre d'état, appelée par Claude Code)
+  projview install [--dry-run] [--yes] [--exe CHEMIN] [--no-statusline]
   projview uninstall [--dry-run] [--yes]
   projview status
   projview version`
@@ -50,6 +54,9 @@ func main() {
 	switch os.Args[1] {
 	case "hook":
 		runHook()
+		os.Exit(0)
+	case "statusline":
+		runStatusline(os.Args[2:])
 		os.Exit(0)
 	case "install":
 		os.Exit(runSettings(os.Args[2:], true))
@@ -96,6 +103,24 @@ func runHook() {
 	hook.Run(os.Stdin, o)
 }
 
+func runStatusline(args []string) {
+	// Filet de sécurité : la barre d'état ne doit jamais échouer.
+	defer func() { _ = recover() }()
+	o := statusline.Options{Dir: filepath.Join(cacheDir(), "statusline")}
+	if len(args) == 2 && args[0] == "--wrap-b64" {
+		if w, err := settings.DecodeWrap(args[1]); err == nil {
+			o.Wrap = w
+		}
+	}
+	if os.Getenv("PROJVIEW_DISABLE") == "1" {
+		// Pas d'envoi, mais la barre s'affiche.
+		statusline.Run(os.Stdin, os.Stdout, o)
+		return
+	}
+	o.Hook = options(config.Load())
+	statusline.Run(os.Stdin, os.Stdout, o)
+}
+
 func settingsPath() string {
 	if d := os.Getenv("CLAUDE_CONFIG_DIR"); d != "" {
 		return filepath.Join(d, "settings.json")
@@ -128,6 +153,10 @@ func runSettings(args []string, install bool) int {
 	yes := fs.Bool("yes", false, "écrire sans demander (après relecture du différentiel)")
 	exeFlag := fs.String("exe", "", "chemin du binaire projview à utiliser dans les hooks")
 	path := fs.String("settings", settingsPath(), "fichier settings.json de Claude Code")
+	noStatus := false
+	if install {
+		fs.BoolVar(&noStatus, "no-statusline", false, "ne pas installer la barre d'état projview")
+	}
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -149,7 +178,7 @@ func runSettings(args []string, install bool) int {
 		fmt.Fprintln(os.Stderr, "erreur :", err)
 		return 1
 	}
-	updated, err := settings.Merge(original, exe, install)
+	updated, err := settings.Merge(original, exe, install, settings.Options{StatusLine: !noStatus})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "erreur :", err)
 		return 1

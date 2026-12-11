@@ -174,3 +174,92 @@ func TestDiff(t *testing.T) {
 		t.Error("différentiel non vide pour deux textes égaux")
 	}
 }
+
+func TestStatusLineInstallUninstall(t *testing.T) {
+	orig := sample(t)
+	sl := Options{StatusLine: true}
+	out, err := Merge(orig, exe, true, sl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	line := m["statusLine"].(map[string]any)
+	if line["type"] != "command" || line["command"] != `"`+exe+`" statusline` {
+		t.Fatalf("statusLine : %v", line)
+	}
+	again, _ := Merge(out, exe, true, sl)
+	if string(again) != string(out) {
+		t.Error("deuxième installation : changement")
+	}
+	// Sans l'option : la barre n'est pas touchée à l'installation.
+	if noSL, _ := Merge(orig, exe, true); strings.Contains(string(noSL), "statusLine") {
+		t.Error("barre installée sans l'option")
+	}
+	back, err := Merge(out, exe, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(back) != string(orig) {
+		t.Errorf("désinstallation : fichier différent de l'original\n%s", Diff("orig", "back", string(orig), string(back)))
+	}
+}
+
+func TestStatusLineWrapsExisting(t *testing.T) {
+	orig := []byte(`{
+  "statusLine": {
+    "type": "command",
+    "command": "~/.claude/barre.sh --mode \"a & b\" <x>",
+    "padding": 2,
+    "refreshInterval": 10
+  },
+  "theme": "dark"
+}
+`)
+	out, err := Merge(orig, exe, true, Options{StatusLine: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := decode(t, out)["statusLine"].(map[string]any)
+	ours, wrap := IsStatusCommand(line["command"].(string))
+	if !ours || wrap != `~/.claude/barre.sh --mode "a & b" <x>` {
+		t.Fatalf("enveloppe : %v %q", ours, wrap)
+	}
+	if line["padding"] != float64(2) || line["refreshInterval"] != float64(10) {
+		t.Errorf("clés perdues : %v", line)
+	}
+	if strings.Contains(string(out), `&`) {
+		t.Error("échappement HTML dans le fichier")
+	}
+	// Réinstallation avec un autre chemin : enveloppe conservée.
+	out2, _ := Merge(out, "/opt/projview", true, Options{StatusLine: true})
+	line = decode(t, out2)["statusLine"].(map[string]any)
+	if ours, w := IsStatusCommand(line["command"].(string)); !ours || w != wrap || !strings.HasPrefix(line["command"].(string), `"/opt/projview"`) {
+		t.Errorf("réinstallation : %v", line)
+	}
+	back, err := Merge(out2, exe, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(back) != string(orig) {
+		t.Errorf("restitution : %s", back)
+	}
+}
+
+func TestStatusLineOddCases(t *testing.T) {
+	if _, err := Merge([]byte(`{"statusLine":{"type":"static","text":"x"}}`), exe, true, Options{StatusLine: true}); err == nil {
+		t.Error("type inconnu accepté")
+	}
+	if _, err := Merge([]byte(`{"statusLine":"x"}`), exe, true, Options{StatusLine: true}); err == nil {
+		t.Error("statusLine non objet accepté")
+	}
+	// Une barre étrangère n'est pas touchée par la désinstallation.
+	other := []byte(`{"statusLine":{"type":"command","command":"ma-barre"}}` + "\n")
+	if back, _ := Merge(other, exe, false); string(back) != string(other) {
+		t.Errorf("barre étrangère modifiée : %s", back)
+	}
+	for _, c := range []string{`"/x/projview" statusline --wrap-b64 !!!`, `"/x/autre" statusline`, `projview statusline-x`} {
+		if ours, _ := IsStatusCommand(c); ours {
+			t.Errorf("%q reconnue", c)
+		}
+	}
+}
