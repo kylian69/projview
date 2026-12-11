@@ -175,8 +175,9 @@ Ajoutée le 11/12/2026 à la demande de Kylian.
 - Épingler une session : l'épingle est gardée sur le serveur, donc partagée entre le téléphone et l'ordinateur ; les sessions épinglées restent en tête de l'Accueil, même terminées. L'interface n'a aujourd'hui que le jeton de lecture : elle reçoit le droit d'écrire pour cette seule action (`PUT` / `DELETE /api/sessions/{id}/pin`), le reste reste en lecture.
 - Sons joués par la page ouverte, à partir des changements d'état reçus en direct : contexte au-delà du seuil, fin du travail (`Stop`), attente d'une action (permission, question). Page Réglages : activer ou couper chaque son, choix du son, volume, heures de silence, bouton d'essai. Réglages gardés dans le navigateur.
 - Limites : Safari sur iPhone ne joue un son qu'après un premier appui sur la page ; aucun son page fermée ou téléphone verrouillé (Discord s'en charge).
+- Correctif de la phase 3 (ajouté le 11/12/2026) : `projview` déclare aussi les autres worktrees du dépôt (`git worktree list`) comme racines du projet, pour que les sessions passées d'un autre worktree soient rattachées. Constaté sur programmesenclair : la session `a2208f1f`, importée depuis le worktree `bridge-cse_01L9sjCnLg…`, était restée sans projet (rattachée à la main le 11/12/2026).
 
-Fini quand : une session épinglée depuis le téléphone apparaît épinglée sur l'ordinateur ; la page ouverte joue le son choisi à la fin d'un tour et à l'attente d'une permission, et se tait pendant les heures de silence.
+Fini quand : une session épinglée depuis le téléphone apparaît épinglée sur l'ordinateur ; la page ouverte joue le son choisi à la fin d'un tour et à l'attente d'une permission, et se tait pendant les heures de silence ; les sessions passées de tous les worktrees d'un dépôt sont rattachées à son projet.
 
 ### Phase 4 — Interprétation
 

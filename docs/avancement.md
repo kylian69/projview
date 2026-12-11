@@ -70,6 +70,7 @@ Démonstration du 11/12/2026 (serveur 21bd5b8, schéma 4) :
 - [ ] Épingler une session (gardé sur le serveur)
 - [ ] Sons : dépassement de contexte, fin du travail, attente d'une action
 - [ ] Page Réglages des sons (activation, choix, volume, heures de silence)
+- [ ] Correctif de la phase 3 : worktrees déclarés comme racines du projet
 
 ## Phase 4 — Interprétation
 
