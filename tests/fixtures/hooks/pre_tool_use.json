@@ -1,0 +1,18 @@
+{
+  "machine": "vm-exemple",
+  "user": "dev",
+  "sent_at": "2026-12-11T10:00:00.000Z",
+  "event": {
+    "session_id": "00000000-0000-4000-8000-000000000001",
+    "transcript_path": "/home/dev/.claude/projects/-home-dev-exemple/00000000-0000-4000-8000-000000000001.jsonl",
+    "cwd": "/home/dev/exemple",
+    "permission_mode": "default",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "mysql -u app --password=demo-secret-123 -e 'select 1'",
+      "description": "Vérifie la connexion à la base"
+    },
+    "tool_use_id": "toolu_exemple_01"
+  }
+}
