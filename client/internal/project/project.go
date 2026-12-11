@@ -169,7 +169,7 @@ func (l *limitWriter) Write(p []byte) (int, error) {
 }
 
 func gitFiles(ctx context.Context, o Options, root string, s *projectdata.Snapshot) []string {
-	out, err := git(ctx, o, root, "ls-files", "-z")
+	out, err := git(ctx, o, root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
 	if err != nil && out == "" {
 		return nil
 	}
@@ -689,7 +689,9 @@ func checkboxes(root string, files []string) ([]projectdata.Section, int, int) {
 	return out, checked, total
 }
 
-var todoRe = regexp.MustCompile(`\b(TODO|FIXME)\b`)
+// todoRe ne retient que les TODO et FIXME écrits en commentaire (#, //, /*,
+// <!--, --, ;, *) : une constante nommée TODO n'en est pas un.
+var todoRe = regexp.MustCompile(`(?:^|\s)(?:#+|//+|/\*+|<!--|--|;+|\*)\s*(?:TODO|FIXME)\b`)
 
 func gitTodos(ctx context.Context, o Options, root string) ([]projectdata.Todo, int) {
 	out, _ := git(ctx, o, root, "grep", "-n", "-I", "-E", `\b(TODO|FIXME)\b`, "--",
@@ -744,4 +746,21 @@ func Fit(s *projectdata.Snapshot) {
 		s.Todos = nil
 		s.Commits = nil
 	}
+}
+
+// Worktrees renvoie les racines de tous les worktrees du dépôt de root
+// (le principal compris), ou root seul hors dépôt.
+func Worktrees(ctx context.Context, root string, o Options) []string {
+	o.defaults()
+	out, err := git(ctx, o, root, "worktree", "list", "--porcelain")
+	roots := []string{root}
+	if err != nil {
+		return roots
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if p, ok := strings.CutPrefix(l, "worktree "); ok && p != root {
+			roots = append(roots, filepath.Clean(p))
+		}
+	}
+	return roots
 }

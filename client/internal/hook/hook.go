@@ -52,6 +52,8 @@ type Options struct {
 	// transcription à Stop et PostCompact (voir transcript.WaitWrites) ; 0 pour
 	// ne pas attendre.
 	SettleQuiet, SettleMax time.Duration
+	// Snapshots active les instantanés de projet ; nil pour ne pas en prendre.
+	Snapshots *Snapshots
 }
 
 // readTriggers sont les événements après lesquels la transcription est relue.
@@ -131,6 +133,7 @@ func Run(stdin io.Reader, o Options) {
 	if o.Transcripts != nil && readTriggers[hookdata.Str(ev, "hook_event_name")] {
 		res, batch = o.readTranscript(ev, cwd, sentAt, batch)
 	}
+	batch = o.snapshot(ev, cwd, sentAt, batch)
 	// Le délai réseau court à partir d'ici : l'attente de la transcription
 	// (Stop) ne l'entame pas.
 	ctx, cancel := context.WithTimeout(context.Background(), o.Budget)

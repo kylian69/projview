@@ -64,6 +64,9 @@ type Reader struct {
 type Result struct {
 	Usages   []usagedata.Usage
 	Compacts []usagedata.Compact
+	// Progress est le nombre d'octets avancés par cette lecture, Remaining
+	// ce qui restait à lire ensuite (lignes incomplètes comprises).
+	Progress, Remaining int64
 	// commit enregistre la nouvelle position ; à appeler une fois les
 	// enregistrements envoyés ou mis en file.
 	commit func() error
@@ -148,8 +151,17 @@ func (rd *Reader) Read(sessionID, transcriptPath, cwd string) (*Result, error) {
 			st.Files[f] = fs
 		}
 		// Un fichier illisible (absent, droits) est ignoré : le suivant est lu.
+		before := fs.Offset
 		n, _ := rd.readFile(f, fs, sessionID, cwd, budget, res)
 		budget -= n
+		res.Progress += max(0, fs.Offset-before)
+	}
+	for _, f := range files {
+		if fs := st.Files[f]; fs != nil {
+			if info, err := os.Stat(f); err == nil && info.Size() > fs.Offset {
+				res.Remaining += info.Size() - fs.Offset
+			}
+		}
 	}
 	res.commit = func() error { return rd.save(sessionID, st) }
 	return res, nil

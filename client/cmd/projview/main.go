@@ -1,5 +1,8 @@
 // Commande projview : client installé sur les machines émettrices.
 //
+//	projview [--dry-run] [--no-history] [DOSSIER]
+//	                                  enregistre le projet du dossier, envoie son instantané
+//	                                  et importe ses sessions passées
 //	projview hook                     appelé par Claude Code (lit l'événement sur stdin)
 //	projview statusline [--wrap-b64 COMMANDE]
 //	                                  barre d'état de Claude Code (lit son entrée sur stdin)
@@ -39,6 +42,7 @@ import (
 var version = "dev"
 
 const usage = `usage :
+  projview [--dry-run] [--no-history] [DOSSIER]
   projview hook                    (appelé par Claude Code)
   projview statusline              (barre d'état, appelée par Claude Code)
   projview install [--dry-run] [--yes] [--exe CHEMIN] [--no-statusline]
@@ -48,8 +52,7 @@ const usage = `usage :
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, usage)
-		os.Exit(2)
+		os.Exit(runProject(nil))
 	}
 	switch os.Args[1] {
 	case "hook":
@@ -66,9 +69,10 @@ func main() {
 		os.Exit(runStatus())
 	case "version", "--version", "-v":
 		fmt.Printf("projview %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
+	case "help", "--help", "-h":
+		fmt.Println(usage)
 	default:
-		fmt.Fprintln(os.Stderr, usage)
-		os.Exit(2)
+		os.Exit(runProject(os.Args[1:]))
 	}
 }
 
@@ -101,6 +105,7 @@ func runHook() {
 		CompactWindow: transcript.CompactWindow(os.Getenv, settingsPath()),
 	}
 	o.SettleQuiet, o.SettleMax = 300*time.Millisecond, 1200*time.Millisecond
+	o.Snapshots = &hook.Snapshots{Dir: filepath.Join(cacheDir(), "snapshots")}
 	hook.Run(os.Stdin, o)
 }
 
