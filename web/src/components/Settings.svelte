@@ -1,7 +1,7 @@
 <script>
   import { live, prefs, savePrefs } from '../lib/live.svelte.js';
   import { inQuiet, KIND_LABELS, KINDS, SOUND_NAMES } from '../lib/settings.js';
-  import { play, unlock, unlocked } from '../lib/sounds.js';
+  import { play, unlocked } from '../lib/sounds.js';
 
   /** @type {{ now: number }} */
   let { now } = $props();
@@ -28,9 +28,9 @@
 
   /** @param {string} sound */
   function test(sound) {
-    unlock();
+    // Jouer dans le geste débloque aussi le son pour la suite.
     play(sound, prefs.volume);
-    ready = unlocked();
+    setTimeout(() => (ready = unlocked()), 300);
   }
 </script>
 

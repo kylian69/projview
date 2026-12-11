@@ -237,7 +237,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D27 | Historique local | `projview` importe 90 jours / 200 sessions, avec le même état de lecture que le hook |
 | D28 | Page Projet | frise ECharts, avancement des cases, treemap d'activité sur une seule teinte |
 | D29 | Épingle | `PUT`/`DELETE /api/sessions/{id}/pin` avec le cookie de lecture, en-tête `X-Projview` et `Origin` vérifiés |
-| D30 | Sons | joués par la page à partir du flux, synthétisés avec Web Audio ; réglages dans le navigateur |
+| D30 | Sons | joués par la page à partir du flux, WAV fabriqué dans la page et joué par `<audio>` ; réglages dans le navigateur |
 | D31 | Worktrees | déclarés comme racines par la commande `projview`, sessions rattachées |
 
 ## 6. Risques
