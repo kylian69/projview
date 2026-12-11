@@ -23,10 +23,10 @@ Hors périmètre : les conversations de l'app Claude (web, mobile, desktop) qui 
 
 | Source | Ce qu'elle fournit | Comment |
 | --- | --- | --- |
-| Hooks Claude Code | début et fin de session, prompt envoyé, chaque outil (avant, après, échec), permission demandée, notification (attente d'entrée, permission, tâche finie), tâche créée ou terminée, sous-agents, compaction, erreur d'API | Script `projview-hook` appelé en hook `command` avec `"async": true`, qui lit le JSON sur stdin et l'envoie au serveur |
-| Barre d'état (statusline) | modèle, pourcentage de contexte utilisé, tokens du contexte, coût de la session | Script `projview-statusline` : affiche la ligne habituelle et envoie les valeurs au serveur en arrière-plan, au plus une fois toutes les 5 s |
-| Transcription de session (`transcript_path`, fichier JSONL) | messages, tokens par message, appels d'outils détaillés | Lu par morceaux par le script de hook, à partir du dernier décalage connu |
-| Le dépôt du projet | racine Git, remote, branche, commits, fichiers, stack, README, `CLAUDE.md`, cases à cocher et TODO | Commande `projview` et script de hook (instantané limité à un toutes les 5 min par projet) |
+| Hooks Claude Code | début et fin de session, prompt envoyé, chaque outil (avant, après, échec), permission demandée, notification (attente d'entrée, permission, tâche finie), tâche créée ou terminée, sous-agents, compaction, erreur d'API | Commande `projview hook` appelée en hook `command` avec `"async": true`, qui lit le JSON sur stdin et l'envoie au serveur |
+| Barre d'état (statusline) | modèle, pourcentage de contexte utilisé, tokens du contexte, coût de la session | Commande `projview statusline` : affiche la ligne habituelle et envoie les valeurs au serveur en arrière-plan, au plus une fois toutes les 5 s |
+| Transcription de session (`transcript_path`, fichier JSONL) | messages, tokens par message, appels d'outils détaillés | Lu par morceaux par `projview hook`, à partir du dernier décalage connu |
+| Le dépôt du projet | racine Git, remote, branche, commits, fichiers, stack, README, `CLAUDE.md`, cases à cocher et TODO | Commande `projview` et `projview hook` (instantané limité à un toutes les 5 min par projet) |
 | Claude en mode non interactif (`claude -p`) | interprétation : phase du projet, jalons, avancement estimé, prochaines étapes | Commande `projview analyse`, lancée à la main ou en fin de session |
 
 Points de vigilance :
@@ -55,15 +55,16 @@ Points de vigilance :
 ### Composants
 
 1. **projview-server** : API, base, interface web et alertes, dans un seul conteneur.
-   - Proposition : Python 3.12, FastAPI, SQLite (mode WAL), Server-Sent Events pour le direct.
-   - Interface : Svelte + Vite, compilée dans l'image. Graphiques avec ECharts.
-2. **projview-hook** : petit script, sans dépendance au-delà de Python standard (ou `curl` et `jq`).
+   - Go, SQLite en pur Go (`modernc.org/sqlite`, mode WAL), Server-Sent Events pour le direct. Un seul binaire, interface embarquée.
+   - Interface : Svelte + Vite, compilée puis embarquée dans le binaire. Graphiques avec ECharts.
+2. **projview-hook** : sous-commande `projview hook` du binaire client en Go (même dépôt), sans aucune dépendance sur la machine : un exécutable par système (Linux, macOS, Windows).
    - Lit le JSON du hook, ajoute machine, utilisateur et horodatage, masque les secrets, envoie au serveur (délai max 2 s).
    - Si l'envoi échoue : écrit l'événement dans `~/.cache/projview/queue/`, renvoyé au prochain appel.
    - Sur `Stop`, `PostToolUse` et `SessionEnd` : lit la suite de la transcription et envoie les tokens et messages.
    - Sort toujours avec le code 0.
-3. **projview-statusline** : enveloppe la barre d'état existante, avec envoi limité dans le temps.
-4. **projview (CLI)** :
+   - Jeton : lu dans `PROJVIEW_TOKEN`, sinon dans `~/.config/projview/env` (lignes `CLE=valeur`). Les sessions lancées par systemd (Remote Control) ne lisent pas `~/.profile` : le client doit donc savoir lire ce fichier lui-même.
+3. **projview-statusline** : sous-commande `projview statusline`, qui enveloppe la barre d'état existante, avec envoi limité dans le temps.
+4. **projview (CLI)**, même binaire :
    - `projview` : détecte le projet du dossier courant, l'enregistre, envoie un instantané, affiche l'URL de sa page.
    - `projview install` : installe hooks et barre d'état dans `~/.claude/settings.json`, avec sauvegarde du fichier et fusion propre (ne jamais écraser une configuration existante).
    - `projview analyse` : lance l'interprétation par `claude -p`.
@@ -175,9 +176,10 @@ Fini quand : `projview` lancé dans `~/homelab_infra` crée la page du projet av
 
 Fini quand : sur deux projets différents (par ex. `homelab_infra` et StellarStack), l'analyse donne des jalons crédibles, relus par Kylian.
 
-### Phase 5 — Poste de travail et multi-machine
+### Phase 5 — Postes de travail et multi-machine
 
-- Installation du client sur le poste (selon son système).
+- Installation du client sur le MacBook (macOS) et le PC fixe (Windows) : binaires compilés par la CI, publiés dans les releases GitHub.
+- Sous Windows, vérifier l'appel des hooks par Claude Code et les chemins (`%USERPROFILE%\.claude`, `%APPDATA%`).
 - Même projet vu depuis deux machines.
 - Accès Tailscale depuis le téléphone vérifié.
 
@@ -188,17 +190,22 @@ Fini quand : une session sur le poste et une sur la VM, dans le même dépôt, a
 - Hook `PermissionRequest` en HTTP synchrone : la demande s'affiche dans l'interface avec Autoriser / Refuser ; sans réponse sous le délai, Claude Code reprend la main normalement.
 - Désactivée par défaut, activable par projet. À décider après la phase 5, car elle donne au serveur le pouvoir d'autoriser des commandes.
 
-## 5. Décisions à valider avant de commencer
+## 5. Décisions
 
-| # | Sujet | Proposition |
+Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisions.md`.
+
+| # | Sujet | Décision |
 | --- | --- | --- |
-| D1 | Langage du serveur | Python 3.12 + FastAPI |
-| D2 | Interface | Svelte + Vite, ECharts |
+| D1 | Langage | Go pour le serveur et le client (un binaire client par système, sans dépendance) |
+| D2 | Interface | Svelte + Vite, ECharts, embarquée dans le binaire du serveur |
 | D3 | Base | SQLite (passage à PostgreSQL seulement si besoin) |
-| D4 | Hôte du serveur | VM 104 « Docker » (pve3), qui porte déjà les services ; sinon la VM .27 |
+| D4 | Hôte du serveur | VM 104 « Docker » (pve3), port **8090** (libre, vérifié le 11/12) |
 | D5 | Accès | LAN + Tailscale, pas de Cloudflare en V1 |
 | D6 | Hooks | `command` asynchrones, pas de hooks HTTP sauf phase 6 |
 | D7 | Nom | `projview` |
+| D8 | Machines émettrices | VM .27 (Linux), puis MacBook (macOS) et PC fixe (Windows) en phase 5 |
+| D9 | Secrets | Vault, chemin `secret/projview/server` (`write_token`, `read_token`, `discord_webhook`) ; sur chaque machine, `~/.config/projview/env` (droits 600) |
+| D10 | Dossiers exclus | aucun au départ ; le mécanisme d'exclusion est quand même livré |
 
 ## 6. Risques
 
