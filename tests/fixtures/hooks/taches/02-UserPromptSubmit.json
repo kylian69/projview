@@ -1,0 +1,9 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000010",
+  "transcript_path": "/home/dev/.claude/projects/-home-dev-exemple/00000000-0000-4000-8000-000000000010.jsonl",
+  "cwd": "/home/dev/exemple",
+  "prompt_id": "221bf2ca-52da-4fbe-9081-25250e256d1a",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Fais exactement ceci, dans l'ordre : 1) crée deux tâches dans ta liste de tâches : « Lister le dossier » et « Lire la note » ; 2) passe la première en cours, lance la commande ls, puis marque-la terminée ; 3) passe la seconde en cours, lis le fichier note.txt, puis marque-la terminée ; 4) lance la commande Bash « ls /dossier-inexistant » (elle doit échouer) ; 5) réponds « fini »."
+}

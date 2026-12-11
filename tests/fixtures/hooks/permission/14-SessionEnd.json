@@ -1,0 +1,8 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000011",
+  "transcript_path": "/home/dev/.claude/projects/-home-dev-exemple/00000000-0000-4000-8000-000000000011.jsonl",
+  "cwd": "/home/dev/exemple",
+  "prompt_id": "bf3a1b98-88a0-40de-80b3-0d93226d9d40",
+  "hook_event_name": "SessionEnd",
+  "reason": "prompt_input_exit"
+}

@@ -1,0 +1,19 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000011",
+  "transcript_path": "/home/dev/.claude/projects/-home-dev-exemple/00000000-0000-4000-8000-000000000011.jsonl",
+  "cwd": "/home/dev/exemple",
+  "prompt_id": "9a9c125e-f109-4f5c-be07-da3331eefde4",
+  "permission_mode": "auto",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-haiku-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "La commande `touch fichier-test.txt` s'est exécutée sans erreur. Le fichier `fichier-test.txt` a été créé (ou sa date de modification mise à jour s'il existait déjà) dans `/home/dev/exemple`.",
+  "background_tasks": [],
+  "session_crons": []
+}

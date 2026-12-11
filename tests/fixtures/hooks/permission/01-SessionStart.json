@@ -1,0 +1,8 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000011",
+  "transcript_path": "/home/dev/.claude/projects/-home-dev-exemple/00000000-0000-4000-8000-000000000011.jsonl",
+  "cwd": "/home/dev/exemple",
+  "hook_event_name": "SessionStart",
+  "source": "startup",
+  "model": "claude-haiku-5-5"
+}

@@ -1,0 +1,9 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000011",
+  "transcript_path": "/home/dev/.claude/projects/-home-dev-exemple/00000000-0000-4000-8000-000000000011.jsonl",
+  "cwd": "/home/dev/exemple",
+  "prompt_id": "e70586a0-1b65-4503-9091-4431a514f268",
+  "hook_event_name": "Notification",
+  "message": "Claude needs your permission",
+  "notification_type": "permission_prompt"
+}

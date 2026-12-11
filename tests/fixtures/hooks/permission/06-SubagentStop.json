@@ -1,0 +1,22 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000011",
+  "transcript_path": "/home/dev/.claude/projects/-home-dev-exemple/00000000-0000-4000-8000-000000000011.jsonl",
+  "cwd": "/home/dev/exemple",
+  "prompt_id": "9a9c125e-f109-4f5c-be07-da3331eefde4",
+  "permission_mode": "auto",
+  "agent_id": "af026a5005949b83b",
+  "agent_type": "",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-haiku-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "SubagentStop",
+  "stop_hook_active": false,
+  "agent_transcript_path": "/home/dev/.claude/projects/-home-dev-exemple/00000000-0000-4000-8000-000000000011/subagents/agent-af026a5005949b83b.jsonl",
+  "last_assistant_message": "supprime-le",
+  "background_tasks": [],
+  "session_crons": []
+}

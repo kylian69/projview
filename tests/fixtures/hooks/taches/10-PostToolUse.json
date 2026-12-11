@@ -1,0 +1,30 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000010",
+  "transcript_path": "/home/dev/.claude/projects/-home-dev-exemple/00000000-0000-4000-8000-000000000010.jsonl",
+  "cwd": "/home/dev/exemple",
+  "prompt_id": "221bf2ca-52da-4fbe-9081-25250e256d1a",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-haiku-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "TaskCreate",
+  "tool_input": {
+    "subject": "Lire la note",
+    "description": "Lire le fichier note.txt",
+    "activeForm": "Lecture de la note"
+  },
+  "tool_response": {
+    "task": {
+      "id": "2",
+      "subject": "Lire la note",
+      "description": "Lire le fichier note.txt"
+    }
+  },
+  "tool_use_id": "toolu_01JXaxeerAhxF671uJjHZtgH",
+  "duration_ms": 16
+}

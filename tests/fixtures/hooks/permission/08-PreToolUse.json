@@ -1,0 +1,21 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000011",
+  "transcript_path": "/home/dev/.claude/projects/-home-dev-exemple/00000000-0000-4000-8000-000000000011.jsonl",
+  "cwd": "/home/dev/exemple",
+  "prompt_id": "e70586a0-1b65-4503-9091-4431a514f268",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-haiku-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "ls -l fichier-test.txt && rm fichier-test.txt && ls -l fichier-test.txt 2>&1 || true",
+    "description": "Show target file, delete it, and confirm it is gone"
+  },
+  "tool_use_id": "toolu_01TyWJzYXPCRgQUdyBPt9nm6"
+}
