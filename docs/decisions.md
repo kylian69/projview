@@ -102,3 +102,27 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 
 - Décision : une alerte part si la session attend toujours après `PROJVIEW_ALERT_DELAY` (5 s par défaut), une seule fois par épisode d'attente (table `alerts`, acquittée quand la session sort de l'attente). Motifs réglables par `PROJVIEW_ALERT_REASONS` (`permission,input,elicitation,idle` par défaut). Message masqué, tronqué, sans mention (`allowed_mentions` vide), avec le lien vers la session (`PROJVIEW_PUBLIC_URL`). L'URL du webhook n'apparaît jamais dans le journal.
 - Raisons : pas d'alerte pour une permission accordée tout de suite au clavier ; pas de répétition (PLAN.md §3 « Alertes », risque « bruit d'alertes »).
+
+## 2026-12-11 — Phase 2
+
+### D20 — La transcription comme source principale du contexte et des tokens
+
+- Contexte : le plan prévoyait la barre d'état (`statusLine`) comme source. Vérification du 11/12/2026 : elle ne s'exécute que dans le terminal interactif, après la confiance du dossier ; les sessions Remote Control (sans terminal) ne la lancent jamais. La transcription (`transcript_path`), elle, existe pour toutes les sessions.
+- Décision : le hook lit la transcription de façon incrémentale (`client/internal/transcript`) après `SessionStart`, `UserPromptSubmit`, `PostToolUse`, `Stop`, `SubagentStop`, `PreCompact`, `PostCompact` et `SessionEnd` : position par fichier dans `~/.cache/projview/transcripts/<session>.json`, verrou `O_EXCL` (lecture sautée si un autre hook lit déjà), 8 Mio et 300 enregistrements au plus par appel, lignes complètes seulement. Un message API s'étalant sur plusieurs lignes (une par bloc), il est dédoublonné par `message.id` ; les sous-agents (`<session>/subagents/agent-*.jsonl`) sont lus aussi. Les résultats partent comme événements synthétiques `projview:usage` et `projview:compact`, par la même enveloppe, la même file et le même `POST /api/events/batch` que les hooks. Le serveur les valide strictement (champs connus, chiffres et identifiants seulement) et les range dans `usage` et `compactions`, pas dans le fil.
+- Jauge : contexte = `input + cache_read + cache_creation` du dernier message de la conversation principale, rapporté comme `/context` à la fenêtre d'auto-compaction : `autoCompactWindow` ou `CLAUDE_CODE_AUTO_COMPACT_WINDOW` s'ils sont réglés (lus par le client), sinon « auto » = 400 000 sur un modèle à fenêtre native de 1 M (doc Claude Code « model-config »), la fenêtre du modèle en dessous. La fenêtre du modèle vient des hooks (`context_window.context_window_size`, non documenté) ou de la barre d'état.
+- Raisons : fonctionne pour toutes les sessions, y compris depuis le téléphone ; aucun texte de conversation ne quitte la machine ; hors ligne, la consommation est rattrapée comme les événements (D17) ; la lecture d'une transcription de 25 Mio prend ~12 ms par tranche de 8 Mio.
+
+### D21 — Coût en équivalent tarif API
+
+- Décision : coût calculé par message côté serveur (`server/internal/usage`) : entrée, sortie, lecture du cache, écriture du cache à 5 min (1,25 × l'entrée) et à 1 h (2 × l'entrée), tarif long contexte de Haiku 5.5 au-delà de 100 000 tokens. Table intégrée relevée le 11/12/2026 (données Anthropic du 2026-11-03), remplaçable ou complétable par `PROJVIEW_PRICING_FILE` (JSON). Modèle sans tarif : coût nul, compté dans `cost_unknown`. Le coût de la barre d'état (`cost.total_cost_usd`), quand il existe, est affiché à côté.
+- Raisons : avec un abonnement, ce n'est pas ce qui est payé, mais c'est une mesure comparable entre sessions et projets ; l'interface le dit (« équivalent API »).
+
+### D22 — Barre d'état enveloppée, envoi limité et sans file
+
+- Décision : `projview install` ajoute `statusLine` = `"<exe>" statusline` (option `--no-statusline` pour s'en passer). Une barre existante est enveloppée : sa commande est gardée en argument `--wrap-b64` (base64 URL), lancée avec la même entrée (1 s au plus), et `uninstall` la restitue à l'identique ; `padding` et autres clés sont conservés. Sans barre enveloppée : `projview · ctx 9 % · 0,01 $ · Haiku 5.5`. Un instantané `projview:status` (coût, `used_percentage`, fenêtre, version, quotas 5 h / 7 j, lignes modifiées) part au plus toutes les 5 s par session, avec 800 ms au plus ; en cas d'échec il est abandonné.
+- Raisons : la barre est appelée très souvent et annulée à chaque mise à jour (doc statusline) : elle doit rester instantanée ; un instantané périmé n'a pas d'intérêt à être rejoué.
+
+### D23 — Rétention des événements et alerte de contexte
+
+- Décision : une purge quotidienne supprime les `events` reçus il y a plus de `PROJVIEW_EVENTS_RETENTION_DAYS` jours (30 par défaut, 0 : jamais). Sessions, consommation, compactions, tâches et alertes sont gardées. Alerte Discord optionnelle `PROJVIEW_CONTEXT_ALERT` (en %, désactivée par défaut) : une alerte au franchissement, réarmée quand le contexte redescend de 10 points sous le seuil (compaction).
+- Raisons : le fil détaillé n'a d'intérêt qu'à court terme et occupe l'essentiel de la base ; une alerte par franchissement évite le bruit.

@@ -49,7 +49,7 @@ set -a; . ~/.config/projview/env; set +a
 cd ~/projview   # clone du dépôt sur la .27, pour les fichiers d'exemple
 
 curl -s "$PROJVIEW_URL/api/health"
-# {"db":"ok","schema":2,"status":"ok","version":"…"}
+# {"db":"ok","schema":3,"status":"ok","version":"…"}
 
 curl -s -o /dev/null -w '%{http_code}\n' -X POST -d @tests/fixtures/hooks/pre_tool_use.json "$PROJVIEW_URL/api/events"
 # 401
@@ -83,6 +83,16 @@ docker run --rm -v projview_projview-data:/data -v "$PWD":/backup alpine \
 
 `http://192.168.1.21:8090/` : à la première visite, coller le jeton de lecture (`read_token`) ; un cookie le remplace ensuite pendant 90 jours (D16).
 
+Chaque session affiche la jauge de contexte (comme `/context` : rapportée au seuil d'auto-compaction, 400 000 tokens sur un modèle à 1 M) et son coût en équivalent tarif API. La page d'une session ajoute les totaux de tokens, la courbe du contexte avec les compactions, la courbe du coût cumulé et, si la barre d'état projview tourne, son coût et les quotas 5 h / 7 j (D20 à D22).
+
+### Réglages du serveur (phase 2)
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `PROJVIEW_CONTEXT_ALERT` | vide (désactivée) | alerte Discord quand le contexte d'une session dépasse ce pourcentage, par exemple `80` |
+| `PROJVIEW_PRICING_FILE` | vide | fichier JSON de tarifs (dollars par million de tokens) qui complète ou remplace la table intégrée, par exemple `{"claude-opus-5-5": {"input": 4, "output": 20, "cache_read": 0.2}}` |
+| `PROJVIEW_EVENTS_RETENTION_DAYS` | `30` | âge au-delà duquel les événements du fil sont supprimés (purge quotidienne ; `0` : jamais) |
+
 ## API
 
 « Lecture » : jeton de lecture en `Authorization: Bearer`, ou cookie posé par `/api/login`.
@@ -96,6 +106,7 @@ docker run --rm -v projview_projview-data:/data -v "$PWD":/backup alpine \
 | `GET /api/sessions` | lecture | sessions ouvertes et fermées depuis 24 h, compteur `todo` |
 | `GET /api/sessions/{id}` | lecture | une session et les tâches de l'agent |
 | `GET /api/sessions/{id}/events?before=ID&limit=N` | lecture | fil d'événements, du plus récent au plus ancien |
+| `GET /api/sessions/{id}/usage` | lecture | courbe de consommation (un point par message API, 5 000 au plus, cumuls exacts) et compactions |
 | `GET /api/stream` | lecture | flux SSE : `hello`, `session`, `event`, battement toutes les 25 s |
 | `POST /api/login`, `POST /api/logout` | libre | pose ou efface le cookie de l'interface |
 | `GET /` | libre | interface web |
@@ -141,13 +152,16 @@ projview install --dry-run   # affiche le différentiel de ~/.claude/settings.js
 projview install             # même différentiel, puis demande confirmation
 ```
 
-L'installation garde l'ordre et le contenu des clés existantes et ne touche pas aux autres hooks. Elle ajoute, pour chacun des 17 événements suivis, un hook `command` asynchrone `"<chemin>/projview" hook`. Avant d'écrire, elle sauvegarde le fichier (`settings.json.bak-AAAAMMJJ-HHMMSS`, droits 600). Relancer `install` ne change rien ; après un déplacement du binaire, elle met le chemin à jour. `projview uninstall` retire uniquement les entrées de projview, avec la même procédure.
+L'installation garde l'ordre et le contenu des clés existantes et ne touche pas aux autres hooks. Elle ajoute, pour chacun des 17 événements suivis, un hook `command` asynchrone `"<chemin>/projview" hook`, et la barre d'état `"<chemin>/projview" statusline` (`--no-statusline` pour ne pas y toucher). Une barre d'état déjà configurée est enveloppée : elle continue de s'afficher, et `uninstall` la remet telle quelle. Avant d'écrire, elle sauvegarde le fichier (`settings.json.bak-AAAAMMJJ-HHMMSS`, droits 600). Relancer `install` ne change rien ; après un déplacement du binaire, elle met le chemin à jour. `projview uninstall` retire uniquement les entrées de projview, avec la même procédure.
 
 Claude Code recharge normalement `settings.json` tout seul ; sinon, relancer les sessions ouvertes.
 
 ### Fonctionnement et diagnostic
 
 - `projview hook` sort toujours avec le code 0 et rend la main en 2 s au plus. Si le serveur ne répond pas, l'événement va dans `~/.cache/projview/queue/` et part avec l'événement suivant.
+- Le hook lit aussi la transcription de la session (`~/.claude/projects/…`) : il n'en envoie que des chiffres (tokens par message, appels d'outils, compactions, modèle, version de Claude Code), jamais le texte. Position de lecture : `~/.cache/projview/transcripts/`.
+- `projview statusline` affiche la barre enveloppée, ou `projview · ctx 9 % · 0,01 $ · <modèle>`, et envoie au plus toutes les 5 s un instantané (coût, contexte, quotas). Elle ne tourne que dans le terminal interactif : les sessions Remote Control n'en ont pas, leur jauge vient de la transcription.
+- La fenêtre d'auto-compaction réglée (`autoCompactWindow` dans `settings.json` ou `CLAUDE_CODE_AUTO_COMPACT_WINDOW`) est transmise pour que la jauge suive `/context`.
 - `PROJVIEW_DISABLE=1` : rien n'est envoyé (sessions lancées par `projview analyse`).
 - `projview status` : configuration (sans afficher le jeton), santé du serveur, taille de la file d'attente, qu'il envoie si le serveur répond.
 - Erreurs : `~/.cache/projview/hook.log` (sans contenu d'événement ni jeton).

@@ -151,8 +151,8 @@ Fini quand : une session lancée sur la VM .27 apparaît en moins de 2 s ; une d
 
 ### Phase 2 — Contexte et consommation
 
-- `projview-statusline` (enveloppe de la barre existante).
-- Lecture incrémentale des transcriptions : tokens par message, appels d'outils.
+- `projview statusline` (enveloppe de la barre existante) : complément (coût officiel, quotas), pas la source principale.
+- Lecture incrémentale des transcriptions : tokens par message, appels d'outils. **Source principale** du contexte et des tokens (correction du 11/12/2026 : la barre d'état ne tourne pas dans les sessions Remote Control, D20).
 - Jauge de contexte, courbe de tokens par session, coût.
 - Alerte optionnelle au-delà de 80 % de contexte.
 
@@ -215,6 +215,10 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D17 | File d'attente | un fichier par événement, réclamé par renommage ; `uid` pour ignorer les renvois |
 | D18 | États | machine d'états pure, événements en retard sans effet, sous-agents et compaction neutres |
 | D19 | Alertes | Discord après 5 s d'attente, une par épisode, motifs réglables |
+| D20 | Consommation | transcription lue par le hook, événements `projview:*` ; jauge rapportée à la fenêtre d'auto-compaction, comme `/context` |
+| D21 | Coût | équivalent tarif API, table intégrée remplaçable (`PROJVIEW_PRICING_FILE`) |
+| D22 | Barre d'état | `projview statusline` enveloppe la barre existante ; instantané toutes les 5 s au plus, sans file |
+| D23 | Rétention | événements gardés 30 jours ; alerte de contexte optionnelle, une par franchissement |
 
 ## 6. Risques
 
