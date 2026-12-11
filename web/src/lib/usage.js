@@ -66,16 +66,16 @@ export function gaugeWidth(pct) {
 export function prepareSeries(series) {
   const points = series?.points ?? [];
   /** @type {[number, number][]} */
-  const context = [];
-  /** @type {[number, number][]} */
   const cost = [];
+  /** @type {[number, number][]} */
+  const main = [];
   let subagentMessages = 0;
   for (const p of points) {
     const t = Date.parse(p.ts);
     if (!Number.isFinite(t)) continue;
     cost.push([t, p.cum_cost]);
     if (p.sidechain) subagentMessages++;
-    else context.push([t, p.context]);
+    else main.push([t, p.context]);
   }
   const compactions = (series?.compactions ?? [])
     .map((c) => ({
@@ -84,8 +84,47 @@ export function prepareSeries(series) {
       pre: c.pre_tokens,
       post: c.post_tokens,
     }))
-    .filter((c) => Number.isFinite(c.t));
-  return { context, cost, compactions, subagentMessages };
+    .filter((c) => Number.isFinite(c.t))
+    .sort((a, b) => a.t - b.t);
+  return { context: breakContext(main, compactions), cost, compactions, subagentMessages };
+}
+
+/** Pause au-delà de laquelle la courbe du contexte est interrompue. */
+export const CONTEXT_GAP_MS = 60 * 60 * 1000;
+
+/**
+ * Coupe la courbe du contexte (point nul) à chaque compaction et après une
+ * longue pause : sans cela, une droite relierait l'avant et l'après, et la
+ * chute de la compaction paraîtrait étalée sur des heures. La compaction
+ * ajoute le contexte qu'elle a vu (pre) avant la coupure.
+ * @param {[number, number][]} main points triés de la conversation principale
+ * @param {{ t: number, pre: number }[]} compactions triées
+ * @returns {[number, number | null][]}
+ */
+function breakContext(main, compactions) {
+  /** @type {[number, number | null][]} */
+  const out = [];
+  let ci = 0;
+  /** @type {number | null} */
+  let last = null;
+  const push = (/** @type {number} */ t, /** @type {number | null} */ v) => {
+    if (v !== null && last !== null && t - last > CONTEXT_GAP_MS) out.push([last + 1, null]);
+    out.push([t, v]);
+    last = v === null ? null : t;
+  };
+  for (const [t, v] of main) {
+    while (ci < compactions.length && compactions[ci].t <= t) {
+      const c = compactions[ci++];
+      if (Number.isFinite(c.pre) && c.pre > 0) push(c.t, c.pre);
+      push(c.t, null);
+    }
+    push(t, v);
+  }
+  while (ci < compactions.length) {
+    const c = compactions[ci++];
+    if (Number.isFinite(c.pre) && c.pre > 0) push(c.t, c.pre);
+  }
+  return out;
 }
 
 /**

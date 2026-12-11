@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { api } from '../lib/api.js';
   import { clock } from '../lib/format.js';
   import { formatCost, formatTokens, prepareSeries } from '../lib/usage.js';
@@ -27,6 +27,9 @@
       raw = await api(`/api/sessions/${encodeURIComponent(id)}/usage`);
       data = prepareSeries(raw);
       failed = false;
+      // Laisser Svelte afficher le bloc (masqué tant qu'il n'y a rien) avant de
+      // dessiner : un graphique créé dans un bloc masqué prend une largeur fausse.
+      await tick();
       draw();
     } catch {
       failed = true;
@@ -59,8 +62,8 @@
       axisPointer: { type: 'line', lineStyle: { color: css('--muted') } },
       /** @param {any} ps */
       formatter: (ps) => {
-        const p = Array.isArray(ps) ? ps[0] : ps;
-        if (!p) return '';
+        const p = Array.isArray(ps) ? ps.find((x) => x.value?.[1] != null) : ps;
+        if (!p || p.value?.[1] == null) return '';
         return `${clock(new Date(p.value[0]).toISOString())}<br><b>${fmt(p.value[1])}</b>`;
       },
     };
@@ -87,7 +90,7 @@
     charts[0].setOption(
       {
         animation: false,
-        grid: { ...grid, top: data.compactions.length ? 30 : 14 },
+        grid: { ...grid, top: 18 },
         tooltip: tooltip((v) => `${formatTokens(v)} tokens`),
         dataZoom: [{ type: 'inside' }],
         xAxis,
@@ -106,6 +109,7 @@
             type: 'line',
             name: 'Contexte',
             data: data.context,
+            connectNulls: false,
             showSymbol: data.context.length < 2,
             symbolSize: 8,
             lineStyle: { width: 2, color: series1 },
@@ -127,10 +131,12 @@
                       },
                     ]
                   : []),
+                // Pas d'étiquette par compaction : proches, elles se chevauchent.
+                // La légende sous le titre les nomme.
                 ...data.compactions.map((c) => ({
                   xAxis: c.t,
                   lineStyle: { type: 'dotted', color: muted, width: 1 },
-                  label: { formatter: c.label, position: 'end', distance: 4 },
+                  label: { show: false },
                 })),
               ],
             },
@@ -188,6 +194,10 @@
   onMount(() => {
     let alive = true;
     const resize = () => charts.forEach((c) => c.resize());
+    // Suivre la largeur réelle des blocs (affichage tardif, rotation, panneau).
+    const observer = new ResizeObserver(resize);
+    if (ctxEl) observer.observe(ctxEl);
+    if (costEl) observer.observe(costEl);
     const scheme = window.matchMedia('(prefers-color-scheme: dark)');
     const retheme = () => draw();
     window.addEventListener('resize', resize);
@@ -201,6 +211,7 @@
     return () => {
       alive = false;
       clearTimeout(timer);
+      observer.disconnect();
       window.removeEventListener('resize', resize);
       scheme.removeEventListener('change', retheme);
       charts.forEach((c) => c.dispose());
@@ -218,6 +229,14 @@
 {/if}
 <div class="charts" class:hidden={!data || data.cost.length === 0}>
   <h4>Contexte (tokens, conversation principale)</h4>
+  {#if data?.compactions.length}
+    <p class="muted small legend">
+      Pointillés verticaux : {data.compactions.length === 1
+        ? '1 compaction'
+        : `${data.compactions.length} compactions`} ; tirets : seuil d'auto-compaction. La courbe s'interrompt
+      aux compactions et après une pause de plus d'une heure.
+    </p>
+  {/if}
   <div class="chart ctx" bind:this={ctxEl}></div>
   <h4>
     Coût cumulé <span class="muted">
@@ -259,6 +278,10 @@
   }
   .chart {
     width: 100%;
+    min-width: 0;
+  }
+  .legend {
+    margin: 0 0 0.2rem;
   }
   .ctx {
     height: 210px;

@@ -60,10 +60,30 @@ describe('courbes', () => {
         { ts: '2026-12-11T10:03:00Z', trigger: 'auto', pre_tokens: 2000, post_tokens: 300 },
       ],
     });
-    expect(s.context.map((p) => p[1])).toEqual([1000, 2000]);
+    expect(s.context.map((p) => p[1])).toEqual([1000, 2000, 2000]);
     expect(s.cost.map((p) => p[1])).toEqual([0.1, 0.2, 0.3]);
     expect(s.subagentMessages).toBe(1);
     expect(s.compactions[0]).toMatchObject({ label: 'compaction auto', pre: 2000, post: 300 });
+  });
+  it('coupe la courbe aux compactions et aux longues pauses', () => {
+    const s = prepareSeries({
+      points: [
+        { ts: '2026-12-11T10:00:00Z', context: 300000, cum_cost: 1 },
+        { ts: '2026-12-11T10:10:00Z', context: 70000, cum_cost: 2 },
+        { ts: '2026-12-11T13:00:00Z', context: 90000, cum_cost: 3 },
+      ],
+      compactions: [
+        { ts: '2026-12-11T10:05:00Z', trigger: 'manual', pre_tokens: 310000, post_tokens: 18000 },
+      ],
+    });
+    expect(s.context.map((p) => p[1])).toEqual([300000, 310000, null, 70000, null, 90000]);
+    expect(s.context[1][0]).toBe(Date.parse('2026-12-11T10:05:00Z'));
+    // Une compaction après une longue pause ne relie pas l'avant et l'après.
+    const t = prepareSeries({
+      points: [{ ts: '2026-12-11T10:00:00Z', context: 1000, cum_cost: 1 }],
+      compactions: [{ ts: '2026-12-11T15:00:00Z', trigger: 'manual', pre_tokens: 1200 }],
+    });
+    expect(t.context.map((p) => p[1])).toEqual([1000, null, 1200]);
   });
   it('série vide', () => {
     expect(prepareSeries(/** @type {any} */ (null))).toEqual({
