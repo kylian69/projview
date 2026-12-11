@@ -39,3 +39,19 @@ export async function login(token, fetcher = fetch) {
 export async function logout(fetcher = fetch) {
   await fetcher('/api/logout', { method: 'POST', credentials: 'same-origin' });
 }
+
+/**
+ * Épingle ou désépingle une session (seule écriture permise à l'interface,
+ * D29) ; renvoie la session à jour.
+ * @param {string} id
+ * @param {boolean} pinned
+ * @param {typeof fetch} [fetcher]
+ */
+export async function setPin(id, pinned, fetcher = fetch) {
+  const r = await api(
+    `/api/sessions/${encodeURIComponent(id)}/pin`,
+    { method: pinned ? 'PUT' : 'DELETE', headers: { 'X-Projview': '1' } },
+    fetcher,
+  );
+  return r.session;
+}

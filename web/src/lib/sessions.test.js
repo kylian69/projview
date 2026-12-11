@@ -3,6 +3,7 @@ import {
   mergeEvents,
   oldestId,
   sortSessions,
+  applySession,
   splitSessions,
   todoCount,
   touchesTasks,
@@ -40,6 +41,28 @@ describe('sessions', () => {
     const { open, closed } = splitSessions(list, now);
     expect(open).toHaveLength(5);
     expect(closed.map((x) => x.id)).toEqual(['fin']);
+  });
+
+  it('retire une session fermée depuis plus de 24 h une fois désépinglée', () => {
+    const old = { ...s('v', 'closed'), ended_at: '2026-12-08T10:00:00Z' };
+    const list = [s('a', 'idle'), { ...old, pinned_at: '2026-12-11T09:00:00Z' }];
+    expect(applySession(list, old, now).map((x) => x.id)).toEqual(['a']);
+    expect(applySession(list, { ...old, pinned_at: 'x' }, now)).toHaveLength(2);
+    const recent = { ...s('r', 'closed'), ended_at: '2026-12-11T10:00:00Z' };
+    expect(applySession(list, recent, now)).toHaveLength(3);
+  });
+
+  it('met les épinglées à part, la dernière épinglée en tête', () => {
+    const list = [
+      s('a', 'working'),
+      { ...s('b', 'closed', '2026-12-08T10:00:00Z'), pinned_at: '2026-12-11T09:00:00Z' },
+      { ...s('c', 'idle'), pinned_at: '2026-12-11T10:00:00Z' },
+      s('d', 'closed'),
+    ];
+    const { pinned, open, closed } = splitSessions(list, now);
+    expect(pinned.map((x) => x.id)).toEqual(['c', 'b']);
+    expect(open.map((x) => x.id)).toEqual(['a']);
+    expect(closed.map((x) => x.id)).toEqual(['d']);
   });
 
   it('compte les sessions à traiter', () => {

@@ -1,6 +1,6 @@
 // État partagé alimenté par /api/sessions puis par le flux SSE /api/stream.
-import { api, AuthError } from './api.js';
-import { upsertSession } from './sessions.js';
+import { api, AuthError, setPin } from './api.js';
+import { applySession, upsertSession } from './sessions.js';
 
 export const live = $state({
   /** @type {any[]} */
@@ -13,6 +13,8 @@ export const live = $state({
   /** @type {any[]} */
   projects: [],
   projectsLoaded: false,
+  /** Message bref affiché en haut de page (échec d'une épingle…). */
+  notice: '',
 });
 
 /** @type {Set<(e: any) => void>} */
@@ -89,7 +91,7 @@ export function connect() {
   es.addEventListener('session', (m) => {
     const s = JSON.parse(m.data);
     const before = live.sessions.find((x) => x.id === s.id);
-    live.sessions = upsertSession(live.sessions, s);
+    live.sessions = applySession(live.sessions, s, Date.now());
     // Une session nouvellement rattachée peut faire apparaître un projet.
     if (s.project_id && before?.project_id !== s.project_id) refreshProjectsSoon();
   });
@@ -110,4 +112,36 @@ export function disconnect() {
   es?.close();
   es = undefined;
   live.connected = false;
+}
+
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let noticeTimer;
+/** @param {string} msg */
+export function notify(msg) {
+  live.notice = msg;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => (live.notice = ''), 5000);
+}
+
+/**
+ * Épingle ou désépingle : affichage immédiat, annulé si le serveur refuse.
+ * Les autres écrans l'apprennent par le flux (événement « session »).
+ * @param {any} session
+ */
+export async function togglePin(session) {
+  const pinned = !session.pinned_at;
+  const before = live.sessions.find((x) => x.id === session.id) ?? session;
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- horodatage ponctuel, pas un état
+  const optimistic = { ...before, pinned_at: pinned ? new Date().toISOString() : undefined };
+  live.sessions = upsertSession(live.sessions, optimistic);
+  try {
+    const s = await setPin(session.id, pinned);
+    live.sessions = applySession(live.sessions, s, Date.now());
+    return s;
+  } catch (e) {
+    live.sessions = upsertSession(live.sessions, before);
+    if (e instanceof AuthError) live.auth = 'needed';
+    else notify(`Épingle impossible : ${e instanceof Error ? e.message : String(e)}`);
+    return before;
+  }
 }

@@ -1,4 +1,5 @@
 <script>
+  import PinButton from './PinButton.svelte';
   import StateBadge from './StateBadge.svelte';
   import ContextGauge from './ContextGauge.svelte';
   import { effectiveState, folderName, modelName, reasonLabel, timeAgo } from '../lib/format.js';
@@ -13,40 +14,55 @@
   const name = $derived(session.project_name || folder);
 </script>
 
-<a class="card session tone-{state}" href={sessionHref(session.id)}>
-  <div class="top">
-    <StateBadge {state} />
-    <span class="muted small">{timeAgo(session.last_event_at, now)}</span>
-  </div>
-  <div class="title">
-    <strong>{name}</strong>
-    <span class="muted small">
-      {name !== folder ? folder + ' · ' : ''}{session.machine}{session.model
-        ? ' · ' + modelName(session.model)
-        : ''}
-    </span>
-  </div>
-  {#if state === 'waiting'}
-    <p class="waiting">
-      {reasonLabel(session.waiting_reason)}{#if session.waiting_detail}&nbsp;: <code>
-          {session.waiting_detail}
-        </code>{/if}
-    </p>
-  {:else if state === 'error' && session.error_detail}
-    <p class="err">{session.error_detail}</p>
-  {/if}
-  {#if task}<p class="task">{task}</p>{/if}
-  <ContextGauge {session} />
-  {#if session.last_tool && state !== 'closed'}
-    <p class="muted small last">
-      <span class="mono">{session.last_tool}</span>{session.last_summary
-        ? ' — ' + session.last_summary
-        : ''}
-    </p>
-  {/if}
-</a>
+<div class="wrap">
+  <a
+    class="card session tone-{state}"
+    class:pinned={!!session.pinned_at}
+    href={sessionHref(session.id)}
+  >
+    <div class="top">
+      <StateBadge {state} />
+      <span class="muted small">{timeAgo(session.last_event_at, now)}</span>
+    </div>
+    <div class="title">
+      <strong>{name}</strong>
+      <span class="muted small">
+        {name !== folder ? folder + ' · ' : ''}{session.machine}{session.model
+          ? ' · ' + modelName(session.model)
+          : ''}
+      </span>
+    </div>
+    {#if state === 'waiting'}
+      <p class="waiting">
+        {reasonLabel(session.waiting_reason)}{#if session.waiting_detail}&nbsp;: <code>
+            {session.waiting_detail}
+          </code>{/if}
+      </p>
+    {:else if state === 'error' && session.error_detail}
+      <p class="err">{session.error_detail}</p>
+    {/if}
+    {#if task}<p class="task">{task}</p>{/if}
+    <ContextGauge {session} />
+    {#if session.last_tool && state !== 'closed'}
+      <p class="muted small last">
+        <span class="mono">{session.last_tool}</span>{session.last_summary
+          ? ' — ' + session.last_summary
+          : ''}
+      </p>
+    {/if}
+  </a>
+  <span class="pin-slot"><PinButton {session} /></span>
+</div>
 
 <style>
+  .wrap {
+    position: relative;
+  }
+  .pin-slot {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.35rem;
+  }
   .session {
     display: grid;
     gap: 0.35rem;
@@ -65,6 +81,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 0.5rem;
+    padding-right: 2.2rem; /* place de l'épingle */
   }
   .title {
     display: flex;

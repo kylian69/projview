@@ -22,9 +22,20 @@
   {/if}
 </section>
 
+{#if groups.pinned.length > 0}
+  <h2>Épinglées</h2>
+  <div class="list">
+    {#each groups.pinned as s (s.id)}
+      <SessionCard session={s} {now} />
+    {/each}
+  </div>
+{/if}
+
 <h2>Sessions en cours</h2>
 {#if !live.loaded}
   <p class="muted">Chargement…</p>
+{:else if groups.open.length === 0 && groups.pinned.some((s) => s.state !== 'closed')}
+  <p class="muted small">Les sessions en cours sont toutes épinglées, ci-dessus.</p>
 {:else if groups.open.length === 0}
   <p class="card muted">
     Aucune session en cours. Lance <code>claude</code> sur une machine équipée de

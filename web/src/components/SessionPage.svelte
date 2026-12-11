@@ -1,4 +1,5 @@
 <script>
+  import PinButton from './PinButton.svelte';
   import { onMount } from 'svelte';
   import StateBadge from './StateBadge.svelte';
   import ContextGauge from './ContextGauge.svelte';
@@ -112,6 +113,7 @@
   <p class="muted">Chargement…</p>
 {:else}
   <header class="card head tone-{state}">
+    <span class="pin-slot"><PinButton {session} onchange={(s) => (detail = s)} /></span>
     <div class="title">
       <h2>{session.title || folderName(session.cwd)}</h2>
       <span class="muted small mono">{shortId(session.id)}</span>
@@ -262,6 +264,12 @@
     display: grid;
     gap: 0.6rem;
     justify-items: start;
+    position: relative;
+  }
+  .pin-slot {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.35rem;
   }
   .head.tone-waiting {
     border: 2px solid var(--waiting-strong);
@@ -271,6 +279,7 @@
     gap: 0.6rem;
     align-items: baseline;
     flex-wrap: wrap;
+    padding-right: 2.4rem; /* place de l'épingle */
   }
   h2,
   h3 {

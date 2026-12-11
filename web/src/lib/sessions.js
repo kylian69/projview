@@ -20,6 +20,27 @@ export function upsertSession(list, s) {
   return out;
 }
 
+/** Durée pendant laquelle une session fermée reste listée (comme le serveur). */
+export const CLOSED_VISIBLE_MS = 24 * 3600 * 1000;
+
+/**
+ * Remplace, ajoute ou retire une session reçue : une session fermée depuis
+ * plus de 24 h et non épinglée quitte la liste (désépinglée ailleurs).
+ * @param {Session[]} list
+ * @param {Session} s
+ * @param {number} now
+ * @returns {Session[]}
+ */
+export function applySession(list, s, now) {
+  const stale =
+    s.state === 'closed' &&
+    !s.pinned_at &&
+    s.ended_at &&
+    now - Date.parse(s.ended_at) > CLOSED_VISIBLE_MS;
+  if (stale) return list.filter((x) => x.id !== s.id);
+  return upsertSession(list, s);
+}
+
 /**
  * Trie les sessions : celles qui demandent une action d'abord, puis par
  * dernière activité.
@@ -36,15 +57,20 @@ export function sortSessions(list, now) {
 }
 
 /**
- * Sépare les sessions ouvertes et fermées.
+ * Sépare les sessions épinglées (dernière épinglée en tête), puis les autres
+ * ouvertes et fermées. Une session épinglée n'apparaît qu'une fois.
  * @param {Session[]} list
  * @param {number} now
  */
 export function splitSessions(list, now) {
   const sorted = sortSessions(list, now);
+  const rest = sorted.filter((s) => !s.pinned_at);
   return {
-    open: sorted.filter((s) => s.state !== 'closed'),
-    closed: sorted.filter((s) => s.state === 'closed'),
+    pinned: sorted
+      .filter((s) => s.pinned_at)
+      .sort((a, b) => b.pinned_at.localeCompare(a.pinned_at)),
+    open: rest.filter((s) => s.state !== 'closed'),
+    closed: rest.filter((s) => s.state === 'closed'),
   };
 }
 

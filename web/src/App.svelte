@@ -59,6 +59,7 @@
   </nav>
 
   {#if live.error}<p class="card error small">Erreur : {live.error}</p>{/if}
+  {#if live.notice}<p class="card error small" role="status">{live.notice}</p>{/if}
 
   {#if live.auth === 'needed'}
     <Login onSuccess={start} />
