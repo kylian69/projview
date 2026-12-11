@@ -52,6 +52,12 @@ Démonstration du 11/12/2026 (session `claude` interactive, Haiku 5.5) :
 - [ ] Rattachement des sessions aux projets
 - [ ] Page Projet
 
+## Phase 3 bis — Épingles et sons
+
+- [ ] Épingler une session (gardé sur le serveur)
+- [ ] Sons : dépassement de contexte, fin du travail, attente d'une action
+- [ ] Page Réglages des sons (activation, choix, volume, heures de silence)
+
 ## Phase 4 — Interprétation
 
 - [ ] `projview analyse`

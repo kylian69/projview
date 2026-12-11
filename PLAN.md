@@ -167,6 +167,16 @@ Fini quand : la jauge suit la valeur de `/context` à quelques pour cent près, 
 
 Fini quand : `projview` lancé dans `~/homelab_infra` crée la page du projet avec sa stack, sa frise et ses sessions passées ; un dépôt sans remote fonctionne aussi.
 
+### Phase 3 bis — Épingles et sons
+
+Ajoutée le 11/12/2026 à la demande de Kylian.
+
+- Épingler une session : l'épingle est gardée sur le serveur, donc partagée entre le téléphone et l'ordinateur ; les sessions épinglées restent en tête de l'Accueil, même terminées. L'interface n'a aujourd'hui que le jeton de lecture : elle reçoit le droit d'écrire pour cette seule action (`PUT` / `DELETE /api/sessions/{id}/pin`), le reste reste en lecture.
+- Sons joués par la page ouverte, à partir des changements d'état reçus en direct : contexte au-delà du seuil, fin du travail (`Stop`), attente d'une action (permission, question). Page Réglages : activer ou couper chaque son, choix du son, volume, heures de silence, bouton d'essai. Réglages gardés dans le navigateur.
+- Limites : Safari sur iPhone ne joue un son qu'après un premier appui sur la page ; aucun son page fermée ou téléphone verrouillé (Discord s'en charge).
+
+Fini quand : une session épinglée depuis le téléphone apparaît épinglée sur l'ordinateur ; la page ouverte joue le son choisi à la fin d'un tour et à l'attente d'une permission, et se tait pendant les heures de silence.
+
 ### Phase 4 — Interprétation
 
 - `projview analyse` : prompt envoyé à `claude -p` avec README, `CLAUDE.md`, fichiers de plan, derniers commits et résumé des dernières sessions ; réponse en JSON validé par un schéma (phase, jalons avec état, avancement estimé, risques, prochaines étapes).
