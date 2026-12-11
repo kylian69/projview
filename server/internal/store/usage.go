@@ -170,6 +170,9 @@ func (s *Store) IngestUsage(ctx context.Context, n NewUsage) (Session, error) {
 		}
 		setIf(&sess.ClaudeCodeVersion, st.Version)
 	}
+	if err := attachSession(ctx, tx, &sess); err != nil {
+		return sess, err
+	}
 	if err := updateSession(ctx, tx, &sess); err != nil {
 		return sess, err
 	}

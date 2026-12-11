@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/kylian69/projview/internal/hookdata"
+	"github.com/kylian69/projview/internal/projectdata"
 	"github.com/kylian69/projview/internal/usagedata"
 	"github.com/kylian69/projview/server/internal/alerts"
 	"github.com/kylian69/projview/server/internal/live"
@@ -87,6 +88,11 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/sessions/{id}", read(s.getSession))
 	mux.Handle("GET /api/sessions/{id}/events", read(s.sessionEvents))
 	mux.Handle("GET /api/sessions/{id}/usage", read(s.sessionUsage))
+	mux.Handle("POST /api/projects", write(s.postProject))
+	mux.Handle("GET /api/projects", read(s.listProjects))
+	mux.Handle("GET /api/projects/{id}", read(s.getProject))
+	mux.Handle("GET /api/projects/{id}/timeline", read(s.projectTimeline))
+	mux.Handle("GET /api/projects/{id}/sessions", read(s.projectSessions))
 	mux.Handle("GET /api/stream", read(s.stream))
 	mux.Handle("GET /api/me", read(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -162,6 +168,13 @@ func (s *Server) ingest(ctx context.Context, env hookdata.Envelope) (store.Inges
 		return res, errInvalid("uid trop long")
 	}
 	if peek := peekType(env.Event); usagedata.IsSynthetic(peek) {
+		switch peek {
+		case projectdata.EventSnapshot:
+			_, err := s.ingestSnapshot(ctx, env)
+			return res, err
+		case projectdata.EventHistory:
+			return res, s.ingestHistory(ctx, env)
+		}
 		return res, s.ingestUsage(ctx, env, peek)
 	}
 	// Mêmes traitements que le client : réduction et masquage refaits ici.

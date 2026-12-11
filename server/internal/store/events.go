@@ -170,6 +170,9 @@ func (s *Store) Ingest(ctx context.Context, e NewEvent) (IngestResult, error) {
 		e.SessionID).Scan(&sess.CurrentTask); err != nil {
 		return res, err
 	}
+	if err := attachSession(ctx, tx, &sess); err != nil {
+		return res, err
+	}
 	if err := updateSession(ctx, tx, &sess); err != nil {
 		return res, err
 	}

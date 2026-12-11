@@ -73,7 +73,7 @@ func do(t *testing.T, method, url, token string, body []byte) (int, map[string]a
 func TestHealth(t *testing.T) {
 	ts := newTestServer(t)
 	code, m := do(t, "GET", ts.URL+"/api/health", "", nil)
-	if code != 200 || m["status"] != "ok" || m["db"] != "ok" || m["schema"] != float64(3) {
+	if code != 200 || m["status"] != "ok" || m["db"] != "ok" || m["schema"] != float64(4) {
 		t.Fatalf("health : %d %v", code, m)
 	}
 }

@@ -54,6 +54,12 @@ type Session struct {
 	Status         json.RawMessage `json:"status,omitempty"`
 	ContextAlerted bool            `json:"-"`
 
+	// Projet (phase 3).
+	ProjectID   *int64 `json:"project_id"`
+	ProjectName string `json:"project_name,omitempty"`
+	Title       string `json:"title,omitempty"`
+	Imported    bool   `json:"imported,omitempty"`
+
 	// Champs calculés à la lecture (api.view).
 	ContextLimit     int64    `json:"context_limit,omitempty"`
 	ContextPct       *float64 `json:"context_pct,omitempty"`
@@ -65,7 +71,8 @@ const sessionColumns = `id, machine, os_user, cwd, model, permission_mode, claud
 	failure_streak, current_task, last_tool, last_summary, last_prompt, event_count,
 	started_at, ended_at, last_event_at, context_window, compact_window, context_tokens, context_at,
 	tokens_in, tokens_out, cache_read, cache_write, cost_usd, cost_unknown, messages, tool_calls,
-	status_json, context_alerted`
+	status_json, context_alerted, project_id,
+	COALESCE((SELECT p.name FROM projects p WHERE p.id = sessions.project_id), ''), title, imported`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -79,7 +86,7 @@ func scanSession(r scanner) (Session, error) {
 		&s.LastTool, &s.LastSummary, &s.LastPrompt, &s.EventCount, &s.StartedAt, &ended, &s.LastEventAt,
 		&s.ContextWindow, &s.CompactWindow, &s.ContextTokens, &s.ContextAt, &s.TokensIn, &s.TokensOut,
 		&s.CacheRead, &s.CacheWrite, &s.CostUSD, &s.CostUnknown, &s.Messages, &s.ToolCalls,
-		&status, &s.ContextAlerted)
+		&status, &s.ContextAlerted, &s.ProjectID, &s.ProjectName, &s.Title, &s.Imported)
 	if ended.Valid {
 		s.EndedAt = &ended.String
 	}
@@ -105,13 +112,13 @@ func updateSession(ctx context.Context, q querier, s *Session) error {
 		ended_at = ?, last_event_at = ?, claude_code_version = ?, context_window = ?,
 		compact_window = ?, context_tokens = ?, context_at = ?, tokens_in = ?, tokens_out = ?,
 		cache_read = ?, cache_write = ?, cost_usd = ?, cost_unknown = ?, messages = ?, tool_calls = ?,
-		status_json = ?, context_alerted = ? WHERE id = ?`,
+		status_json = ?, context_alerted = ?, project_id = ?, title = ?, imported = ? WHERE id = ?`,
 		s.Machine, s.OSUser, s.Cwd, s.Model, s.PermissionMode, s.TranscriptPath, s.State, s.StateAt,
 		s.WaitingReason, s.WaitingDetail, s.WaitingSince, s.ErrorDetail, s.FailureStreak, s.CurrentTask,
 		s.LastTool, s.LastSummary, s.LastPrompt, s.EventCount, s.StartedAt, s.EndedAt, s.LastEventAt,
 		s.ClaudeCodeVersion, s.ContextWindow, s.CompactWindow, s.ContextTokens, s.ContextAt,
 		s.TokensIn, s.TokensOut, s.CacheRead, s.CacheWrite, s.CostUSD, s.CostUnknown, s.Messages,
-		s.ToolCalls, string(s.Status), s.ContextAlerted, s.ID)
+		s.ToolCalls, string(s.Status), s.ContextAlerted, s.ProjectID, s.Title, s.Imported, s.ID)
 	return err
 }
 
