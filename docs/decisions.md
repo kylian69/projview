@@ -77,3 +77,28 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 
 - Décision : `POST /api/events` reçoit une enveloppe `{"machine", "user", "sent_at", "event"}` où `event` est le JSON brut du hook Claude Code. `event.session_id` et `event.hook_event_name` sont obligatoires ; le reste est conservé tel quel après masquage. Corps limité à 1 Mio.
 - Raisons : le serveur reste tolérant aux évolutions du format des hooks (champ inconnu conservé, jamais d'erreur bloquante) ; la machine et l'heure d'envoi sont ajoutées par le client, comme prévu au PLAN.md §3.
+
+## 2026-12-11 — Phase 1
+
+### D16 — Connexion de l'interface par cookie
+
+- Contexte : le navigateur ne peut pas envoyer d'en-tête `Authorization` avec `EventSource` (flux SSE), et l'interface doit rester protégée par le jeton de lecture (D14).
+- Décision : `POST /api/login` reçoit le jeton de lecture une fois et pose un cookie `projview_auth` (`HttpOnly`, `SameSite=Strict`, 90 jours, `Secure` seulement en HTTPS). Le cookie contient un HMAC-SHA256 du jeton, pas le jeton. Les routes de lecture acceptent ce cookie ou le jeton en `Bearer`. `POST /api/logout` efface le cookie.
+- Raisons : un seul secret à gérer ; changer le jeton de lecture invalide tous les cookies ; `SameSite=Strict` suffit contre les requêtes intersites, toutes les routes protégées étant en lecture.
+
+### D17 — File d'attente du client et renvois sans doublon
+
+- Contexte : le hook ne doit jamais bloquer Claude Code (2 s maximum) et rien ne doit être perdu quand le serveur est coupé ; plusieurs hooks asynchrones tournent en même temps.
+- Décision : un événement non envoyé est écrit dans `~/.cache/projview/queue/` (un fichier par événement, droits 600, 5 000 au plus, les plus anciens supprimés au-delà). À chaque appel, le hook « réclame » jusqu'à 200 fichiers par renommage atomique (`.sending-<pid>`) et les envoie avec l'événement courant en un seul `POST /api/events/batch`. Un fichier réclamé depuis plus de 2 min est remis en file. Chaque enveloppe porte un `uid` aléatoire créé par le client ; le serveur ignore un `uid` déjà reçu.
+- Raisons : aucun verrou (fonctionne aussi sous Windows) ; un double envoi possible (hook tué pendant l'envoi) reste sans effet ; l'ordre est rétabli côté serveur grâce à l'horodatage de capture (`sent_at`).
+
+### D18 — Machine d'états et ordre des événements
+
+- Contexte : PLAN.md §3 « États d'une session ». Les captures réelles du 11/12/2026 (`tests/fixtures/hooks/`) montrent un `SubagentStop` interne qui arrive après le `Stop` du tour, et des événements peuvent arriver en retard par la file d'attente.
+- Décision : fonction pure `sessions.Apply`. Un événement plus ancien que celui qui a fixé l'état est enregistré sans changer l'état. Les sous-agents, les tâches et la compaction (`SessionStart` de source `compact` compris) ne changent pas l'état. Une session fermée ne se rouvre que par `SessionStart` ou `UserPromptSubmit`. « En erreur » après `StopFailure` ou 3 `PostToolUseFailure` consécutifs (une interruption par l'utilisateur ne compte pas). « Attend ton action » garde le détail de la `PermissionRequest` quand la `Notification` `permission_prompt` générique suit. « Silencieuse » est calculé à la lecture (30 min sans événement).
+- Raisons : évite les faux « Travaille » après la fin d'un tour ; résiste aux retards de la file ; testable sur les captures réelles.
+
+### D19 — Alertes Discord différées
+
+- Décision : une alerte part si la session attend toujours après `PROJVIEW_ALERT_DELAY` (5 s par défaut), une seule fois par épisode d'attente (table `alerts`, acquittée quand la session sort de l'attente). Motifs réglables par `PROJVIEW_ALERT_REASONS` (`permission,input,elicitation,idle` par défaut). Message masqué, tronqué, sans mention (`allowed_mentions` vide), avec le lien vers la session (`PROJVIEW_PUBLIC_URL`). L'URL du webhook n'apparaît jamais dans le journal.
+- Raisons : pas d'alerte pour une permission accordée tout de suite au clavier ; pas de répétition (PLAN.md §3 « Alertes », risque « bruit d'alertes »).

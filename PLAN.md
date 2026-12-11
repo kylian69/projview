@@ -211,10 +211,14 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D13 | Migrations | fichiers SQL embarqués, migrateur maison |
 | D14 | Jetons | écriture et lecture séparés, par variables d'environnement |
 | D15 | Envoi | enveloppe `machine`, `user`, `sent_at`, `event` (JSON brut du hook) |
+| D16 | Interface | connexion par le jeton de lecture, puis cookie (HMAC du jeton) |
+| D17 | File d'attente | un fichier par événement, réclamé par renommage ; `uid` pour ignorer les renvois |
+| D18 | États | machine d'états pure, événements en retard sans effet, sous-agents et compaction neutres |
+| D19 | Alertes | Discord après 5 s d'attente, une par épisode, motifs réglables |
 
 ## 6. Risques
 
-- Format des transcriptions qui change avec une mise à jour de Claude Code → analyseur défensif, tests sur fichiers d'exemple, version de Claude Code enregistrée avec chaque session.
+- Format des transcriptions qui change avec une mise à jour de Claude Code → analyseur défensif, tests sur fichiers d'exemple, version de Claude Code enregistrée avec chaque session. Correction (phase 1) : aucun champ des hooks ne donne cette version ; elle sera lue dans la transcription en phase 2.
 - Fuite de secrets ou de code du travail → masquage, dossiers exclus, pas de contenu complet.
 - Bruit d'alertes → une alerte par changement d'état, réglages par type.
 - Coût de l'analyse par `claude -p` → déclenchement manuel par défaut, limité à une par jour et par projet en automatique.

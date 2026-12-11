@@ -24,7 +24,10 @@ Remplir `.env` avec les jetons stockés dans Vault (`secret/projview/server`), d
 ```sh
 vault kv get -field=write_token secret/projview/server   # → PROJVIEW_WRITE_TOKEN
 vault kv get -field=read_token  secret/projview/server   # → PROJVIEW_READ_TOKEN
+vault kv get -field=discord_webhook secret/projview/server  # → PROJVIEW_DISCORD_WEBHOOK (facultatif)
 ```
+
+Sans `PROJVIEW_DISCORD_WEBHOOK`, le serveur fonctionne sans alerte (le journal de démarrage indique `"alertes_discord":false`).
 
 Puis :
 
@@ -46,7 +49,7 @@ set -a; . ~/.config/projview/env; set +a
 cd ~/projview   # clone du dépôt sur la .27, pour les fichiers d'exemple
 
 curl -s "$PROJVIEW_URL/api/health"
-# {"db":"ok","schema":1,"status":"ok","version":"…"}
+# {"db":"ok","schema":2,"status":"ok","version":"…"}
 
 curl -s -o /dev/null -w '%{http_code}\n' -X POST -d @tests/fixtures/hooks/pre_tool_use.json "$PROJVIEW_URL/api/events"
 # 401
@@ -76,14 +79,26 @@ docker run --rm -v projview_projview-data:/data -v "$PWD":/backup alpine \
 
 (Copie à chaud acceptable pour l'instant ; une sauvegarde cohérente avec `VACUUM INTO` arrivera avec la rétention.)
 
-## API (phase 0)
+## Interface
 
-| Route | Jeton | Rôle |
+`http://192.168.1.21:8090/` : à la première visite, coller le jeton de lecture (`read_token`) ; un cookie le remplace ensuite pendant 90 jours (D16).
+
+## API
+
+« Lecture » : jeton de lecture en `Authorization: Bearer`, ou cookie posé par `/api/login`.
+
+| Route | Accès | Rôle |
 | --- | --- | --- |
-| `GET /api/health` | aucun | état du serveur et de la base, version, version du schéma |
-| `POST /api/events` | écriture | enregistre un événement (enveloppe décrite en D15) ; 201, 400, 401, 413 |
+| `GET /api/health` | libre | état du serveur et de la base, version, version du schéma |
+| `POST /api/events` | écriture | enregistre un événement (enveloppe D15, `uid` facultatif D17) ; 201, 200 si doublon, 400, 401, 413 |
+| `POST /api/events/batch` | écriture | `{"events":[…]}`, 500 au plus, 8 Mio ; réponse `{"accepted","duplicates","rejected"}` |
 | `GET /api/events?limit=N` | lecture | derniers événements (1 ≤ N ≤ 500, 50 par défaut) |
-| `GET /` | aucun | interface web (provisoire) |
+| `GET /api/sessions` | lecture | sessions ouvertes et fermées depuis 24 h, compteur `todo` |
+| `GET /api/sessions/{id}` | lecture | une session et les tâches de l'agent |
+| `GET /api/sessions/{id}/events?before=ID&limit=N` | lecture | fil d'événements, du plus récent au plus ancien |
+| `GET /api/stream` | lecture | flux SSE : `hello`, `session`, `event`, battement toutes les 25 s |
+| `POST /api/login`, `POST /api/logout` | libre | pose ou efface le cookie de l'interface |
+| `GET /` | libre | interface web |
 
 ## Développement local
 
@@ -100,4 +115,39 @@ PROJVIEW_WRITE_TOKEN=ecriture-locale-0123456789 PROJVIEW_READ_TOKEN=lecture-loca
 
 ## Client (machines émettrices)
 
-Arrive en phase 1 (`projview hook`, `projview install`). En phase 0, les binaires `projview` (Linux, macOS, Windows ; amd64 et arm64) sont produits par la CI comme artefacts et ne font qu'afficher leur version.
+### Installation
+
+Depuis un clone du dépôt (Go requis) :
+
+```sh
+make install-client          # → ~/.local/bin/projview
+```
+
+Ou télécharger le binaire de sa plateforme dans les artefacts de la CI.
+
+Configuration dans `~/.config/projview/env` (droits 600), lue aussi par les sessions lancées par systemd :
+
+```sh
+PROJVIEW_URL=http://192.168.1.21:8090
+PROJVIEW_TOKEN=<write_token>
+```
+
+Dossiers exclus (facultatif) : un chemin par ligne dans `~/.config/projview/exclude` (`~` accepté). Aucun événement n'est envoyé pour une session dont le dossier est dessous.
+
+### Hooks Claude Code
+
+```sh
+projview install --dry-run   # affiche le différentiel de ~/.claude/settings.json, n'écrit rien
+projview install             # même différentiel, puis demande confirmation
+```
+
+L'installation garde l'ordre et le contenu des clés existantes et ne touche pas aux autres hooks. Elle ajoute, pour chacun des 17 événements suivis, un hook `command` asynchrone `"<chemin>/projview" hook`. Avant d'écrire, elle sauvegarde le fichier (`settings.json.bak-AAAAMMJJ-HHMMSS`, droits 600). Relancer `install` ne change rien ; après un déplacement du binaire, elle met le chemin à jour. `projview uninstall` retire uniquement les entrées de projview, avec la même procédure.
+
+Claude Code recharge normalement `settings.json` tout seul ; sinon, relancer les sessions ouvertes.
+
+### Fonctionnement et diagnostic
+
+- `projview hook` sort toujours avec le code 0 et rend la main en 2 s au plus. Si le serveur ne répond pas, l'événement va dans `~/.cache/projview/queue/` et part avec l'événement suivant.
+- `PROJVIEW_DISABLE=1` : rien n'est envoyé (sessions lancées par `projview analyse`).
+- `projview status` : configuration (sans afficher le jeton), santé du serveur, taille de la file d'attente, qu'il envoie si le serveur répond.
+- Erreurs : `~/.cache/projview/hook.log` (sans contenu d'événement ni jeton).
