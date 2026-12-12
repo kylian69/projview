@@ -80,6 +80,15 @@ Démonstration (11–12/12/2026, serveur au schéma 5) :
 - Sons : vérifiés avec Playwright (un son à la fin d'un tour et à une demande de permission, aucun pendant les heures de silence), puis entendus par Kylian sur PC et sur iPhone. La première version (Web Audio) était muette sur iPhone en mode silencieux : remplacée par un WAV fabriqué dans la page et joué par `<audio>` (D30).
 - Worktrees : la session `a2208f1f` remise sans projet (sauvegarde `projview.db.bak-20261211-225530`), puis `projview` relancé dans `~/programmesenclair` : ses deux worktrees sont déclarés comme emplacements et la session est rattachée par le serveur, sans intervention (D31).
 
+## Phase 3 ter — Reprise automatique après une limite
+
+- [ ] Essai de faisabilité de `asyncRewake`
+- [ ] Lecture de l'heure de reprise
+- [ ] Commande `projview resume-wait` et son hook
+- [ ] État « en pause » et annulation de la reprise (serveur)
+- [ ] Pause et reprise dans l'interface
+- [ ] Constat à une vraie limite atteinte
+
 ## Phase 4 — Interprétation
 
 - [ ] `projview analyse`

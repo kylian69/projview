@@ -179,6 +179,17 @@ Ajoutée le 11/12/2026 à la demande de Kylian.
 
 Fini quand : une session épinglée depuis le téléphone apparaît épinglée sur l'ordinateur ; la page ouverte joue le son choisi à la fin d'un tour et à l'attente d'une permission, et se tait pendant les heures de silence ; les sessions passées de tous les worktrees d'un dépôt sont rattachées à son projet.
 
+### Phase 3 ter — Reprise automatique après une limite
+
+Ajoutée le 12/12/2026 à la demande de Kylian.
+
+- Constat : à une limite d'usage, Claude Code envoie `StopFailure` (`error: "rate_limit"`, message « resets 1:40am (UTC) »). Sa reprise automatique intégrée (`autoContinueAtUsageLimit`) ne fonctionne pas pour les sessions Remote Control, et un hook `StopFailure` ne peut pas faire continuer Claude.
+- Moyen : un second hook `StopFailure` (matcher `rate_limit`, `asyncRewake`) appelle `projview resume-wait`, qui attend l'heure de reprise, vérifie auprès du serveur que la reprise n'a pas été annulée, puis réveille la session (code 2, message de reprise). 3 reprises de suite au plus, rien au-delà de 24 h, désactivable (`PROJVIEW_AUTORESUME=0`).
+- Serveur et interface : état « en pause (limite) » avec l'heure de reprise, bouton « Annuler la reprise », événements « limite atteinte » et « reprise lancée », alertes Discord.
+- Préalable : essai de faisabilité de `asyncRewake` (réveil d'une session inactive, délai supérieur à 600 s) avant tout code.
+
+Fini quand : l'essai montre une session inactive réveillée par le hook ; à une vraie limite atteinte dans une session Remote Control, projview affiche la pause avec l'heure de reprise, la session repart seule après la levée de la limite, et une reprise annulée depuis le téléphone ne repart pas.
+
 ### Phase 4 — Interprétation
 
 - `projview analyse` : prompt envoyé à `claude -p` avec README, `CLAUDE.md`, fichiers de plan, derniers commits et résumé des dernières sessions ; réponse en JSON validé par un schéma (phase, jalons avec état, avancement estimé, risques, prochaines étapes).
