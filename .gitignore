@@ -22,3 +22,6 @@ bin/
 *.db-wal
 *.db-shm
 data/
+
+# Worktrees des sessions Claude Code en parallèle
+.claude/worktrees/

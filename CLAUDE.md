@@ -10,6 +10,14 @@ Le projet est décrit dans `PLAN.md`. Le lire en entier avant toute action.
 - Si une hypothèse du plan s'avère fausse (format d'un hook, champ absent, limite de Claude Code), le dire et proposer une correction du plan plutôt que la contourner en silence.
 - Vérifier la documentation de Claude Code (hooks, statusline) plutôt que supposer un format : https://code.claude.com/docs/en/hooks et https://code.claude.com/docs/en/statusline
 
+## Sessions en parallèle (worktrees)
+
+- Le service `claude-rc@projview` tourne en `--spawn worktree` : la session de départ travaille dans `~/projview` sur `main` (session principale) ; chaque nouvelle session reçoit son propre worktree dans `.claude/worktrees/`, sur sa propre branche. En terminal : `claude -w nom-de-la-tache`.
+- Une branche par session de worktree. Elle termine en poussant sa branche (`git push -u origin <branche>`) et en résumant ce qu'elle contient ; la fusion dans `main` se fait depuis la session principale, après les tests.
+- On ne déploie que depuis `main` (l'image Docker est construite à partir de `main`), et seule la session principale déploie.
+- « Une phase à la fois » reste valable : les worktrees servent aux tâches indépendantes (correctif, étude, essai), pas à mener deux phases en même temps.
+- `PLAN.md`, `docs/avancement.md` et `docs/decisions.md` sont modifiés par la session principale seulement ; une session de worktree propose ses changements de ces fichiers dans son résumé.
+
 ## Règles impératives
 
 - Les commandes appelées par Claude Code (`projview hook`, `projview statusline`) ne doivent jamais bloquer ni faire échouer une session : code de sortie 0 en toutes circonstances, délai réseau de 2 s maximum, aucune exception non rattrapée.
