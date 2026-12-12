@@ -166,7 +166,14 @@ func Summarize(ev map[string]any) string {
 	case "Stop", "SubagentStop":
 		candidates = []string{Str(ev, "last_assistant_message"), Str(ev, "agent_type")}
 	case "StopFailure":
-		candidates = []string{Str(ev, "error"), Str(ev, "error_details")}
+		if Str(ev, "error") == "rate_limit" {
+			// Le message porte l'heure de levée : « … · resets 1:40am (UTC) ».
+			candidates = []string{Str(ev, "last_assistant_message"), Str(ev, "error_details"), Str(ev, "error")}
+		} else {
+			candidates = []string{Str(ev, "error"), Str(ev, "error_details")}
+		}
+	case "projview:resume":
+		candidates = []string{resumeSummary(ev)}
 	case "PostToolUseFailure":
 		candidates = []string{firstLine(Str(ev, "error")) + " — " + toolDetail(in)}
 	case "TaskCreated", "TaskCompleted":
@@ -187,6 +194,29 @@ func Summarize(ev map[string]any) string {
 		if c != "" {
 			return redact.String(Truncate(strings.Join(strings.Fields(c), " "), 200))
 		}
+	}
+	return ""
+}
+
+// resumeSummary décrit un événement de reprise automatique (D32).
+func resumeSummary(ev map[string]any) string {
+	switch Str(ev, "phase") {
+	case "planned":
+		return "reprise automatique prévue à " + Str(ev, "resume_at")
+	case "fired":
+		return "reprise automatique lancée"
+	case "skipped":
+		switch Str(ev, "reason") {
+		case "cancelled":
+			return "reprise automatique annulée"
+		case "disabled":
+			return "reprise automatique désactivée (PROJVIEW_AUTORESUME=0)"
+		case "max_attempts":
+			return "pas de reprise : 3 reprises de suite déjà faites"
+		case "too_far":
+			return "pas de reprise : limite levée dans plus de 24 h"
+		}
+		return "pas de reprise automatique"
 	}
 	return ""
 }

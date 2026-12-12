@@ -154,6 +154,13 @@ func (s *Store) Ingest(ctx context.Context, e NewEvent) (IngestResult, error) {
 			sess.EndedAt = nil
 		}
 	}
+	if change.EnteredLimit && sess.AutoresumeCancelled {
+		// Nouvelle limite : la reprise automatique redevient la règle.
+		if _, err := tx.ExecContext(ctx, "UPDATE sessions SET autoresume_cancelled = 0 WHERE id = ?", e.SessionID); err != nil {
+			return res, err
+		}
+		sess.AutoresumeCancelled = false
+	}
 	if change.LeftWait {
 		if _, err := tx.ExecContext(ctx,
 			"UPDATE alerts SET acked_at = ? WHERE session_id = ? AND acked_at IS NULL AND reason != 'context'", ts, e.SessionID); err != nil {

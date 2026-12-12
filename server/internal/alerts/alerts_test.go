@@ -206,3 +206,21 @@ func TestUnreachableWebhookNotLogged(t *testing.T) {
 		t.Fatalf("URL du webhook dans le journal : %s", logs)
 	}
 }
+
+func TestResumeMessage(t *testing.T) {
+	s := store.Session{ID: "0123456789ab", Cwd: "/home/dev/projet", Machine: "vm", ProjectName: "projview",
+		ResumeAt: "2026-12-12T01:41:00.000Z"}
+	paris, _ := time.LoadLocation("Europe/Paris")
+	m := ResumeMessage(s, ResumePlanned, "http://srv:8090", paris)
+	if !strings.Contains(m, "`01234567`") || !strings.Contains(m, "`projview`") ||
+		!strings.Contains(m, "reprise automatique prévue à 02:41 CET") || !strings.HasSuffix(m, "/#/session/0123456789ab") {
+		t.Fatalf("prévue : %q", m)
+	}
+	if m := ResumeMessage(s, ResumeFired, "", time.UTC); !strings.Contains(m, "reprise automatique lancée") {
+		t.Fatalf("lancée : %q", m)
+	}
+	s.ResumeAt = ""
+	if m := ResumeMessage(s, ResumePlanned, "", time.UTC); !strings.Contains(m, "à une heure inconnue") {
+		t.Fatalf("sans heure : %q", m)
+	}
+}

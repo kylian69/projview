@@ -150,3 +150,72 @@ func TestEffective(t *testing.T) {
 		t.Error("état effectif faux")
 	}
 }
+
+func TestRateLimitPauseAndResume(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "tests", "fixtures", "hooks", "stop_failure_rate_limit.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev, _, err := hookdata.Prepare(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop := time.Date(2026, 12, 11, 22, 16, 41, 0, time.UTC)
+	s := Snapshot{State: Working, StateAt: stop.Add(-time.Minute)}
+	s, ch := Apply(s, FromEvent(ev, stop))
+	until := time.Date(2026, 12, 12, 1, 40, 0, 0, time.UTC)
+	if s.State != Limited || !s.LimitedUntil.Equal(until) || !ch.EnteredLimit || s.ErrorDetail != "" {
+		t.Fatalf("pause : %+v %+v", s, ch)
+	}
+	resume := func(phase string, at time.Time, extra map[string]any) Change {
+		m := map[string]any{"hook_event_name": EventResume, "session_id": "x", "phase": phase}
+		for k, v := range extra {
+			m[k] = v
+		}
+		var c Change
+		s, c = Apply(s, FromEvent(m, at))
+		return c
+	}
+	planned := until.Add(time.Minute)
+	if c := resume("planned", stop.Add(time.Second), map[string]any{"resets_at": "2026-12-12T01:40:00Z",
+		"resume_at": planned.Format(time.RFC3339)}); !c.Planned || !s.ResumeAt.Equal(planned) || s.State != Limited {
+		t.Fatalf("prévue : %+v %+v", s, c)
+	}
+	// Pas silencieuse pendant l'attente, même sans événement depuis des heures.
+	if got := Effective(s.State, stop, stop.Add(3*time.Hour), s.LimitedUntil, s.ResumeAt); got != Limited {
+		t.Fatalf("pendant la pause : %s", got)
+	}
+	if got := Effective(s.State, stop, planned.Add(2*time.Hour), s.LimitedUntil, s.ResumeAt); got != Silent {
+		t.Fatalf("longtemps après la reprise prévue : %s", got)
+	}
+	if c := resume("fired", planned, nil); !c.Resumed || s.State != Working || s.Resumes != 1 ||
+		!s.LimitedUntil.IsZero() || !s.ResumeAt.IsZero() {
+		t.Fatalf("reprise : %+v %+v", s, c)
+	}
+	// Une reprise arrivée après coup (session déjà repartie) ne change rien.
+	if c := resume("fired", planned.Add(time.Minute), nil); c.Applied || s.Resumes != 1 {
+		t.Fatalf("reprise en double : %+v", s)
+	}
+	// Autre erreur d'API : état d'erreur, comme avant.
+	ev["error"] = "server_error"
+	s, _ = Apply(s, FromEvent(ev, planned.Add(2*time.Minute)))
+	if s.State != Error || !s.LimitedUntil.IsZero() {
+		t.Fatalf("server_error : %+v", s)
+	}
+	// Limite sans heure lisible, puis reprise annulée.
+	ev["error"] = "rate_limit"
+	ev["last_assistant_message"] = "API Error: Rate limit reached"
+	s, _ = Apply(s, FromEvent(ev, planned.Add(3*time.Minute)))
+	if s.State != Limited || !s.LimitedUntil.IsZero() {
+		t.Fatalf("sans heure : %+v", s)
+	}
+	resume("planned", planned.Add(4*time.Minute), map[string]any{"resets_at": "2026-12-12T02:15:00Z",
+		"resume_at": "2026-12-12T02:16:00Z"})
+	if s.LimitedUntil.IsZero() || s.ResumeAt.IsZero() {
+		t.Fatalf("heure du client reprise : %+v", s)
+	}
+	resume("skipped", planned.Add(5*time.Minute), map[string]any{"reason": "cancelled"})
+	if s.State != Limited || !s.ResumeAt.IsZero() {
+		t.Fatalf("annulée : %+v", s)
+	}
+}

@@ -53,7 +53,15 @@ type job struct {
 	waitingSince string
 	// contextPct non nul : alerte de contexte (seuil franchi).
 	contextPct float64
+	// resume non vide : alerte de reprise automatique (D32).
+	resume string
 }
+
+// Alertes de reprise automatique.
+const (
+	ResumePlanned = "planned" // limite atteinte, reprise prévue
+	ResumeFired   = "fired"   // reprise lancée
+)
 
 // Enabled indique si un webhook est configuré.
 func (a *Alerter) Enabled() bool { return a != nil && a.Webhook != "" }
@@ -123,10 +131,35 @@ func (a *Alerter) NotifyContext(s store.Session, pct float64) {
 	}
 }
 
+// NotifyResume annonce une reprise automatique prévue ou lancée (D32) : une
+// alerte par événement projview:resume.
+func (a *Alerter) NotifyResume(s store.Session, kind string) {
+	if !a.Enabled() {
+		return
+	}
+	a.init()
+	select {
+	case a.jobs <- job{sessionID: s.ID, resume: kind}:
+	default:
+		a.Log.Warn("file d'alertes pleine, alerte abandonnée", "session", s.ID)
+	}
+}
+
 func (a *Alerter) handle(ctx context.Context, j job) {
 	s, err := a.Store.GetSession(ctx, j.sessionID)
 	if err != nil {
 		a.Log.Error("alerte : lecture de la session", "err", err)
+		return
+	}
+	if j.resume != "" {
+		if err := a.send(ctx, ResumeMessage(s, j.resume, a.PublicURL, time.Local)); err != nil {
+			a.Log.Error("alerte Discord non envoyée", "session", s.ID, "err", err)
+			return
+		}
+		if err := a.Store.InsertAlert(ctx, store.Alert{SessionID: s.ID, Reason: "resume", Detail: j.resume,
+			WaitingSince: s.StateAt, SentAt: time.Now()}); err != nil {
+			a.Log.Error("alerte : enregistrement", "err", err)
+		}
 		return
 	}
 	if j.contextPct > 0 {
@@ -203,6 +236,38 @@ func ContextMessage(s store.Session, pct float64, publicURL string) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "📈 Session %s (%s, %s) : contexte à %.0f %%", code(short), code(folder), clean(s.Machine), pct)
+	if publicURL != "" {
+		fmt.Fprintf(&b, "\n%s/#/session/%s", strings.TrimRight(publicURL, "/"), url.PathEscape(s.ID))
+	}
+	return hookdata.Truncate(b.String(), 1900)
+}
+
+// ResumeMessage compose l'alerte de reprise automatique.
+func ResumeMessage(s store.Session, kind, publicURL string, loc *time.Location) string {
+	short := s.ID
+	if len(short) > 8 {
+		short = short[:8]
+	}
+	folder := path.Base(strings.ReplaceAll(s.Cwd, `\`, "/"))
+	if folder == "." || folder == "/" {
+		folder = s.Cwd
+	}
+	name := code(folder)
+	if s.ProjectName != "" {
+		name = code(s.ProjectName)
+	}
+	var b strings.Builder
+	switch kind {
+	case ResumePlanned:
+		at := "à une heure inconnue"
+		if t, err := time.Parse(time.RFC3339Nano, s.ResumeAt); err == nil {
+			at = "à " + t.In(loc).Format("15:04 MST")
+		}
+		fmt.Fprintf(&b, "⏸️ Session %s (%s, %s) : limite d'usage atteinte, reprise automatique prévue %s",
+			code(short), name, clean(s.Machine), at)
+	default:
+		fmt.Fprintf(&b, "▶️ Session %s (%s, %s) : limite levée, reprise automatique lancée", code(short), name, clean(s.Machine))
+	}
 	if publicURL != "" {
 		fmt.Fprintf(&b, "\n%s/#/session/%s", strings.TrimRight(publicURL, "/"), url.PathEscape(s.ID))
 	}

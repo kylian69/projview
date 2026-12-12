@@ -63,6 +63,14 @@ type Session struct {
 	// Épingle (phase 3 bis) : écrite seulement par SetPinned, jamais par l'ingestion.
 	PinnedAt string `json:"pinned_at,omitempty"`
 
+	// Limite d'usage et reprise automatique (phase 3 ter, D32).
+	LimitedUntil string `json:"limited_until,omitempty"`
+	ResumeAt     string `json:"resume_at,omitempty"`
+	Resumes      int    `json:"resumes,omitempty"`
+	// AutoresumeCancelled est écrit seulement par SetAutoresume (interface) et
+	// remis à faux à chaque nouvelle limite.
+	AutoresumeCancelled bool `json:"autoresume_cancelled,omitempty"`
+
 	// Champs calculés à la lecture (api.view).
 	ContextLimit     int64    `json:"context_limit,omitempty"`
 	ContextPct       *float64 `json:"context_pct,omitempty"`
@@ -75,7 +83,8 @@ const sessionColumns = `id, machine, os_user, cwd, model, permission_mode, claud
 	started_at, ended_at, last_event_at, context_window, compact_window, context_tokens, context_at,
 	tokens_in, tokens_out, cache_read, cache_write, cost_usd, cost_unknown, messages, tool_calls,
 	status_json, context_alerted, project_id,
-	COALESCE((SELECT p.name FROM projects p WHERE p.id = sessions.project_id), ''), title, imported, pinned_at`
+	COALESCE((SELECT p.name FROM projects p WHERE p.id = sessions.project_id), ''), title, imported, pinned_at,
+	limited_until, resume_at, resumes, autoresume_cancelled`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -89,7 +98,8 @@ func scanSession(r scanner) (Session, error) {
 		&s.LastTool, &s.LastSummary, &s.LastPrompt, &s.EventCount, &s.StartedAt, &ended, &s.LastEventAt,
 		&s.ContextWindow, &s.CompactWindow, &s.ContextTokens, &s.ContextAt, &s.TokensIn, &s.TokensOut,
 		&s.CacheRead, &s.CacheWrite, &s.CostUSD, &s.CostUnknown, &s.Messages, &s.ToolCalls,
-		&status, &s.ContextAlerted, &s.ProjectID, &s.ProjectName, &s.Title, &s.Imported, &s.PinnedAt)
+		&status, &s.ContextAlerted, &s.ProjectID, &s.ProjectName, &s.Title, &s.Imported, &s.PinnedAt,
+		&s.LimitedUntil, &s.ResumeAt, &s.Resumes, &s.AutoresumeCancelled)
 	if ended.Valid {
 		s.EndedAt = &ended.String
 	}
@@ -115,13 +125,15 @@ func updateSession(ctx context.Context, q querier, s *Session) error {
 		ended_at = ?, last_event_at = ?, claude_code_version = ?, context_window = ?,
 		compact_window = ?, context_tokens = ?, context_at = ?, tokens_in = ?, tokens_out = ?,
 		cache_read = ?, cache_write = ?, cost_usd = ?, cost_unknown = ?, messages = ?, tool_calls = ?,
-		status_json = ?, context_alerted = ?, project_id = ?, title = ?, imported = ? WHERE id = ?`,
+		status_json = ?, context_alerted = ?, project_id = ?, title = ?, imported = ?,
+		limited_until = ?, resume_at = ?, resumes = ? WHERE id = ?`,
 		s.Machine, s.OSUser, s.Cwd, s.Model, s.PermissionMode, s.TranscriptPath, s.State, s.StateAt,
 		s.WaitingReason, s.WaitingDetail, s.WaitingSince, s.ErrorDetail, s.FailureStreak, s.CurrentTask,
 		s.LastTool, s.LastSummary, s.LastPrompt, s.EventCount, s.StartedAt, s.EndedAt, s.LastEventAt,
 		s.ClaudeCodeVersion, s.ContextWindow, s.CompactWindow, s.ContextTokens, s.ContextAt,
 		s.TokensIn, s.TokensOut, s.CacheRead, s.CacheWrite, s.CostUSD, s.CostUnknown, s.Messages,
-		s.ToolCalls, string(s.Status), s.ContextAlerted, s.ProjectID, s.Title, s.Imported, s.ID)
+		s.ToolCalls, string(s.Status), s.ContextAlerted, s.ProjectID, s.Title, s.Imported,
+		s.LimitedUntil, s.ResumeAt, s.Resumes, s.ID)
 	return err
 }
 
@@ -142,7 +154,17 @@ func (s *Session) snapshot() sessions.Snapshot {
 		WaitingSince:  parseTime(s.WaitingSince),
 		FailureStreak: s.FailureStreak,
 		ErrorDetail:   s.ErrorDetail,
+		LimitedUntil:  parseTime(s.LimitedUntil),
+		ResumeAt:      parseTime(s.ResumeAt),
+		Resumes:       s.Resumes,
 	}
+}
+
+func optTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return fmtTime(t)
 }
 
 func (s *Session) applySnapshot(n sessions.Snapshot) {
@@ -154,6 +176,7 @@ func (s *Session) applySnapshot(n sessions.Snapshot) {
 		s.WaitingSince = fmtTime(n.WaitingSince)
 	}
 	s.FailureStreak, s.ErrorDetail = n.FailureStreak, n.ErrorDetail
+	s.LimitedUntil, s.ResumeAt, s.Resumes = optTime(n.LimitedUntil), optTime(n.ResumeAt), n.Resumes
 }
 
 // GetSession lit une session.
@@ -190,6 +213,19 @@ func (s *Store) SetPinned(ctx context.Context, id string, at time.Time) (Session
 		v = fmtTime(at)
 	}
 	res, err := s.db.ExecContext(ctx, "UPDATE sessions SET pinned_at = ? WHERE id = ?", v, id)
+	if err != nil {
+		return Session{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return Session{}, ErrNotFound
+	}
+	return getSession(ctx, s.db, id)
+}
+
+// SetAutoresume annule (cancelled vrai) ou rétablit la reprise automatique
+// d'une session et la renvoie à jour.
+func (s *Store) SetAutoresume(ctx context.Context, id string, cancelled bool) (Session, error) {
+	res, err := s.db.ExecContext(ctx, "UPDATE sessions SET autoresume_cancelled = ? WHERE id = ?", cancelled, id)
 	if err != nil {
 		return Session{}, err
 	}

@@ -90,6 +90,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/sessions/{id}/usage", read(s.sessionUsage))
 	mux.Handle("PUT /api/sessions/{id}/pin", s.requireUIWrite(http.HandlerFunc(s.pin)))
 	mux.Handle("DELETE /api/sessions/{id}/pin", s.requireUIWrite(http.HandlerFunc(s.pin)))
+	mux.Handle("PUT /api/sessions/{id}/autoresume", s.requireUIWrite(http.HandlerFunc(s.setAutoresume)))
+	mux.Handle("DELETE /api/sessions/{id}/autoresume", s.requireUIWrite(http.HandlerFunc(s.setAutoresume)))
+	mux.Handle("GET /api/sessions/{id}/autoresume", write(s.getAutoresume))
 	mux.Handle("POST /api/projects", write(s.postProject))
 	mux.Handle("GET /api/projects", read(s.listProjects))
 	mux.Handle("GET /api/projects/{id}", read(s.getProject))
@@ -170,7 +173,14 @@ func (s *Server) ingest(ctx context.Context, env hookdata.Envelope) (store.Inges
 	if len(env.UID) > 64 {
 		return res, errInvalid("uid trop long")
 	}
-	if peek := peekType(env.Event); usagedata.IsSynthetic(peek) {
+	peek := peekType(env.Event)
+	if peek == sessions.EventResume {
+		// Reprise automatique (D32) : validée strictement, puis traitée comme
+		// un événement de hook (fil de la session, machine d'états).
+		if err := checkResume(env.Event); err != nil {
+			return res, err
+		}
+	} else if usagedata.IsSynthetic(peek) {
 		switch peek {
 		case projectdata.EventSnapshot:
 			_, err := s.ingestSnapshot(ctx, env)
@@ -217,6 +227,12 @@ func (s *Server) ingest(ctx context.Context, env hookdata.Envelope) (store.Inges
 	s.Hub.Publish("session", s.view(res.Session))
 	if res.Change.EnteredWait {
 		s.Alerts.Notify(res.Session)
+	}
+	if res.Change.Planned {
+		s.Alerts.NotifyResume(res.Session, alerts.ResumePlanned)
+	}
+	if res.Change.Resumed {
+		s.Alerts.NotifyResume(res.Session, alerts.ResumeFired)
 	}
 	return res, nil
 }
@@ -402,7 +418,9 @@ func queryLimit(w http.ResponseWriter, r *http.Request, def int) (int, bool) {
 func (s *Server) view(sess store.Session) store.Session {
 	last, err := time.Parse(time.RFC3339Nano, sess.LastEventAt)
 	if err == nil {
-		sess.State = string(sessions.Effective(sessions.State(sess.State), last, s.Now()))
+		until, _ := time.Parse(time.RFC3339Nano, sess.LimitedUntil)
+		resumeAt, _ := time.Parse(time.RFC3339Nano, sess.ResumeAt)
+		sess.State = string(sessions.Effective(sessions.State(sess.State), last, s.Now(), until, resumeAt))
 	}
 	// Jauge : contexte rapporté à la fenêtre d'auto-compaction, comme /context.
 	sess.ContextLimit, sess.ContextEstimated = usage.Window(sess.ContextWindow, sess.CompactWindow, sess.Model)

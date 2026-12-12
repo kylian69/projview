@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/kylian69/projview/internal/hookdata"
+	"github.com/kylian69/projview/internal/limits"
 )
 
 // State est l'état d'une session.
@@ -21,6 +22,7 @@ const (
 	Working State = "working" // Claude travaille
 	Waiting State = "waiting" // attend une action (permission, question…)
 	Error   State = "error"   // erreur d'API ou échecs d'outil répétés
+	Limited State = "limited" // limite d'usage atteinte, en attente de sa levée (D32)
 	Closed  State = "closed"  // SessionEnd reçu
 	Silent  State = "silent"  // aucun événement depuis SilentAfter
 )
@@ -49,7 +51,15 @@ type Snapshot struct {
 	WaitingSince  time.Time
 	FailureStreak int
 	ErrorDetail   string
+	// Limite d'usage (D32) : heure de levée annoncée, heure de reprise prévue
+	// par projview resume-wait (zéro si aucune), reprises lancées.
+	LimitedUntil time.Time
+	ResumeAt     time.Time
+	Resumes      int
 }
+
+// EventResume est l'événement synthétique envoyé par projview resume-wait.
+const EventResume = "projview:resume"
 
 // Input est un événement réduit aux champs utiles.
 type Input struct {
@@ -60,13 +70,21 @@ type Input struct {
 	NotificationType string
 	Source           string // SessionStart
 	IsInterrupt      bool   // PostToolUseFailure
+	Error            string // StopFailure : type d'erreur (rate_limit…)
+	Message          string // StopFailure : message d'erreur (heure de levée)
+	Phase            string // projview:resume : planned, fired, skipped
+	ResetsAt         time.Time
+	ResumeAt         time.Time
 }
 
 // Change décrit l'effet d'un événement.
 type Change struct {
-	Applied     bool // l'événement était assez récent pour être pris en compte
-	EnteredWait bool // début d'un épisode d'attente
-	LeftWait    bool // fin d'un épisode d'attente
+	Applied      bool // l'événement était assez récent pour être pris en compte
+	EnteredWait  bool // début d'un épisode d'attente
+	LeftWait     bool // fin d'un épisode d'attente
+	EnteredLimit bool // limite d'usage atteinte
+	Planned      bool // reprise automatique prévue (projview:resume planned)
+	Resumed      bool // session réveillée (projview:resume fired)
 }
 
 // Apply calcule le nouvel état. Un événement plus ancien que l'état courant
@@ -87,10 +105,16 @@ func Apply(s Snapshot, in Input) (Snapshot, Change) {
 	if next.State != Error {
 		next.ErrorDetail = ""
 	}
+	if next.State != Limited {
+		next.LimitedUntil, next.ResumeAt = time.Time{}, time.Time{}
+	}
 	return next, Change{
-		Applied:     true,
-		EnteredWait: next.State == Waiting && prev.State != Waiting,
-		LeftWait:    prev.State == Waiting && next.State != Waiting,
+		Applied:      true,
+		EnteredWait:  next.State == Waiting && prev.State != Waiting,
+		LeftWait:     prev.State == Waiting && next.State != Waiting,
+		EnteredLimit: next.State == Limited && prev.State != Limited,
+		Planned:      in.Type == EventResume && in.Phase == "planned",
+		Resumed:      in.Type == EventResume && in.Phase == "fired",
 	}
 }
 
@@ -148,7 +172,35 @@ func transition(s Snapshot, in Input) (Snapshot, bool) {
 	case "Stop":
 		s.State = Idle
 	case "StopFailure":
-		s.State, s.ErrorDetail = Error, in.Summary
+		if in.Error != "rate_limit" {
+			s.State, s.ErrorDetail = Error, in.Summary
+			break
+		}
+		s.State, s.ResumeAt = Limited, time.Time{}
+		s.LimitedUntil, _ = limits.ResetAt(in.Message, in.TS)
+	case EventResume:
+		switch in.Phase {
+		case "planned":
+			if s.State != Limited {
+				return s, false // limite déjà levée par une reprise manuelle
+			}
+			s.ResumeAt = in.ResumeAt
+			if s.LimitedUntil.IsZero() {
+				s.LimitedUntil = in.ResetsAt
+			}
+		case "fired":
+			if s.State != Limited {
+				return s, false
+			}
+			s.State, s.Resumes = Working, s.Resumes+1
+		case "skipped":
+			if s.State != Limited {
+				return s, false
+			}
+			s.ResumeAt = time.Time{}
+		default:
+			return s, false
+		}
 	case "SessionEnd":
 		s.State = Closed
 	default:
@@ -191,8 +243,16 @@ func notificationReason(t string) string {
 }
 
 // Effective renvoie l'état affiché : Silent si la session n'est pas fermée et
-// n'a rien envoyé depuis SilentAfter.
-func Effective(state State, lastEvent, now time.Time) State {
+// n'a rien envoyé depuis SilentAfter. Une session en pause (limite) reste en
+// pause jusqu'à une heure après la levée ou la reprise prévue (pause comprise).
+func Effective(state State, lastEvent, now time.Time, pausedUntil ...time.Time) State {
+	if state == Limited {
+		for _, t := range pausedUntil {
+			if !t.IsZero() && now.Before(t.Add(time.Hour)) {
+				return state
+			}
+		}
+	}
 	if state != Closed && !lastEvent.IsZero() && now.Sub(lastEvent) > SilentAfter {
 		return Silent
 	}
@@ -211,5 +271,10 @@ func FromEvent(ev map[string]any, ts time.Time) Input {
 		Source:           hookdata.Str(ev, "source"),
 	}
 	in.IsInterrupt, _ = ev["is_interrupt"].(bool)
+	in.Error = hookdata.Str(ev, "error")
+	in.Message = hookdata.Str(ev, "last_assistant_message") + " " + hookdata.Str(ev, "error_details")
+	in.Phase = hookdata.Str(ev, "phase")
+	in.ResetsAt, _ = time.Parse(time.RFC3339, hookdata.Str(ev, "resets_at"))
+	in.ResumeAt, _ = time.Parse(time.RFC3339, hookdata.Str(ev, "resume_at"))
 	return in
 }

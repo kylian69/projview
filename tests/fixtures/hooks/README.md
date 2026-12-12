@@ -6,6 +6,8 @@ Format de `POST /api/events` : `machine`, `user`, `sent_at`, et `event` (JSON br
 
 `pre_tool_use.json` contient volontairement un faux mot de passe (`--password=demo-secret-123`) pour vérifier le masquage à l'ingestion.
 
+`stop_failure_rate_limit.json` : `StopFailure` réel d'une limite d'usage atteinte (session Remote Control, 11/12/2026, Claude Code 2.1.345), anonymisé : `error` vaut `rate_limit` et l'heure de levée n'est donnée que dans `last_assistant_message` (« resets 1:40am (UTC) ») ; pas de champ `error_details`.
+
 ## Captures réelles (`taches/`, `permission/`)
 
 JSON brut reçu sur stdin par un hook, capturé le 11 décembre 2026 avec Claude Code 2.1.345, un fichier par événement, numérotés dans l'ordre d'arrivée. Anonymisés : identifiants de session, chemins, noms d'utilisateur.
