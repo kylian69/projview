@@ -67,10 +67,18 @@ Démonstration du 11/12/2026 (serveur 21bd5b8, schéma 4) :
 
 ## Phase 3 bis — Épingles et sons
 
-- [ ] Épingler une session (gardé sur le serveur)
-- [ ] Sons : dépassement de contexte, fin du travail, attente d'une action
-- [ ] Page Réglages des sons (activation, choix, volume, heures de silence)
-- [ ] Correctif de la phase 3 : worktrees déclarés comme racines du projet
+Terminée le 12/12/2026.
+
+- [x] Épingler une session (gardé sur le serveur)
+- [x] Sons : dépassement de contexte, fin du travail, attente d'une action
+- [x] Page Réglages des sons (activation, choix, volume, heures de silence)
+- [x] Correctif de la phase 3 : worktrees déclarés comme racines du projet
+
+Démonstration (11–12/12/2026, serveur au schéma 5) :
+
+- Épingle : une session épinglée depuis l'iPhone apparaît aussitôt épinglée sur l'ordinateur (confirmé par Kylian ; aussi vérifié avec Playwright, profils iPhone et bureau). Seule écriture de l'interface, avec l'en-tête `X-Projview` et l'origine vérifiés (D29).
+- Sons : vérifiés avec Playwright (un son à la fin d'un tour et à une demande de permission, aucun pendant les heures de silence), puis entendus par Kylian sur PC et sur iPhone. La première version (Web Audio) était muette sur iPhone en mode silencieux : remplacée par un WAV fabriqué dans la page et joué par `<audio>` (D30).
+- Worktrees : la session `a2208f1f` remise sans projet (sauvegarde `projview.db.bak-20261211-225530`), puis `projview` relancé dans `~/programmesenclair` : ses deux worktrees sont déclarés comme emplacements et la session est rattachée par le serveur, sans intervention (D31).
 
 ## Phase 4 — Interprétation
 
