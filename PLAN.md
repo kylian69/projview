@@ -250,6 +250,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D29 | Épingle | `PUT`/`DELETE /api/sessions/{id}/pin` avec le cookie de lecture, en-tête `X-Projview` et `Origin` vérifiés |
 | D30 | Sons | joués par la page à partir du flux, WAV fabriqué dans la page et joué par `<audio>` ; réglages dans le navigateur |
 | D31 | Worktrees | déclarés comme racines par la commande `projview`, sessions rattachées |
+| D32 | Reprise après une limite | hook `StopFailure` `asyncRewake` → `projview resume-wait` attend la levée puis réveille la session (code 2) ; annulable depuis l'interface |
 
 ## 6. Risques
 

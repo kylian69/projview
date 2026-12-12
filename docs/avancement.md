@@ -82,12 +82,12 @@ Démonstration (11–12/12/2026, serveur au schéma 5) :
 
 ## Phase 3 ter — Reprise automatique après une limite
 
-- [ ] Essai de faisabilité de `asyncRewake`
-- [ ] Lecture de l'heure de reprise
-- [ ] Commande `projview resume-wait` et son hook
-- [ ] État « en pause » et annulation de la reprise (serveur)
-- [ ] Pause et reprise dans l'interface
-- [ ] Constat à une vraie limite atteinte
+- [x] Essai de faisabilité de `asyncRewake` (12/12/2026 : réveil après 700 s, `timeout` 90 000 accepté)
+- [x] Lecture de l'heure de reprise
+- [x] Commande `projview resume-wait` et son hook
+- [x] État « en pause » et annulation de la reprise (serveur)
+- [x] Pause et reprise dans l'interface
+- [ ] Constat à une vraie limite atteinte (livré et déployé, en attente de la prochaine limite)
 
 ## Phase 4 — Interprétation
 

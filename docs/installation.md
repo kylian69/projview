@@ -49,7 +49,7 @@ set -a; . ~/.config/projview/env; set +a
 cd ~/projview   # clone du dépôt sur la .27, pour les fichiers d'exemple
 
 curl -s "$PROJVIEW_URL/api/health"
-# {"db":"ok","schema":5,"status":"ok","version":"…"}
+# {"db":"ok","schema":6,"status":"ok","version":"…"}
 
 curl -s -o /dev/null -w '%{http_code}\n' -X POST -d @tests/fixtures/hooks/pre_tool_use.json "$PROJVIEW_URL/api/events"
 # 401
@@ -87,6 +87,8 @@ Chaque session affiche la jauge de contexte (comme `/context` : rapportée au se
 
 Le bouton épingle d'une session la garde en tête de l'Accueil, même terminée, sur tous les appareils (D29). La page Réglages (⚙, `#/reglages`) règle les sons joués par la page ouverte : fin du tour, attente d'une action, seuil de contexte (`PROJVIEW_CONTEXT_ALERT`), son, volume, heures de silence, toutes les sessions ou épinglées seulement. Ces réglages sont propres à chaque navigateur ; sur iPhone, toucher la page une fois pour autoriser le son (D30).
 
+Une session arrêtée par une limite d'usage passe « en pause », avec l'heure de la reprise automatique. Le bouton « Annuler la reprise » l'annule, et « Reprendre automatiquement » la rétablit (D32).
+
 ### Réglages du serveur (phase 2)
 
 | Variable | Défaut | Rôle |
@@ -110,6 +112,8 @@ Le bouton épingle d'une session la garde en tête de l'Accueil, même terminée
 | `GET /api/sessions/{id}/events?before=ID&limit=N` | lecture | fil d'événements, du plus récent au plus ancien |
 | `GET /api/sessions/{id}/usage` | lecture | courbe de consommation (un point par message API, 5 000 au plus, cumuls exacts) et compactions |
 | `PUT /api/sessions/{id}/pin`, `DELETE …/pin` | lecture + `X-Projview: 1` | épingle ou désépingle une session (D29) ; 403 sans l'en-tête ou depuis une autre origine |
+| `PUT /api/sessions/{id}/autoresume`, `DELETE …/autoresume` | lecture + `X-Projview: 1` | rétablit ou annule la reprise automatique d'une session en pause (D32) |
+| `GET /api/sessions/{id}/autoresume` | écriture | `{"cancelled"}` : consultée par `projview resume-wait` avant de réveiller la session |
 | `POST /api/projects` | écriture | enregistre un projet (enveloppe contenant un `projview:snapshot`) ; réponse `{"id"}` |
 | `GET /api/projects` | lecture | projets enregistrés et non enregistrés, avec stack, avancement et sessions actives |
 | `GET /api/projects/{id}` | lecture | un projet, ses racines et le dernier instantané détaillé de chacune |
@@ -161,7 +165,7 @@ projview install --dry-run   # affiche le différentiel de ~/.claude/settings.js
 projview install             # même différentiel, puis demande confirmation
 ```
 
-L'installation garde l'ordre et le contenu des clés existantes et ne touche pas aux autres hooks. Elle ajoute, pour chacun des 17 événements suivis, un hook `command` asynchrone `"<chemin>/projview" hook`, et la barre d'état `"<chemin>/projview" statusline` (`--no-statusline` pour ne pas y toucher). Une barre d'état déjà configurée est enveloppée : elle continue de s'afficher, et `uninstall` la remet telle quelle. Avant d'écrire, elle sauvegarde le fichier (`settings.json.bak-AAAAMMJJ-HHMMSS`, droits 600). Relancer `install` ne change rien ; après un déplacement du binaire, elle met le chemin à jour. `projview uninstall` retire uniquement les entrées de projview, avec la même procédure.
+L'installation garde l'ordre et le contenu des clés existantes et ne touche pas aux autres hooks. Elle ajoute, pour chacun des 17 événements suivis, un hook `command` asynchrone `"<chemin>/projview" hook`, et la barre d'état `"<chemin>/projview" statusline` (`--no-statusline` pour ne pas y toucher). Elle ajoute aussi le hook de reprise automatique : `StopFailure`, `matcher` `rate_limit`, `asyncRewake`, `timeout` 90000 s, `"<chemin>/projview" resume-wait` (`--no-resume` pour ne pas l'installer). Une barre d'état déjà configurée est enveloppée : elle continue de s'afficher, et `uninstall` la remet telle quelle. Avant d'écrire, elle sauvegarde le fichier (`settings.json.bak-AAAAMMJJ-HHMMSS`, droits 600). Relancer `install` ne change rien ; après un déplacement du binaire, elle met le chemin à jour. `projview uninstall` retire uniquement les entrées de projview, avec la même procédure.
 
 Claude Code recharge normalement `settings.json` tout seul ; sinon, relancer les sessions ouvertes.
 
@@ -183,6 +187,7 @@ Pour essayer la commande contre un autre serveur (par exemple en local), utilise
 - Le hook lit aussi la transcription de la session (`~/.claude/projects/…`) : il n'en envoie que des chiffres (tokens par message, appels d'outils, compactions, modèle, version de Claude Code), jamais le texte. Position de lecture : `~/.cache/projview/transcripts/`.
 - `projview statusline` affiche la barre enveloppée, ou `projview · ctx 9 % · 0,01 $ · <modèle>`, et envoie au plus toutes les 5 s un instantané (coût, contexte, quotas). Elle ne tourne que dans le terminal interactif : les sessions Remote Control n'en ont pas, leur jauge vient de la transcription.
 - La fenêtre d'auto-compaction réglée (`autoCompactWindow` dans `settings.json` ou `CLAUDE_CODE_AUTO_COMPACT_WINDOW`) est transmise pour que la jauge suive `/context`.
+- `projview resume-wait` : après une limite d'usage, attend sa levée (plus 1 min), vérifie auprès du serveur que la reprise n'a pas été annulée, puis sort avec le code 2. Claude Code réveille alors la session avec un message de reprise. Pas de reprise au-delà de 24 h ni après 3 reprises de suite. `PROJVIEW_AUTORESUME=0` dans `~/.config/projview/env` la coupe sur la machine (D32).
 - `PROJVIEW_DISABLE=1` : rien n'est envoyé (sessions lancées par `projview analyse`).
 - `projview status` : configuration (sans afficher le jeton), santé du serveur, taille de la file d'attente, qu'il envoie si le serveur répond.
 - Erreurs : `~/.cache/projview/hook.log` (sans contenu d'événement ni jeton).
