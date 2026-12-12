@@ -75,13 +75,15 @@ export function splitSessions(list, now) {
 }
 
 /**
- * Nombre de sessions « à traiter » : en attente ou en erreur.
+ * Nombre de sessions « à traiter » : en attente, en erreur, ou en pause sans
+ * reprise automatique prévue (D32).
  * @param {Session[]} list
  * @param {number} now
  */
 export function todoCount(list, now) {
   return list.filter((s) => {
     const st = effectiveState(s, now);
+    if (st === 'limited') return !s.resume_at || !!s.autoresume_cancelled;
     return st === 'waiting' || st === 'error';
   }).length;
 }

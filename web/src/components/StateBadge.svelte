@@ -38,6 +38,10 @@
     background: var(--error-bg);
     color: var(--error-fg);
   }
+  .tone-paused {
+    background: var(--paused-bg);
+    color: var(--paused-fg);
+  }
   .tone-muted {
     background: var(--muted-bg);
     color: var(--muted-fg);

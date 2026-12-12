@@ -1,4 +1,5 @@
 <script>
+  import PauseBox from './PauseBox.svelte';
   import PinButton from './PinButton.svelte';
   import { onMount } from 'svelte';
   import StateBadge from './StateBadge.svelte';
@@ -129,6 +130,8 @@
       </div>
     {:else if state === 'error' && session.error_detail}
       <p class="err">{session.error_detail}</p>
+    {:else if state === 'limited'}
+      <PauseBox {session} {now} onchange={(s) => (detail = s)} />
     {/if}
     <dl class="small">
       <dt>Machine</dt>
@@ -270,6 +273,9 @@
     position: absolute;
     top: 0.3rem;
     right: 0.35rem;
+  }
+  .head.tone-limited {
+    border: 2px solid var(--paused-fg);
   }
   .head.tone-waiting {
     border: 2px solid var(--waiting-strong);

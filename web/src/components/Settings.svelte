@@ -118,6 +118,16 @@
   </label>
 </section>
 
+<section class="card">
+  <h3>Reprise automatique</h3>
+  <p class="small">
+    Quand une session s'arrête sur une limite d'usage, projview la relance seule à la levée de la
+    limite (trois fois de suite au plus). Chaque reprise prévue s'annule depuis la session. Pour la
+    couper sur une machine : <code>PROJVIEW_AUTORESUME=0</code> dans
+    <code>~/.config/projview/env</code>.
+  </p>
+</section>
+
 <p class="muted small">
   Aucun son ne joue page fermée ou téléphone verrouillé : les alertes Discord prennent le relais.
 </p>

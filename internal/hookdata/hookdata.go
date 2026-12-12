@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/kylian69/projview/internal/redact"
 )
@@ -202,7 +203,10 @@ func Summarize(ev map[string]any) string {
 func resumeSummary(ev map[string]any) string {
 	switch Str(ev, "phase") {
 	case "planned":
-		return "reprise automatique prévue à " + Str(ev, "resume_at")
+		if t, err := time.Parse(time.RFC3339, Str(ev, "resume_at")); err == nil {
+			return "reprise automatique prévue à " + t.UTC().Format("15:04") + " UTC"
+		}
+		return "reprise automatique prévue"
 	case "fired":
 		return "reprise automatique lancée"
 	case "skipped":

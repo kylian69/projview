@@ -1,5 +1,5 @@
 // État partagé alimenté par /api/sessions puis par le flux SSE /api/stream.
-import { api, AuthError, setPin } from './api.js';
+import { api, AuthError, setAutoresume, setPin } from './api.js';
 import { applySession, upsertSession } from './sessions.js';
 import { allowReplay, inQuiet, loadSettings, saveSettings, soundFor } from './settings.js';
 import { play } from './sounds.js';
@@ -179,5 +179,22 @@ export async function togglePin(session) {
     if (e instanceof AuthError) live.auth = 'needed';
     else notify(`Épingle impossible : ${e instanceof Error ? e.message : String(e)}`);
     return before;
+  }
+}
+
+/**
+ * Annule ou rétablit la reprise automatique d'une session en pause (D32).
+ * @param {any} session
+ * @param {boolean} enabled
+ */
+export async function toggleAutoresume(session, enabled) {
+  try {
+    const s = await setAutoresume(session.id, enabled);
+    live.sessions = applySession(live.sessions, s, Date.now());
+    return s;
+  } catch (e) {
+    if (e instanceof AuthError) live.auth = 'needed';
+    else notify(`Reprise impossible à modifier : ${e instanceof Error ? e.message : String(e)}`);
+    return session;
   }
 }

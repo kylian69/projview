@@ -1,4 +1,5 @@
 <script>
+  import PauseBox from './PauseBox.svelte';
   import PinButton from './PinButton.svelte';
   import StateBadge from './StateBadge.svelte';
   import ContextGauge from './ContextGauge.svelte';
@@ -52,6 +53,7 @@
     {/if}
   </a>
   <span class="pin-slot"><PinButton {session} /></span>
+  {#if state === 'limited'}<div class="pause-slot"><PauseBox {session} {now} /></div>{/if}
 </div>
 
 <style>
@@ -72,6 +74,12 @@
   .session.tone-waiting {
     border-color: var(--waiting-strong);
     border-width: 2px;
+  }
+  .pause-slot {
+    margin-top: 0.35rem;
+  }
+  .session.tone-limited {
+    border-color: var(--paused-fg);
   }
   .session.tone-error {
     border-color: var(--error-fg);

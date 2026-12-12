@@ -7,6 +7,7 @@ export const SILENT_AFTER_MS = 30 * 60 * 1000;
 const STATES = {
   waiting: { label: 'Attend ton action', tone: 'waiting', rank: 0 },
   error: { label: 'En erreur', tone: 'error', rank: 1 },
+  limited: { label: 'En pause (limite)', tone: 'paused', rank: 1.5 },
   working: { label: 'Travaille', tone: 'working', rank: 2 },
   idle: { label: 'Tour terminé', tone: 'idle', rank: 3 },
   silent: { label: 'Silencieuse', tone: 'muted', rank: 4 },
@@ -35,10 +36,18 @@ export function reasonLabel(reason) {
 /**
  * État affiché : « silencieuse » si la session n'est pas fermée et n'a rien
  * envoyé depuis 30 min (même règle que le serveur, recalculée avec l'heure locale).
- * @param {{ state: string, last_event_at: string }} s
+ * @param {{ state: string, last_event_at: string, limited_until?: string, resume_at?: string }} s
  * @param {number} now
  */
 export function effectiveState(s, now) {
+  if (s.state === 'limited') {
+    // En pause jusqu'à une heure après la levée ou la reprise prévue (D32).
+    const until = Math.max(
+      Date.parse(s.limited_until ?? '') || 0,
+      Date.parse(s.resume_at ?? '') || 0,
+    );
+    if (until && now < until + 3600 * 1000) return 'limited';
+  }
   if (s.state !== 'closed' && s.state !== 'silent') {
     const last = Date.parse(s.last_event_at);
     if (!Number.isNaN(last) && now - last > SILENT_AFTER_MS) return 'silent';
@@ -88,6 +97,7 @@ export function clock(iso) {
 
 /** @type {Record<string, string>} */
 const EVENTS = {
+  'projview:resume': 'Reprise automatique',
   SessionStart: 'Début de session',
   SessionEnd: 'Fin de session',
   UserPromptSubmit: 'Prompt',
@@ -118,7 +128,7 @@ export function eventTone(type) {
   if (type === 'PostToolUseFailure' || type === 'StopFailure' || type === 'PermissionDenied')
     return 'error';
   if (type === 'Stop' || type === 'TaskCompleted') return 'idle';
-  if (type === 'UserPromptSubmit') return 'working';
+  if (type === 'UserPromptSubmit' || type === 'projview:resume') return 'working';
   return 'muted';
 }
 

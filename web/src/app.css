@@ -15,6 +15,8 @@
   --idle-fg: #135a32;
   --error-bg: #ffe1df;
   --error-fg: #9b1c14;
+  --paused-bg: #efe7ff;
+  --paused-fg: #5b21b6;
   --muted-bg: #eceef2;
   --muted-fg: #4b5260;
   --series-1: #257de0;
@@ -56,6 +58,8 @@
     --idle-fg: #8fe0b0;
     --error-bg: #3f1411;
     --error-fg: #ffb0a8;
+    --paused-bg: #2a1d4a;
+    --paused-fg: #cdb8ff;
     --muted-bg: #262a31;
     --muted-fg: #b6bcc6;
     --series-1: #338ced;

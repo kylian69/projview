@@ -41,8 +41,23 @@ export async function logout(fetcher = fetch) {
 }
 
 /**
- * Épingle ou désépingle une session (seule écriture permise à l'interface,
- * D29) ; renvoie la session à jour.
+ * Annule (enabled = false) ou rétablit la reprise automatique d'une session
+ * en pause (D32) ; même autorisation que l'épingle (D29). Renvoie la session.
+ * @param {string} id
+ * @param {boolean} enabled
+ * @param {typeof fetch} [fetcher]
+ */
+export async function setAutoresume(id, enabled, fetcher = fetch) {
+  const r = await api(
+    `/api/sessions/${encodeURIComponent(id)}/autoresume`,
+    { method: enabled ? 'PUT' : 'DELETE', headers: { 'X-Projview': '1' } },
+    fetcher,
+  );
+  return r.session;
+}
+
+/**
+ * Épingle ou désépingle une session ; renvoie la session à jour.
  * @param {string} id
  * @param {boolean} pinned
  * @param {typeof fetch} [fetcher]
