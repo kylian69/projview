@@ -36,10 +36,20 @@ func Command(exe string) string {
 	return `"` + exe + `" hook`
 }
 
+// ResumeCommand renvoie la commande du hook de reprise automatique (D32).
+func ResumeCommand(exe string) string {
+	return `"` + exe + `" resume-wait`
+}
+
+// ResumeTimeout (secondes) borne l'attente de la levée d'une limite : 25 h,
+// au-delà des 24 h que resume-wait accepte d'attendre. Claude Code applique ce
+// délai aux hooks asyncRewake (essai du 12/12/2026 : 90 000 s accepté).
+const ResumeTimeout = 90000
+
 // IsProjviewCommand reconnaît une commande de hook installée par projview.
 func IsProjviewCommand(cmd string) bool {
 	c := strings.TrimSpace(cmd)
-	return strings.Contains(c, "projview") && strings.HasSuffix(c, " hook")
+	return strings.Contains(c, "projview") && (strings.HasSuffix(c, " hook") || strings.HasSuffix(c, " resume-wait"))
 }
 
 // --- objet JSON ordonné ---------------------------------------------------
@@ -140,12 +150,39 @@ type group struct {
 	Hooks []hookEntry `json:"hooks"`
 }
 
-func ourGroup(exe string) json.RawMessage {
+type resumeEntry struct {
+	Type        string `json:"type"`
+	Command     string `json:"command"`
+	AsyncRewake bool   `json:"asyncRewake"`
+	Timeout     int    `json:"timeout"`
+}
+
+type resumeGroup struct {
+	Matcher string        `json:"matcher"`
+	Hooks   []resumeEntry `json:"hooks"`
+}
+
+func encode(v any) json.RawMessage {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
-	_ = enc.Encode(group{Hooks: []hookEntry{{Type: "command", Command: Command(exe), Async: true, Timeout: HookTimeout}}})
+	_ = enc.Encode(v)
 	return bytes.TrimSpace(b.Bytes())
+}
+
+func ourGroup(exe string) json.RawMessage {
+	return encode(group{Hooks: []hookEntry{{Type: "command", Command: Command(exe), Async: true, Timeout: HookTimeout}}})
+}
+
+// ourGroups renvoie les groupes projview d'un événement : le hook d'envoi et,
+// pour StopFailure, le hook de reprise après une limite d'usage (D32).
+func ourGroups(ev, exe string, opt Options) []json.RawMessage {
+	out := []json.RawMessage{ourGroup(exe)}
+	if ev == "StopFailure" && !opt.NoResume {
+		out = append(out, encode(resumeGroup{Matcher: "rate_limit", Hooks: []resumeEntry{{
+			Type: "command", Command: ResumeCommand(exe), AsyncRewake: true, Timeout: ResumeTimeout}}}))
+	}
+	return out
 }
 
 // isOurGroup indique si le groupe ne contient que des hooks projview.
@@ -219,6 +256,8 @@ type Options struct {
 	// StatusLine installe aussi la barre d'état projview (la désinstallation
 	// la retire toujours).
 	StatusLine bool
+	// NoResume n'installe pas le hook de reprise automatique (D32).
+	NoResume bool
 }
 
 // Merge renvoie le contenu de settings.json avec les hooks projview installés
@@ -256,7 +295,7 @@ func Merge(original []byte, exe string, install bool, opts ...Options) ([]byte, 
 				ours, hasOurs := isOurGroup(g)
 				switch {
 				case ours && !placed:
-					out = append(out, ourGroup(exe)) // mise à jour du chemin
+					out = append(out, ourGroups(ev, exe, opt)...) // mise à jour du chemin
 					placed = true
 				case ours:
 					// doublon : retiré
@@ -274,7 +313,7 @@ func Merge(original []byte, exe string, install bool, opts ...Options) ([]byte, 
 				}
 			}
 			if !placed {
-				out = append(out, ourGroup(exe))
+				out = append(out, ourGroups(ev, exe, opt)...)
 			}
 			hooks.set(ev, joinArray(out))
 			changedHooks = true

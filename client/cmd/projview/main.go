@@ -4,16 +4,19 @@
 //	                                  enregistre le projet du dossier, envoie son instantané
 //	                                  et importe ses sessions passées
 //	projview hook                     appelé par Claude Code (lit l'événement sur stdin)
+//	projview resume-wait              hook StopFailure (rate_limit, asyncRewake) : attend la levée
+//	                                  de la limite puis réveille la session (D32)
 //	projview statusline [--wrap-b64 COMMANDE]
 //	                                  barre d'état de Claude Code (lit son entrée sur stdin)
-//	projview install [--dry-run] [--yes] [--exe CHEMIN] [--no-statusline]
+//	projview install [--dry-run] [--yes] [--exe CHEMIN] [--no-statusline] [--no-resume]
 //	                                  ajoute les hooks et la barre d'état dans ~/.claude/settings.json
 //	projview uninstall [--dry-run] [--yes]
 //	                                  retire les hooks et la barre d'état projview
 //	projview status                   configuration, serveur, file d'attente (et l'envoie)
 //	projview version
 //
-// « projview hook » et « projview statusline » sortent toujours avec le code 0 (CLAUDE.md, règles impératives).
+// « projview hook » et « projview statusline » sortent toujours avec le code 0 (CLAUDE.md, règles
+// impératives). « projview resume-wait » aussi, sauf le code 2 qui réveille la session (D32).
 package main
 
 import (
@@ -33,6 +36,7 @@ import (
 	"github.com/kylian69/projview/client/internal/config"
 	"github.com/kylian69/projview/client/internal/hook"
 	"github.com/kylian69/projview/client/internal/queue"
+	"github.com/kylian69/projview/client/internal/resume"
 	"github.com/kylian69/projview/client/internal/settings"
 	"github.com/kylian69/projview/client/internal/statusline"
 	"github.com/kylian69/projview/client/internal/transcript"
@@ -44,8 +48,9 @@ var version = "dev"
 const usage = `usage :
   projview [--dry-run] [--no-history] [DOSSIER]
   projview hook                    (appelé par Claude Code)
+  projview resume-wait             (appelé par Claude Code après une limite d'usage)
   projview statusline              (barre d'état, appelée par Claude Code)
-  projview install [--dry-run] [--yes] [--exe CHEMIN] [--no-statusline]
+  projview install [--dry-run] [--yes] [--exe CHEMIN] [--no-statusline] [--no-resume]
   projview uninstall [--dry-run] [--yes]
   projview status
   projview version`
@@ -58,6 +63,8 @@ func main() {
 	case "hook":
 		runHook()
 		os.Exit(0)
+	case "resume-wait":
+		os.Exit(runResumeWait())
 	case "statusline":
 		runStatusline(os.Args[2:])
 		os.Exit(0)
@@ -106,7 +113,24 @@ func runHook() {
 	}
 	o.SettleQuiet, o.SettleMax = 300*time.Millisecond, 1200*time.Millisecond
 	o.Snapshots = &hook.Snapshots{Dir: filepath.Join(cacheDir(), "snapshots")}
+	o.ResumeDir = filepath.Join(cacheDir(), "resume")
 	hook.Run(os.Stdin, o)
+}
+
+func runResumeWait() (code int) {
+	// Filet de sécurité : seul le code 2 voulu par resume.Run réveille la session.
+	defer func() {
+		if recover() != nil {
+			code = 0
+		}
+	}()
+	if os.Getenv("PROJVIEW_DISABLE") == "1" {
+		return 0
+	}
+	return resume.Run(os.Stdin, resume.Options{
+		Hook: options(config.Load()),
+		Dir:  filepath.Join(cacheDir(), "resume"),
+	})
 }
 
 func runStatusline(args []string) {
@@ -159,9 +183,10 @@ func runSettings(args []string, install bool) int {
 	yes := fs.Bool("yes", false, "écrire sans demander (après relecture du différentiel)")
 	exeFlag := fs.String("exe", "", "chemin du binaire projview à utiliser dans les hooks")
 	path := fs.String("settings", settingsPath(), "fichier settings.json de Claude Code")
-	noStatus := false
+	noStatus, noResume := false, false
 	if install {
 		fs.BoolVar(&noStatus, "no-statusline", false, "ne pas installer la barre d'état projview")
+		fs.BoolVar(&noResume, "no-resume", false, "ne pas installer la reprise automatique après une limite d'usage")
 	}
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -184,7 +209,7 @@ func runSettings(args []string, install bool) int {
 		fmt.Fprintln(os.Stderr, "erreur :", err)
 		return 1
 	}
-	updated, err := settings.Merge(original, exe, install, settings.Options{StatusLine: !noStatus})
+	updated, err := settings.Merge(original, exe, install, settings.Options{StatusLine: !noStatus, NoResume: noResume})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "erreur :", err)
 		return 1

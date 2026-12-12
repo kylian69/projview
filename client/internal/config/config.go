@@ -23,6 +23,9 @@ type Config struct {
 	EnvFile  string   // chemin du fichier env
 	// EnvFileMode est le mode du fichier env (0 s'il est absent).
 	EnvFileMode os.FileMode
+	// AutoResume : reprise automatique après une limite d'usage (D32) ;
+	// désactivée par PROJVIEW_AUTORESUME=0.
+	AutoResume bool
 }
 
 // Load lit la configuration. Une erreur de lecture d'un fichier n'est pas
@@ -53,6 +56,12 @@ func Load() Config {
 		c.User = os.Getenv("USERNAME")
 	}
 	c.Excludes = ReadExcludes(filepath.Join(c.Dir, "exclude"), home)
+	switch strings.ToLower(get("PROJVIEW_AUTORESUME")) {
+	case "0", "false", "non", "no", "off":
+		c.AutoResume = false
+	default:
+		c.AutoResume = true
+	}
 	return c
 }
 

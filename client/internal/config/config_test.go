@@ -28,6 +28,14 @@ func TestLoadEnvFileAndOverride(t *testing.T) {
 	if c = Load(); c.Token != "env" || c.Machine != "vm27" {
 		t.Fatalf("la variable d'environnement doit primer : %+v", c)
 	}
+	t.Setenv("PROJVIEW_AUTORESUME", "")
+	if !Load().AutoResume {
+		t.Fatal("reprise automatique active par défaut")
+	}
+	t.Setenv("PROJVIEW_AUTORESUME", "0")
+	if Load().AutoResume {
+		t.Fatal("PROJVIEW_AUTORESUME=0 ignoré")
+	}
 }
 
 func TestExcluded(t *testing.T) {

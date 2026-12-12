@@ -56,9 +56,15 @@ func TestInstallKeepsEverything(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s absent", ev)
 		}
-		g := groups[len(groups)-1].(map[string]any)["hooks"].([]any)[0].(map[string]any)
-		if g["command"] != `"`+exe+`" hook` || g["async"] != true || g["type"] != "command" {
-			t.Errorf("%s : %v", ev, g)
+		var g map[string]any
+		for _, gr := range groups {
+			h := gr.(map[string]any)["hooks"].([]any)[0].(map[string]any)
+			if h["command"] == `"`+exe+`" hook` {
+				g = h
+			}
+		}
+		if g == nil || g["async"] != true || g["type"] != "command" {
+			t.Errorf("%s : %v", ev, groups)
 		}
 	}
 	pre := hooks["PreToolUse"].([]any)
@@ -72,7 +78,7 @@ func TestInstallKeepsEverything(t *testing.T) {
 	}
 	// Nouveau chemin : mise à jour sans doublon.
 	moved, _ := Merge(out, "/opt/projview", true)
-	if strings.Contains(string(moved), exe) || strings.Count(string(moved), "/opt/projview") != len(Events) {
+	if strings.Contains(string(moved), exe) || strings.Count(string(moved), "/opt/projview") != len(Events)+1 {
 		t.Errorf("chemin non mis à jour")
 	}
 	// Désinstallation : retour au fichier d'origine.
@@ -82,6 +88,40 @@ func TestInstallKeepsEverything(t *testing.T) {
 	}
 	if string(back) != string(orig) {
 		t.Fatalf("désinstallation incomplète :\n%s", Diff("origine", "après", string(orig), string(back)))
+	}
+}
+
+func TestResumeHook(t *testing.T) {
+	out, err := Merge(nil, exe, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups := decode(t, out)["hooks"].(map[string]any)["StopFailure"].([]any)
+	if len(groups) != 2 {
+		t.Fatalf("StopFailure : %v", groups)
+	}
+	g := groups[1].(map[string]any)
+	h := g["hooks"].([]any)[0].(map[string]any)
+	if g["matcher"] != "rate_limit" || h["command"] != `"`+exe+`" resume-wait` || h["asyncRewake"] != true ||
+		h["timeout"] != float64(ResumeTimeout) || h["async"] != nil {
+		t.Fatalf("hook de reprise : %v", g)
+	}
+	// Installation d'avant la phase 3 ter : le hook de reprise s'ajoute après
+	// le hook d'envoi, une seule fois.
+	old, _ := Merge(nil, exe, true, Options{NoResume: true})
+	if strings.Contains(string(old), "resume-wait") {
+		t.Fatal("NoResume ignoré")
+	}
+	up, _ := Merge(old, exe, true)
+	if string(up) != string(out) {
+		t.Fatalf("mise à niveau :\n%s", Diff("a", "b", string(out), string(up)))
+	}
+	// NoResume retire un hook de reprise déjà installé ; la désinstallation aussi.
+	if down, _ := Merge(out, exe, true, Options{NoResume: true}); string(down) != string(old) {
+		t.Fatalf("NoResume après installation :\n%s", Diff("a", "b", string(old), string(down)))
+	}
+	if back, _ := Merge(out, exe, false); strings.TrimSpace(string(back)) != "{}" {
+		t.Fatalf("désinstallation : %s", back)
 	}
 }
 
@@ -107,7 +147,7 @@ func TestMixedGroup(t *testing.T) {
 	}
 	out, _ = Merge([]byte(in), exe, true)
 	stop := decode(t, out)["hooks"].(map[string]any)["Stop"].([]any)
-	if len(stop) != 2 || strings.Count(string(out), "projview") != len(Events) {
+	if len(stop) != 2 || strings.Count(string(out), "projview") != len(Events)+1 { // +1 : hook de reprise
 		t.Fatalf("groupe mixte : %s", out)
 	}
 }

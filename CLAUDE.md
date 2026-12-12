@@ -20,7 +20,7 @@ Le projet est décrit dans `PLAN.md`. Le lire en entier avant toute action.
 
 ## Règles impératives
 
-- Les commandes appelées par Claude Code (`projview hook`, `projview statusline`) ne doivent jamais bloquer ni faire échouer une session : code de sortie 0 en toutes circonstances, délai réseau de 2 s maximum, aucune exception non rattrapée.
+- Les commandes appelées par Claude Code (`projview hook`, `projview statusline`, `projview resume-wait`) ne doivent jamais bloquer ni faire échouer une session : code de sortie 0 en toutes circonstances, délai réseau de 2 s maximum, aucune exception non rattrapée. Seule exception : `projview resume-wait`, hook asynchrone (`asyncRewake`) qui ne peut ni bloquer ni faire échouer la session, sort avec le code 2 pour la réveiller après une limite d'usage, et seulement dans ce cas (D32).
 - Ne jamais écraser `~/.claude/settings.json` : sauvegarde horodatée, fusion des clés existantes, affichage du différentiel et confirmation de Kylian avant écriture.
 - Ignorer tout événement quand `PROJVIEW_DISABLE=1` (sessions lancées par `projview analyse`).
 - Aucun secret dans le dépôt, les logs ou la base. Le jeton vient de la variable `PROJVIEW_TOKEN`, sinon du fichier `~/.config/projview/env` (lignes `CLE=valeur`, droits 600). Fournir un `.env.example` sans valeurs.

@@ -17,6 +17,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
+	"regexp"
 	"time"
 
 	"github.com/kylian69/projview/client/internal/config"
@@ -54,7 +56,13 @@ type Options struct {
 	SettleQuiet, SettleMax time.Duration
 	// Snapshots active les instantanés de projet ; nil pour ne pas en prendre.
 	Snapshots *Snapshots
+	// ResumeDir contient les compteurs de reprises automatiques (D32) : celui
+	// de la session est effacé à la fin d'un tour réussi (Stop).
+	ResumeDir string
 }
+
+// safeID valide un identifiant de session utilisé comme nom de fichier.
+var safeID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
 // readTriggers sont les événements après lesquels la transcription est relue.
 var readTriggers = map[string]bool{
@@ -121,6 +129,11 @@ func Run(stdin io.Reader, o Options) {
 	}
 	if o.Cfg.Excluded(cwd) {
 		return
+	}
+	if o.ResumeDir != "" && hookdata.Str(ev, "hook_event_name") == "Stop" {
+		if sid := hookdata.Str(ev, "session_id"); safeID.MatchString(sid) {
+			_ = os.Remove(filepath.Join(o.ResumeDir, sid))
+		}
 	}
 	sentAt := start.UTC().Format("2006-01-02T15:04:05.000Z07:00")
 	env, err := o.envelope(sentAt, data)
