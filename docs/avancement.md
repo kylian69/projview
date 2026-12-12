@@ -89,6 +89,14 @@ Démonstration (11–12/12/2026, serveur au schéma 5) :
 - [x] Pause et reprise dans l'interface
 - [ ] Constat à une vraie limite atteinte (livré et déployé, en attente de la prochaine limite)
 
+**À tester par Kylian.** Le hook est installé sur la VM .27 depuis le 12/12/2026. La sauvegarde de `settings.json` a été faite juste avant : `settings.json.bak-20261212-153152`. À la prochaine limite d'usage dans une session Remote Control, vérifier les points suivants :
+
+1. projview affiche la session « En pause (limite) », avec l'heure de reprise, et Discord annonce la reprise prévue.
+2. À l'heure prévue, plus 1 min, la session repart seule sans action de ta part, et Discord annonce « reprise lancée ».
+3. Une autre fois, toucher « Annuler la reprise » depuis le téléphone : la session ne doit pas repartir.
+
+Si la session ne repart pas, noter l'heure de la limite et regarder `~/.cache/projview/hook.log` ainsi que le fil de la session dans projview. On cochera la phase une fois les points 1 à 3 constatés.
+
 ## Phase 4 — Interprétation
 
 - [ ] `projview analyse`
