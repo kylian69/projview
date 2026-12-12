@@ -5,8 +5,10 @@ Le projet est décrit dans `PLAN.md`. Le lire en entier avant toute action.
 ## Façon de travailler
 
 - Une phase à la fois, dans l'ordre de `PLAN.md`. Commencer chaque phase en mode plan, présenter le plan détaillé, attendre l'accord de Kylian avant de coder.
-- À la fin de chaque phase : démonstration des critères « Fini quand », mise à jour de `docs/avancement.md` (cases cochées, date), commit, puis arrêt. Ne pas enchaîner sur la phase suivante sans accord.
-- Une décision d'architecture nouvelle ou modifiée va dans `docs/decisions.md` (date, contexte, choix, raison).
+- À la fin de chaque phase : démonstration des critères « Fini quand », mise à jour de `docs/avancement.md` (cases cochées, ligne « État »), commit, puis arrêt. Ne pas enchaîner sur la phase suivante sans accord.
+- **Avancement** : `docs/avancement.md` est la référence (une case par étape des phases de `PLAN.md`). Chaque changement qui termine une étape coche sa case, avec le commit ou la PR, et met à jour la ligne « État au AAAA-MM-JJ » en tête (cases cochées sur total, phase en cours, prochaine étape). Une étape nouvelle du plan y reçoit sa case.
+- Les tâches **Kylian** (validations, actions sur les VM, Vault, Discord, postes) sont aussi des cases dans le cerveau (note `40-projets/visualiseur-projets`), pour apparaître dans « à traiter » : quand l'une est cochée d'un côté, la cocher de l'autre.
+- Contexte, journal et décisions de conduite du projet : dans le cerveau de Kylian (même note). Les décisions d'architecture restent dans `docs/decisions.md` (date, contexte, choix, raison).
 - Si une hypothèse du plan s'avère fausse (format d'un hook, champ absent, limite de Claude Code), le dire et proposer une correction du plan plutôt que la contourner en silence.
 - Vérifier la documentation de Claude Code (hooks, statusline) plutôt que supposer un format : https://code.claude.com/docs/en/hooks et https://code.claude.com/docs/en/statusline
 
