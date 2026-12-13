@@ -49,7 +49,7 @@ set -a; . ~/.config/projview/env; set +a
 cd ~/projview   # clone du dépôt sur la .27, pour les fichiers d'exemple
 
 curl -s "$PROJVIEW_URL/api/health"
-# {"db":"ok","schema":6,"status":"ok","version":"…"}
+# {"db":"ok","schema":7,"status":"ok","version":"…"}
 
 curl -s -o /dev/null -w '%{http_code}\n' -X POST -d @tests/fixtures/hooks/pre_tool_use.json "$PROJVIEW_URL/api/events"
 # 401
@@ -114,6 +114,9 @@ Une session arrêtée par une limite d'usage passe « en pause », avec l'heure 
 | `PUT /api/sessions/{id}/pin`, `DELETE …/pin` | lecture + `X-Projview: 1` | épingle ou désépingle une session (D29) ; 403 sans l'en-tête ou depuis une autre origine |
 | `PUT /api/sessions/{id}/autoresume`, `DELETE …/autoresume` | lecture + `X-Projview: 1` | rétablit ou annule la reprise automatique d'une session en pause (D32) |
 | `GET /api/sessions/{id}/autoresume` | écriture | `{"cancelled"}` : consultée par `projview resume-wait` avant de réveiller la session |
+| `POST /api/analyses` | écriture | enregistre une analyse de `projview analyse` (enveloppe contenant un `projview:analysis`) ; 404 si le projet est inconnu (D33) |
+| `GET /api/projects/lookup?key=…` | écriture | `{"id","registered"}` : le client vérifie qu'un projet est enregistré avant de l'analyser |
+| `GET /api/projects/{id}/analyses?limit=N` | lecture | analyses du projet, des plus récentes aux plus anciennes (20 par défaut, 200 au plus) |
 | `POST /api/projects` | écriture | enregistre un projet (enveloppe contenant un `projview:snapshot`) ; réponse `{"id"}` |
 | `GET /api/projects` | lecture | projets enregistrés et non enregistrés, avec stack, avancement et sessions actives |
 | `GET /api/projects/{id}` | lecture | un projet, ses racines et le dernier instantané détaillé de chacune |
@@ -180,6 +183,24 @@ projview             # enregistre le projet, importe ses sessions passées, affi
 `projview [--dry-run] [--no-history] [DOSSIER]` : sans dossier, le dossier courant. Un dépôt sans remote, ou un dossier hors Git, est accepté (clé `machine:/chemin`). Les autres worktrees du dépôt sont déclarés comme emplacements du projet : leurs sessions, passées et futures, y sont rattachées (D31). La commande envoie : sujets des commits, intitulés des cases à cocher et des TODO, premier paragraphe du README, et, pour chaque session passée (90 jours, 200 au plus), son titre ou son premier prompt ; tout est masqué. Les hooks envoient ensuite un instantané au plus toutes les 5 min par dépôt (début et fin de session). Rien n'est envoyé pour un dossier exclu ni avec `PROJVIEW_DISABLE=1`.
 
 Pour essayer la commande contre un autre serveur (par exemple en local), utiliser un cache séparé : `XDG_CACHE_HOME=/tmp/essai projview …`. Sinon la consommation des sessions importées est marquée comme lue et ne partira plus vers le vrai serveur (D27).
+
+### Analyser un projet
+
+```sh
+cd ~/homelab_infra
+projview analyse --dry-run   # affiche le prompt et la commande claude, n'appelle pas Claude
+projview analyse             # analyse par Claude, envoyée au serveur, résumé dans le terminal
+```
+
+`projview analyse [--dry-run] [--model M] [--budget USD] [DOSSIER]` : le projet doit d'abord être enregistré avec `projview`. La commande lance `claude -p` en mode sans extension (`--safe-mode`), avec des outils en lecture seule (Read, Glob, Grep), un budget de 2 $ estimés et 20 tours au plus. Compter 20 à 60 s. La session lancée ne remonte pas dans projview et ne laisse pas de transcription. Le résultat s'affiche sur la page Projet (carte « Analyse ») avec la comparaison avec l'analyse précédente (D33).
+
+Réglages facultatifs dans `~/.config/projview/env` :
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `PROJVIEW_ANALYSE_MODEL` | modèle de Claude Code | modèle de l'analyse, par exemple `sonnet` |
+| `PROJVIEW_ANALYSE_BUDGET` | `2` | plafond estimé en dollars par analyse (0 à 50) |
+| `PROJVIEW_ANALYSE_AUTO` | désactivée | `1` : analyse automatique à la fin d'une session, au plus une par jour et par projet, seulement s'il y a un nouveau commit ; journal `~/.cache/projview/analyse.log` |
 
 ### Fonctionnement et diagnostic
 

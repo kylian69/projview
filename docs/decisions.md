@@ -192,3 +192,19 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - le passage par une vraie limite dans une session Remote Control reste à constater ;
   - si la session est fermée pendant l'attente, le hook meurt avec elle, sans effet ;
   - si Kylian relance la session à la main avant l'heure prévue, le réveil arrive quand même : le message demande de ne pas refaire ce qui est déjà fait.
+
+## 2026-12-13 — Phase 4
+
+### D33 — Analyse d'un projet par `claude -p`
+
+- Contexte : la page Projet montre des faits (commits, cases, carte du dépôt). La phase 4 y ajoute une lecture par Claude : phase, jalons, avancement estimé, risques, prochaines étapes.
+- Essai du 13/12/2026 : `claude -p` charge par défaut `CLAUDE.md`, les skills et tous les connecteurs MCP. Le premier tour faisait 140 000 tokens et dépassait un budget de 1 $ (`error_max_budget_usd`). Avec `--safe-mode`, l'analyse de projview prend 19 s pour 0,20 $ estimés. `--safe-mode` coupe aussi les hooks. Avec `--no-session-persistence`, aucune transcription n'est écrite, et le serveur ne voit pas la session. `--bare` est écarté : il n'accepte qu'une clé API, pas l'abonnement.
+- Décision : `projview analyse [DOSSIER]` lance `claude -p --safe-mode --output-format json --json-schema <schéma> --tools Read,Glob,Grep --max-turns 20 --max-budget-usd 2 --no-session-persistence` dans la racine du projet, avec `PROJVIEW_DISABLE=1`, 10 min au plus et le prompt sur l'entrée standard.
+  - Le prompt rassemble ce que projview connaît déjà : instantané, cases par section, 30 derniers commits, TODO, titres des 20 dernières sessions. Il désigne aussi les fichiers à lire (README, `CLAUDE.md`, plans) et rappelle les jalons de l'analyse précédente, pour que les intitulés restent comparables. Il passe par le masquage.
+  - La sortie (`structured_output`) est relue et bornée par `internal/analysisdata`, au client puis au serveur : états de jalon permis, 30 jalons et 10 risques ou étapes au plus, textes masqués.
+  - Elle est envoyée par `POST /api/analyses` (jeton d'écriture), avec le modèle, le coût estimé, la durée et le déclencheur (`analyses`, migration 0007). Le client vérifie d'abord que le projet est enregistré (`GET /api/projects/lookup`, jeton d'écriture), pour ne pas payer une analyse que le serveur refuserait.
+  - Modèle et budget : `--model`, `--budget`, `PROJVIEW_ANALYSE_MODEL`, `PROJVIEW_ANALYSE_BUDGET`.
+- Analyse automatique, désactivée par défaut (`PROJVIEW_ANALYSE_AUTO=1`) : à `SessionEnd`, le hook lance `projview analyse --auto` détaché et rend la main tout de suite. L'analyse ne tourne que si aucune analyse n'a eu lieu depuis 24 h pour cette racine, qu'il y a un nouveau commit depuis la dernière et que le projet est enregistré. Un verrou empêche deux analyses simultanées. Journal : `~/.cache/projview/analyse.log`.
+- Interface : carte « Analyse » sur la page Projet. L'avancement estimé par Claude et les cases cochées restent deux barres distinctes et nommées. La comparaison avec l'analyse précédente montre l'écart en points, la phase et les jalons terminés, commencés, nouveaux ou retirés, rapprochés par intitulé. L'historique est présenté en tableau.
+- Raisons : aucune nouvelle dépendance, et la connexion habituelle de Claude Code. Claude lit lui-même le dépôt, en lecture seule. Le coût est borné et lancé à la main par défaut.
+- Limites : le coût affiché est une estimation au tarif de l'API, pas une facture de l'abonnement. Des jalons renommés d'une analyse à l'autre apparaissent comme retirés puis nouveaux.

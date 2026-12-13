@@ -251,6 +251,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D30 | Sons | joués par la page à partir du flux, WAV fabriqué dans la page et joué par `<audio>` ; réglages dans le navigateur |
 | D31 | Worktrees | déclarés comme racines par la commande `projview`, sessions rattachées |
 | D32 | Reprise après une limite | hook `StopFailure` `asyncRewake` → `projview resume-wait` attend la levée puis réveille la session (code 2) ; annulable depuis l'interface |
+| D33 | Analyse | `projview analyse` : `claude -p --safe-mode`, sortie structurée validée, outils en lecture seule, budget 2 $ ; automatique à `SessionEnd` en option, une par jour au plus |
 
 ## 6. Risques
 
