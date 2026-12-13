@@ -36,6 +36,22 @@ func TestLoadEnvFileAndOverride(t *testing.T) {
 	if Load().AutoResume {
 		t.Fatal("PROJVIEW_AUTORESUME=0 ignoré")
 	}
+	for _, k := range []string{"PROJVIEW_ANALYSE_AUTO", "PROJVIEW_ANALYSE_MODEL", "PROJVIEW_ANALYSE_BUDGET"} {
+		t.Setenv(k, "")
+	}
+	if c = Load(); c.AnalyseAuto || c.AnalyseModel != "" || c.AnalyseBudget != 0 {
+		t.Fatalf("analyse : valeurs par défaut %+v", c)
+	}
+	t.Setenv("PROJVIEW_ANALYSE_AUTO", "1")
+	t.Setenv("PROJVIEW_ANALYSE_MODEL", "sonnet")
+	t.Setenv("PROJVIEW_ANALYSE_BUDGET", "0,5")
+	if c = Load(); !c.AnalyseAuto || c.AnalyseModel != "sonnet" || c.AnalyseBudget != 0.5 {
+		t.Fatalf("analyse : %+v", c)
+	}
+	t.Setenv("PROJVIEW_ANALYSE_BUDGET", "500")
+	if Load().AnalyseBudget != 0 {
+		t.Fatal("budget hors bornes accepté")
+	}
 }
 
 func TestExcluded(t *testing.T) {

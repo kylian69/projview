@@ -9,6 +9,7 @@ import (
 	"bufio"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -26,6 +27,11 @@ type Config struct {
 	// AutoResume : reprise automatique après une limite d'usage (D32) ;
 	// désactivée par PROJVIEW_AUTORESUME=0.
 	AutoResume bool
+	// Analyse par claude -p (D33) : analyse automatique à SessionEnd
+	// (PROJVIEW_ANALYSE_AUTO=1, désactivée par défaut), modèle et budget.
+	AnalyseAuto   bool
+	AnalyseModel  string
+	AnalyseBudget float64
 }
 
 // Load lit la configuration. Une erreur de lecture d'un fichier n'est pas
@@ -61,6 +67,14 @@ func Load() Config {
 		c.AutoResume = false
 	default:
 		c.AutoResume = true
+	}
+	switch strings.ToLower(get("PROJVIEW_ANALYSE_AUTO")) {
+	case "1", "true", "oui", "yes", "on":
+		c.AnalyseAuto = true
+	}
+	c.AnalyseModel = get("PROJVIEW_ANALYSE_MODEL")
+	if v, err := strconv.ParseFloat(strings.ReplaceAll(get("PROJVIEW_ANALYSE_BUDGET"), ",", "."), 64); err == nil && v > 0 && v <= 50 {
+		c.AnalyseBudget = v
 	}
 	return c
 }

@@ -3,6 +3,8 @@
 //	projview [--dry-run] [--no-history] [DOSSIER]
 //	                                  enregistre le projet du dossier, envoie son instantané
 //	                                  et importe ses sessions passées
+//	projview analyse [--dry-run] [--model M] [--budget USD] [DOSSIER]
+//	                                  interprétation du projet par claude -p, envoyée au serveur (D33)
 //	projview hook                     appelé par Claude Code (lit l'événement sur stdin)
 //	projview resume-wait              hook StopFailure (rate_limit, asyncRewake) : attend la levée
 //	                                  de la limite puis réveille la session (D32)
@@ -47,6 +49,7 @@ var version = "dev"
 
 const usage = `usage :
   projview [--dry-run] [--no-history] [DOSSIER]
+  projview analyse [--dry-run] [--model M] [--budget USD] [DOSSIER]
   projview hook                    (appelé par Claude Code)
   projview resume-wait             (appelé par Claude Code après une limite d'usage)
   projview statusline              (barre d'état, appelée par Claude Code)
@@ -63,6 +66,8 @@ func main() {
 	case "hook":
 		runHook()
 		os.Exit(0)
+	case "analyse":
+		os.Exit(runAnalyse(os.Args[2:]))
 	case "resume-wait":
 		os.Exit(runResumeWait())
 	case "statusline":
