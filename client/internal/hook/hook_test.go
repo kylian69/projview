@@ -362,3 +362,29 @@ func stopWithLateWrite(t *testing.T, settle time.Duration) int {
 	Run(strings.NewReader(ev), o)
 	return countTypes(fs.all())["projview:usage"]
 }
+
+func TestAnalyseAutoAtSessionEnd(t *testing.T) {
+	fs := &fakeServer{}
+	srv := httptest.NewServer(fs)
+	defer srv.Close()
+	var got []string
+	run := func(event string, auto bool, excluded bool) {
+		o := opts(t, srv.URL)
+		o.Cfg.AnalyseAuto = auto
+		if excluded {
+			o.Cfg.Excludes = []string{"/home/dev"}
+		}
+		o.Analyse = func(cwd string) error { got = append(got, cwd); return nil }
+		Run(strings.NewReader(`{"session_id":"s1","hook_event_name":"`+event+`","cwd":"/home/dev/p"}`), o)
+	}
+	run("SessionEnd", false, false) // désactivée par défaut
+	run("Stop", true, false)        // seulement à SessionEnd
+	run("SessionEnd", true, true)   // dossier exclu
+	if len(got) != 0 {
+		t.Fatalf("analyse lancée à tort : %v", got)
+	}
+	run("SessionEnd", true, false)
+	if len(got) != 1 || got[0] != "/home/dev/p" {
+		t.Fatalf("analyse : %v", got)
+	}
+}

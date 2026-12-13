@@ -59,6 +59,10 @@ type Options struct {
 	// ResumeDir contient les compteurs de reprises automatiques (D32) : celui
 	// de la session est effacé à la fin d'un tour réussi (Stop).
 	ResumeDir string
+	// Analyse lance l'analyse automatique du projet à SessionEnd (D33),
+	// détachée : elle doit rendre la main tout de suite. nil, ou
+	// Cfg.AnalyseAuto faux, pour ne rien lancer.
+	Analyse func(cwd string) error
 }
 
 // safeID valide un identifiant de session utilisé comme nom de fichier.
@@ -157,6 +161,11 @@ func Run(stdin io.Reader, o Options) {
 	// Envoyés ou mis en file : la position de lecture peut avancer.
 	if err := res.Commit(); err != nil {
 		o.Log.Printf("état de lecture de la transcription : %v", err)
+	}
+	if o.Analyse != nil && o.Cfg.AnalyseAuto && hookdata.Str(ev, "hook_event_name") == "SessionEnd" {
+		if err := o.Analyse(cwd); err != nil {
+			o.Log.Printf("analyse automatique : %v", err)
+		}
 	}
 }
 

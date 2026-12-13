@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -53,6 +54,62 @@ func saveAnalyseState(root string, st analyseState) {
 	if data, err := json.Marshal(st); err == nil {
 		_ = os.WriteFile(p, data, 0o600)
 	}
+}
+
+// spawnAnalyse lance « projview analyse --auto DOSSIER » détaché, sans
+// l'attendre (hook SessionEnd, D33). Sa sortie va dans analyse.log.
+func spawnAnalyse(cwd string) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(cacheDir(), 0o700); err != nil {
+		return err
+	}
+	logf, err := os.OpenFile(filepath.Join(cacheDir(), "analyse.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = logf.Close() }()
+	cmd := exec.CommandContext(context.Background(), exe, "analyse", "--auto", cwd) //nolint:gosec // le binaire projview lui-même
+	cmd.Stdout, cmd.Stderr = logf, logf
+	cmd.Dir = cwd
+	detach(cmd)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
+}
+
+// autoDue dit si l'analyse automatique d'une racine est à faire : pas
+// d'analyse depuis 24 h et un nouveau commit depuis la dernière.
+func autoDue(st analyseState, has bool, head string, now time.Time) (bool, string) {
+	if !has {
+		return true, ""
+	}
+	if at, err := time.Parse(time.RFC3339, st.At); err == nil && now.Sub(at) < 24*time.Hour {
+		return false, "analyse de moins de 24 h"
+	}
+	if head == "" || head == st.Head {
+		return false, "aucun nouveau commit"
+	}
+	return true, ""
+}
+
+// lockAnalyse empêche deux analyses simultanées d'une même racine ; un verrou
+// de plus de 30 min est considéré comme abandonné.
+func lockAnalyse(root string) (func(), bool) {
+	p := analyseStatePath(root) + ".lock"
+	_ = os.MkdirAll(filepath.Dir(p), 0o700)
+	if st, err := os.Stat(p); err == nil && time.Since(st.ModTime()) > 30*time.Minute {
+		_ = os.Remove(p)
+	}
+	f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, false
+	}
+	_ = f.Close()
+	return func() { _ = os.Remove(p) }, true
 }
 
 // runAnalyse implémente « projview analyse [--dry-run] [--model M]
@@ -115,6 +172,22 @@ func runAnalyse(args []string) int {
 		sessions = append(sessions, analyse.Session{Start: h.Start, Title: h.Title})
 	}
 	prev, hasPrev := loadAnalyseState(s.Root)
+	if *auto {
+		head := ""
+		if s.Head != nil {
+			head = s.Head.Hash
+		}
+		if ok, why := autoDue(prev, hasPrev, head, time.Now()); !ok {
+			logAuto(s.Root, "rien à faire : "+why)
+			return 0
+		}
+		unlock, ok := lockAnalyse(s.Root)
+		if !ok {
+			logAuto(s.Root, "rien à faire : analyse déjà en cours")
+			return 0
+		}
+		defer unlock()
+	}
 	var prevp *analyse.Previous
 	if hasPrev {
 		prevp = &prev.Previous
@@ -152,6 +225,10 @@ func runAnalyse(args []string) int {
 		return 1
 	}
 	if pid == 0 || !registered {
+		if *auto {
+			logAuto(s.Root, "rien à faire : projet non enregistré")
+			return 0
+		}
 		fmt.Fprintf(os.Stderr, "Le projet %s n'est pas enregistré : lance d'abord « projview » dans %s.\n", s.Name, s.Root)
 		return 1
 	}
@@ -162,6 +239,9 @@ func runAnalyse(args []string) int {
 			b = analyse.DefaultBudget
 		}
 		fmt.Fprintf(os.Stderr, "Analyse de %s par Claude (budget estimé %.2f $ au plus, quelques minutes)…\n", s.Name, b)
+	}
+	if *auto {
+		logAuto(s.Root, "analyse lancée")
 	}
 	out, err := analyse.Run(context.Background(), prompt, opt)
 	if errors.Is(err, analyse.ErrNoClaude) {
@@ -197,9 +277,17 @@ func runAnalyse(args []string) int {
 	}
 	saveAnalyseState(s.Root, st)
 
+	if *auto {
+		logAuto(s.Root, fmt.Sprintf("analyse envoyée : %s, %.0f %%, %.2f $", a.Result.Phase, a.Result.ProgressPct, a.CostUSD))
+		return 0
+	}
 	printAnalysis(a)
 	fmt.Printf("\n%s/#/projet/%d\n", cfg.URL, pid)
 	return 0
+}
+
+func logAuto(root, msg string) {
+	fmt.Fprintf(os.Stderr, "%s %s : %s\n", time.Now().Format(time.RFC3339), root, msg)
 }
 
 var statusMark = map[string]string{analysisdata.Done: "[x]", analysisdata.InProgress: "[~]", analysisdata.Todo: "[ ]"}
