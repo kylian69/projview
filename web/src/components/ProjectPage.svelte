@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import AnalysisCard from './AnalysisCard.svelte';
   import ProgressCurve from './ProgressCurve.svelte';
   import ProjectTimeline from './ProjectTimeline.svelte';
   import RepoMap from './RepoMap.svelte';
@@ -26,6 +27,8 @@
   let timeline = $state(null);
   /** @type {any[]} */
   let past = $state([]);
+  /** @type {any[]} */
+  let analyses = $state([]);
   let error = $state('');
   let more = $state(true);
   let loadingMore = $state(false);
@@ -51,12 +54,14 @@
 
   async function loadProject() {
     try {
-      const [p, t] = await Promise.all([
+      const [p, t, a] = await Promise.all([
         api(`/api/projects/${id}`),
         api(`/api/projects/${id}/timeline`),
+        api(`/api/projects/${id}/analyses`).catch(() => ({ analyses: [] })),
       ]);
       project = p.project;
       timeline = t;
+      analyses = a.analyses;
       error = '';
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
@@ -224,6 +229,8 @@
       {/if}
     {/if}
   </header>
+
+  <AnalysisCard {analyses} checkedPct={snap ? pct : null} {now} />
 
   <section class="card">
     <h3>Frise</h3>
