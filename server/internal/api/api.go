@@ -98,6 +98,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/projects/{id}", read(s.getProject))
 	mux.Handle("GET /api/projects/{id}/timeline", read(s.projectTimeline))
 	mux.Handle("GET /api/projects/{id}/sessions", read(s.projectSessions))
+	mux.Handle("GET /api/projects/{id}/analyses", read(s.projectAnalyses))
+	mux.Handle("GET /api/projects/lookup", write(s.lookupProject))
+	mux.Handle("POST /api/analyses", write(s.postAnalysis))
 	mux.Handle("GET /api/stream", read(s.stream))
 	mux.Handle("GET /api/me", read(func(w http.ResponseWriter, _ *http.Request) {
 		// Seuil d'alerte de contexte, repris par le son de contexte (0 : désactivé).
