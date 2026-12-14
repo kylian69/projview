@@ -224,3 +224,18 @@ func TestResumeMessage(t *testing.T) {
 		t.Fatalf("sans heure : %q", m)
 	}
 }
+
+func TestPermissionMessage(t *testing.T) {
+	s := store.Session{ID: "0123456789ab", Cwd: "/home/u/projview", Machine: "vm27",
+		WaitingReason: "permission", WaitingDetail: "make test"}
+	m := PermissionMessage(s, "https://projview.lumero.fr/")
+	if !strings.Contains(m, "attend ta permission pour : `make test`\n👉 Autoriser ou refuser sur projview :\nhttps://projview.lumero.fr/#/session/0123456789ab") {
+		t.Fatalf("message : %q", m)
+	}
+	if m := PermissionMessage(s, ""); strings.Contains(m, "projview :") {
+		t.Fatalf("invitation sans lien : %q", m)
+	}
+	if m := Message(s, "http://x"); strings.Contains(m, "Autoriser") {
+		t.Fatalf("message ordinaire : %q", m)
+	}
+}

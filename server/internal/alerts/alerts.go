@@ -181,7 +181,13 @@ func (a *Alerter) handle(ctx context.Context, j job) {
 	if sent, err := a.Store.AlertSent(ctx, s.ID, s.WaitingSince); err != nil || sent {
 		return
 	}
-	if err := a.send(ctx, Message(s, a.PublicURL)); err != nil {
+	msg := Message(s, a.PublicURL)
+	if s.WaitingReason == "permission" {
+		if ok, err := a.Store.HasPendingPermission(ctx, s.ID, time.Now()); err == nil && ok {
+			msg = PermissionMessage(s, a.PublicURL)
+		}
+	}
+	if err := a.send(ctx, msg); err != nil {
 		a.Log.Error("alerte Discord non envoyée", "session", s.ID, "err", err)
 		return
 	}
@@ -201,6 +207,16 @@ var reasonText = map[string]string{
 
 // Message compose le texte de l'alerte (masqué, tronqué, sans mention).
 func Message(s store.Session, publicURL string) string {
+	return message(s, publicURL, "")
+}
+
+// PermissionMessage est l'alerte d'une demande à laquelle on peut répondre
+// depuis projview (D36).
+func PermissionMessage(s store.Session, publicURL string) string {
+	return message(s, publicURL, "\n👉 Autoriser ou refuser sur projview :")
+}
+
+func message(s store.Session, publicURL, answer string) string {
 	short := s.ID
 	if len(short) > 8 {
 		short = short[:8]
@@ -219,6 +235,7 @@ func Message(s store.Session, publicURL string) string {
 		fmt.Fprintf(&b, " pour : %s", code(redact.String(hookdata.Truncate(d, 300))))
 	}
 	if publicURL != "" {
+		b.WriteString(answer)
 		fmt.Fprintf(&b, "\n%s/#/session/%s", strings.TrimRight(publicURL, "/"), url.PathEscape(s.ID))
 	}
 	return hookdata.Truncate(b.String(), 1900)

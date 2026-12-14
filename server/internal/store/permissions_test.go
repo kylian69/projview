@@ -33,12 +33,21 @@ func TestPermissionExpiry(t *testing.T) {
 		Now: now, Wait: time.Minute}); q.Status != PermDisabled {
 		t.Fatalf("autre machine : %+v", q)
 	}
+	if ok, err := s.HasPendingPermission(ctx, "s", now); err != nil || !ok {
+		t.Fatalf("demande en attente non vue : %v %v", ok, err)
+	}
+	if ok, _ := s.HasPendingPermission(ctx, "t", now); ok {
+		t.Fatal("demande coupée vue en attente")
+	}
 	if list, _ := s.PendingPermissions(ctx, now); len(list) != 1 {
 		t.Fatalf("en attente : %v", list)
 	}
 	later := now.Add(61 * time.Second)
 	if list, _ := s.PendingPermissions(ctx, later); len(list) != 0 {
 		t.Fatalf("expirée encore listée : %v", list)
+	}
+	if ok, _ := s.HasPendingPermission(ctx, "s", later); ok {
+		t.Fatal("demande expirée vue en attente")
 	}
 	if got, _ := s.GetPermission(ctx, p.ID, later); got.Status != PermExpired {
 		t.Fatalf("expiration : %+v", got)

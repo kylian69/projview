@@ -229,3 +229,13 @@ func (s *Store) SetRemotePermissions(ctx context.Context, projectID int64, on bo
 	}
 	return closeWhere(ctx, s.db, "project_id = ? AND status = ?", PermExpired, now, "", projectID, PermPending)
 }
+
+// HasPendingPermission dit si la session a une demande d'autorisation en
+// attente de réponse dans projview.
+func (s *Store) HasPendingPermission(ctx context.Context, sessionID string, now time.Time) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM permission_requests WHERE session_id = ? AND status = ? AND expires_at > ?",
+		sessionID, PermPending, fmtTime(now)).Scan(&n)
+	return n > 0, err
+}
