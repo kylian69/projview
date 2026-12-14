@@ -323,28 +323,30 @@ type Root struct {
 
 // Project résume un projet.
 type Project struct {
-	ID             int64           `json:"id"`
-	Key            string          `json:"key"`
-	Name           string          `json:"name"`
-	Registered     bool            `json:"registered"`
-	Description    string          `json:"description"`
-	WebURL         string          `json:"web_url,omitempty"`
-	Stack          json.RawMessage `json:"stack"`
-	HasClaudeMD    bool            `json:"has_claude_md"`
-	CreatedAt      string          `json:"created_at"`
-	LastActivityAt string          `json:"last_activity_at"`
-	Branch         string          `json:"branch,omitempty"` // racine la plus récente
-	Machines       []string        `json:"machines"`
-	CommitCount    int             `json:"commit_count"`
-	LastCommit     *CommitView     `json:"last_commit,omitempty"`
-	FileCount      int             `json:"file_count"`
-	Checked        int             `json:"checked"`
-	Total          int             `json:"total"`
-	TodoCount      int             `json:"todo_count"`
-	Sessions       int             `json:"sessions"`
-	ActiveSessions int             `json:"active_sessions"`
-	CostUSD        float64         `json:"cost_usd"`
-	Roots          []Root          `json:"roots,omitempty"`
+	ID          int64           `json:"id"`
+	Key         string          `json:"key"`
+	Name        string          `json:"name"`
+	Registered  bool            `json:"registered"`
+	Description string          `json:"description"`
+	WebURL      string          `json:"web_url,omitempty"`
+	Stack       json.RawMessage `json:"stack"`
+	HasClaudeMD bool            `json:"has_claude_md"`
+	// RemotePermissions : réponse aux autorisations depuis l'interface (D36).
+	RemotePermissions bool        `json:"remote_permissions"`
+	CreatedAt         string      `json:"created_at"`
+	LastActivityAt    string      `json:"last_activity_at"`
+	Branch            string      `json:"branch,omitempty"` // racine la plus récente
+	Machines          []string    `json:"machines"`
+	CommitCount       int         `json:"commit_count"`
+	LastCommit        *CommitView `json:"last_commit,omitempty"`
+	FileCount         int         `json:"file_count"`
+	Checked           int         `json:"checked"`
+	Total             int         `json:"total"`
+	TodoCount         int         `json:"todo_count"`
+	Sessions          int         `json:"sessions"`
+	ActiveSessions    int         `json:"active_sessions"`
+	CostUSD           float64     `json:"cost_usd"`
+	Roots             []Root      `json:"roots,omitempty"`
 }
 
 // CommitView est un commit tel qu'affiché.
@@ -360,7 +362,7 @@ type CommitView struct {
 const ActiveWithin = 30 * time.Minute
 
 const projectColumns = `p.id, p.key, p.name, p.registered, p.description, p.web_url, p.stack, p.has_claude_md,
-	p.created_at,
+	p.remote_permissions, p.created_at,
 	MAX(p.created_at,
 		COALESCE((SELECT MAX(last_event_at) FROM sessions WHERE project_id = p.id), ''),
 		COALESCE((SELECT MAX(ts) FROM commits WHERE project_id = p.id), ''),
@@ -373,7 +375,7 @@ func scanProject(r scanner) (Project, error) {
 	var p Project
 	var stack string
 	err := r.Scan(&p.ID, &p.Key, &p.Name, &p.Registered, &p.Description, &p.WebURL, &stack, &p.HasClaudeMD,
-		&p.CreatedAt, &p.LastActivityAt, &p.Sessions, &p.ActiveSessions, &p.CostUSD)
+		&p.RemotePermissions, &p.CreatedAt, &p.LastActivityAt, &p.Sessions, &p.ActiveSessions, &p.CostUSD)
 	if stack == "" {
 		stack = "[]"
 	}
@@ -437,7 +439,7 @@ func (s *Store) fillLatest(ctx context.Context, p *Project, detail bool) error {
 
 // ListProjects renvoie tous les projets, les plus récemment actifs d'abord.
 func (s *Store) ListProjects(ctx context.Context, now time.Time) ([]Project, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+projectColumns+" FROM projects p ORDER BY 10 DESC LIMIT 500",
+	rows, err := s.db.QueryContext(ctx, "SELECT "+projectColumns+" FROM projects p ORDER BY 11 DESC LIMIT 500",
 		fmtTime(now.Add(-ActiveWithin)))
 	if err != nil {
 		return nil, err

@@ -101,6 +101,12 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/projects/{id}/analyses", read(s.projectAnalyses))
 	mux.Handle("GET /api/projects/lookup", write(s.lookupProject))
 	mux.Handle("POST /api/analyses", write(s.postAnalysis))
+	mux.Handle("POST /api/permissions", write(s.postPermission))
+	mux.Handle("GET /api/permissions/{id}/wait", write(s.waitPermission))
+	mux.Handle("GET /api/permissions", read(s.listPermissions))
+	mux.Handle("PUT /api/permissions/{id}", s.requireUIWrite(http.HandlerFunc(s.answerPermission)))
+	mux.Handle("PUT /api/projects/{id}/remote-permissions", s.requireUIWrite(http.HandlerFunc(s.setRemotePermissions)))
+	mux.Handle("DELETE /api/projects/{id}/remote-permissions", s.requireUIWrite(http.HandlerFunc(s.setRemotePermissions)))
 	mux.Handle("GET /api/stream", read(s.stream))
 	mux.Handle("GET /api/me", read(func(w http.ResponseWriter, _ *http.Request) {
 		// Seuil d'alerte de contexte, repris par le son de contexte (0 : désactivé).
@@ -228,6 +234,7 @@ func (s *Server) ingest(ctx context.Context, env hookdata.Envelope) (store.Inges
 	}
 	s.Hub.Publish("event", res.Event)
 	s.Hub.Publish("session", s.view(res.Session))
+	s.closePermissionsAfter(ctx, res.Event.SessionID, res.Event.Type)
 	if res.Change.EnteredWait {
 		s.Alerts.Notify(res.Session)
 	}
