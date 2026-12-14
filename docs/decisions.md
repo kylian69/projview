@@ -237,3 +237,27 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - Les fins de ligne CRLF de `settings.json` sont gardées. La lettre de lecteur passe en majuscule, au client et à l'ingestion. Les worktrees sont comparés par fichier, et non par texte.
   - Le droit 600 du fichier `env` n'est pas vérifié sous Windows, où les droits passent par les ACL.
 - Distribution : sur un tag `v*`, la CI publie une release GitHub avec les 6 binaires et `SHA256SUMS`. Les tests du client tournent sous Linux, Windows et macOS.
+
+## 2026-12-14 — Phase 6
+
+### D36 — Répondre aux demandes d'autorisation depuis projview
+
+- Contexte : une session qui attend une autorisation apparaît déjà « en attente » dans projview, et une alerte Discord part. Kylian veut pouvoir répondre depuis le téléphone, y compris par le tunnel (D34). La fonction donne au tableau de bord le pouvoir d'autoriser une commande sur la machine.
+- Essai du 14/12/2026 (Claude Code 2.1.346, `tmux`, `--permission-mode default`), avec un hook `PermissionRequest` `command` synchrone qui attend :
+  - la boîte de dialogue normale s'affiche **pendant** que le hook attend : rien n'est retardé quand on ne répond pas dans projview ;
+  - une réponse `allow` du hook ferme la boîte (« Allowed by PermissionRequest hook ») ; un `deny` avec message aussi, et Claude reçoit le message ;
+  - une réponse donnée dans la boîte tue le processus du hook ; une sortie tardive est sans effet. Le premier qui répond l'emporte ;
+  - en mode `auto` (réglage par défaut de Kylian), le classifieur décide et aucune demande n'arrive : la fonction ne sert qu'aux demandes réellement posées ;
+  - entrée du hook : `tool_name`, `tool_input`, `permission_suggestions`, `permission_mode`, `session_id`, `cwd`, `transcript_path`, `prompt_id`…
+  - d'après la documentation, un hook `async` ne peut pas décider : il faut un hook synchrone, distinct du hook d'envoi.
+- Correction du plan (D6, phase 6) : hook **`command`** et non `http`. Un hook HTTP lirait le jeton dans une variable d'environnement, alors que le jeton est dans `~/.config/projview/env`. La commande réutilise la configuration, le masquage et les exclusions.
+- Décision :
+  - `projview permission` (hook `PermissionRequest`, `timeout` 660 s) envoie la demande masquée à `POST /api/permissions` (2 s au plus). Le serveur répond `disabled` si le projet n'a pas la fonction : la commande sort aussitôt, sans rien écrire. Sinon elle attend la réponse par `GET /api/permissions/{id}/wait` (tranches de 25 s), 10 min au plus. `allow` ou `deny` (message « Refusé depuis projview. ») sont écrits sur la sortie ; sans réponse, en cas d'erreur ou de panne du serveur, elle sort en code 0 sans rien écrire et la boîte normale reste seule.
+  - Deux interrupteurs, coupés par défaut : `PROJVIEW_PERMISSIONS=1` sur la machine (et le hook, ajouté par `projview install --permissions`), et l'option « Autorisations depuis projview » du projet (`projects.remote_permissions`, migration 0008).
+  - Le serveur garde les demandes (`permission_requests`) : `pending`, `allowed`, `denied`, `expired`, `answered_elsewhere`. Une seule demande en attente par session ; elle expire au délai ; elle se clôt `answered_elsewhere` dès que la session reçoit `PostToolUse`, `PostToolUseFailure`, `PermissionDenied`, `Stop`, `StopFailure`, `UserPromptSubmit` ou `SessionEnd`. Une demande close ne peut plus recevoir de réponse (409).
+  - L'interface répond par `PUT /api/permissions/{id}` (cookie, `X-Projview`, `Origin`, comme D29), après une confirmation en deux temps. L'origine (`lan` ou `tunnel`) est notée en base et dans le journal du serveur.
+  - L'alerte Discord d'une demande ouverte dans projview invite à y répondre, avec le lien de la session.
+  - Jamais d'« autoriser toujours » : `updatedPermissions` n'est pas envoyé, et une règle `deny` de Claude Code l'emporte toujours.
+- Raisons : l'essai montre que l'attente ne coûte rien quand on répond dans le terminal ou l'appli. La commande garde les règles du client (masquage, exclusions, `PROJVIEW_DISABLE`). Les deux interrupteurs et la confirmation limitent le risque principal : quiconque passe Access et le jeton de lecture peut autoriser une commande sur un projet activé.
+- `CLAUDE.md` : `projview permission` rejoint les exceptions de la règle des commandes appelées par Claude Code.
+- Reste à vérifier avec Kylian : une session Remote Control pilotée depuis l'appli montre-t-elle aussi sa demande pendant l'attente du hook ?

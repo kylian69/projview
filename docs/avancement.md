@@ -115,3 +115,5 @@ Le 14/12/2026, Kylian a choisi de garder les deux premières cases. Elles attend
 ## Phase 6 — Optionnelle : agir depuis le tableau de bord
 
 - [ ] Réponse aux permissions depuis l'interface
+
+Le 14/12/2026 : essai préalable concluant (la boîte normale reste affichée pendant l'attente du hook, D36). Livré : `projview permission` et `projview install --permissions`, demandes enregistrées par le serveur (migration 0008), boîte Autoriser / Refuser sur la carte et la page de la session, option par projet, invitation dans l'alerte Discord. Essai de bout en bout en local avec une vraie session : autoriser, refuser, et réponse dans le terminal (demande close « répondue ailleurs »). Reste : déploiement, installation sur la VM .27, essai de Kylian depuis le téléphone et dans une session Remote Control.

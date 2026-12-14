@@ -210,7 +210,7 @@ Fini quand : une session sur le poste et une sur la VM, dans le même dépôt, a
 
 ### Phase 6 — Optionnelle : agir depuis le tableau de bord
 
-- Hook `PermissionRequest` en HTTP synchrone : la demande s'affiche dans l'interface avec Autoriser / Refuser ; sans réponse sous le délai, Claude Code reprend la main normalement.
+- Hook `PermissionRequest` synchrone (`projview permission`, en `command` et non en HTTP, D36) : la demande s'affiche dans l'interface avec Autoriser / Refuser ; la boîte normale reste utilisable, et sans réponse sous le délai, Claude Code reprend la main normalement.
 - Désactivée par défaut, activable par projet. À décider après la phase 5, car elle donne au serveur le pouvoir d'autoriser des commandes.
 
 ## 5. Décisions
@@ -224,7 +224,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D3 | Base | SQLite (passage à PostgreSQL seulement si besoin) |
 | D4 | Hôte du serveur | VM 104 « Docker » (pve3), 192.168.1.21, port **8090** (libre, vérifié le 11/12) |
 | D5 | Accès | ~~LAN + Tailscale, pas de Cloudflare en V1~~ remplacée par D34 |
-| D6 | Hooks | `command` asynchrones, pas de hooks HTTP sauf phase 6 |
+| D6 | Hooks | `command` asynchrones ; phase 6 : un hook `command` synchrone (D36) |
 | D7 | Nom | `projview` |
 | D8 | Machines émettrices | VM .27 (Linux), puis MacBook (macOS) et PC fixe (Windows) en phase 5 |
 | D9 | Secrets | Vault, chemin `secret/projview/server` (`write_token`, `read_token`, `discord_webhook`) ; sur chaque machine, `~/.config/projview/env` (droits 600) |
@@ -254,6 +254,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D33 | Analyse | `projview analyse` : `claude -p --safe-mode`, sortie structurée validée, outils en lecture seule, budget 2 $ ; automatique à `SessionEnd` en option, une par jour au plus |
 | D34 | Accès distant | tunnel Cloudflare `projview.lumero.fr` (conteneur `cloudflared` du compose) derrière Cloudflare Access ; les clients envoient toujours par le LAN |
 | D35 | Windows et macOS | hooks Windows en forme exécutable, file réclamée par témoin exclusif, releases GitHub sur tag `v*`, tests du client sur les 3 systèmes |
+| D36 | Autorisations à distance | hook `command` synchrone `projview permission`, deux interrupteurs (machine et projet) coupés par défaut, premier qui répond l'emporte, confirmation en deux temps |
 
 ## 6. Risques
 

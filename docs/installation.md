@@ -129,7 +129,12 @@ Une session arrêtée par une limite d'usage passe « en pause », avec l'heure 
 | `GET /api/projects/{id}` | lecture | un projet, ses racines et le dernier instantané détaillé de chacune |
 | `GET /api/projects/{id}/timeline` | lecture | commits (2 000 au plus), sessions (500 au plus) et points d'avancement |
 | `GET /api/projects/{id}/sessions?before=DATE&limit=N` | lecture | sessions du projet, des plus récentes aux plus anciennes |
-| `GET /api/stream` | lecture | flux SSE : `hello`, `session`, `event`, `project`, battement toutes les 25 s |
+| `POST /api/permissions` | écriture | `{"machine","wait_s","event"}` : enregistre une demande d'autorisation (`PermissionRequest`) ; 200 `{"status":"disabled"}` si le projet n'a pas la fonction, sinon 201 `{"id","status","expires_at"}` (D36) |
+| `GET /api/permissions/{id}/wait?timeout=S` | écriture | attente longue (25 s au plus) de la réponse : `pending`, `allowed`, `denied`, `expired`, `answered_elsewhere` |
+| `GET /api/permissions` | lecture | demandes en attente |
+| `PUT /api/permissions/{id}` | lecture + `X-Projview: 1` | `{"decision":"allow"\|"deny"}` ; 409 si la demande est close |
+| `PUT /api/projects/{id}/remote-permissions`, `DELETE …` | lecture + `X-Projview: 1` | active ou coupe les autorisations depuis projview pour un projet |
+| `GET /api/stream` | lecture | flux SSE : `hello`, `session`, `event`, `project`, `permission`, battement toutes les 25 s |
 | `GET /api/me` | lecture | `{"ok", "context_alert"}` : vérifie la connexion, seuil de contexte du serveur |
 | `POST /api/login`, `POST /api/logout` | libre | pose ou efface le cookie de l'interface |
 | `GET /` | libre | interface web |
@@ -210,6 +215,15 @@ L'installation garde l'ordre et le contenu des clés existantes et ne touche pas
 
 Claude Code recharge normalement `settings.json` tout seul ; sinon, relancer les sessions ouvertes.
 
+### Répondre aux autorisations depuis projview (facultatif)
+
+Coupé par défaut, à deux endroits (D36) :
+
+1. Sur la machine : `projview install --permissions` ajoute un hook synchrone `PermissionRequest`, `timeout` 660 s, `"<chemin>/projview" permission` (même procédure : différentiel, sauvegarde, confirmation ; `--no-permissions` le retire, et un `install` ordinaire le garde s'il est déjà là). Puis `PROJVIEW_PERMISSIONS=1` dans `~/.config/projview/env`.
+2. Dans projview : page du projet, « Autorisations depuis projview ».
+
+Quand Claude Code demande une autorisation, la carte de la session montre la commande avec Autoriser / Refuser, à confirmer. La boîte de dialogue habituelle reste affichée : le premier qui répond l'emporte. Sans réponse en 10 min, ou si le serveur est injoignable, `projview permission` sort sans rien décider. Jamais d'« autoriser toujours ». En mode `auto`, Claude Code décide seul et aucune demande n'arrive.
+
 ### Enregistrer un projet
 
 ```sh
@@ -247,6 +261,7 @@ Réglages facultatifs dans `~/.config/projview/env` :
 - `projview statusline` affiche la barre enveloppée, ou `projview · ctx 9 % · 0,01 $ · <modèle>`, et envoie au plus toutes les 5 s un instantané (coût, contexte, quotas). Elle ne tourne que dans le terminal interactif : les sessions Remote Control n'en ont pas, leur jauge vient de la transcription.
 - La fenêtre d'auto-compaction réglée (`autoCompactWindow` dans `settings.json` ou `CLAUDE_CODE_AUTO_COMPACT_WINDOW`) est transmise pour que la jauge suive `/context`.
 - `projview resume-wait` : après une limite d'usage, attend sa levée (plus 1 min), vérifie auprès du serveur que la reprise n'a pas été annulée, puis sort avec le code 2. Claude Code réveille alors la session avec un message de reprise. Pas de reprise au-delà de 24 h ni après 3 reprises de suite. `PROJVIEW_AUTORESUME=0` dans `~/.config/projview/env` la coupe sur la machine (D32).
+- `projview permission` : sort toujours avec le code 0 ; n'écrit une décision que si elle vient de projview. Rien ne se passe sans `PROJVIEW_PERMISSIONS=1`, pour un dossier exclu, ou avec `PROJVIEW_DISABLE=1`.
 - `PROJVIEW_DISABLE=1` : rien n'est envoyé (sessions lancées par `projview analyse`).
 - `projview status` : configuration (sans afficher le jeton), santé du serveur, taille de la file d'attente, qu'il envoie si le serveur répond.
 - Erreurs : `~/.cache/projview/hook.log` (sans contenu d'événement ni jeton).
