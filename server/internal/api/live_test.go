@@ -140,6 +140,21 @@ func TestLoginCookie(t *testing.T) {
 	if get() != 200 {
 		t.Fatal("cookie refusé")
 	}
+	if strings.Contains(ck, "Secure") {
+		t.Fatalf("cookie Secure en HTTP : %q", ck)
+	}
+	// Derrière le tunnel Cloudflare (D34), le navigateur parle en HTTPS.
+	req, _ := http.NewRequest("POST", ts.URL+"/api/login", strings.NewReader(`{"token":"`+readTok+`"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Forwarded-Proto", "https")
+	tr, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = tr.Body.Close()
+	if ck := tr.Header.Get("Set-Cookie"); tr.StatusCode != 200 || !strings.Contains(ck, "Secure") {
+		t.Fatalf("connexion par le tunnel : %d %q", tr.StatusCode, ck)
+	}
 	post("/api/logout", "")
 	if get() != 401 {
 		t.Fatal("accès après déconnexion")

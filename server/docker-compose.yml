@@ -11,8 +11,8 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      # VM du réseau local, non exposée à Internet (D5). Toutes les interfaces
-      # de la VM, pour garder l'accès par Tailscale possible plus tard.
+      # Réseau local : les machines émettrices et le navigateur à la maison.
+      # L'accès depuis Internet passe seulement par le tunnel ci-dessous (D34).
       - "8090:8090"
     volumes:
       - projview-data:/data
@@ -22,6 +22,28 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 3
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Tunnel Cloudflare piloté à distance (D34) : projview.lumero.fr → projview:8090,
+  # derrière Cloudflare Access. Le jeton du tunnel est dans tunnel.env (droits 600,
+  # Vault : secret/projview/server, clé tunnel_token), lu par ce seul conteneur.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.7
+    container_name: projview-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    env_file: tunnel.env
+    depends_on:
+      - projview
     read_only: true
     security_opt:
       - no-new-privileges:true

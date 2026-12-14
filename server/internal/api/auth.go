@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -59,20 +60,27 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "jeton invalide")
 		return
 	}
-	//nolint:gosec // Secure seulement en HTTPS : l'interface est servie en HTTP sur le LAN (D5)
+	//nolint:gosec // Secure seulement en HTTPS : l'interface est aussi servie en HTTP sur le LAN
 	http.SetCookie(w, &http.Cookie{
 		Name: CookieName, Value: s.cookieValue(), Path: "/",
 		MaxAge: int(CookieMaxAge.Seconds()), HttpOnly: true,
-		SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil,
+		SameSite: http.SameSiteStrictMode, Secure: isHTTPS(r),
 	})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
-	//nolint:gosec // Secure seulement en HTTPS : l'interface est servie en HTTP sur le LAN (D5)
+	//nolint:gosec // Secure seulement en HTTPS : l'interface est aussi servie en HTTP sur le LAN
 	http.SetCookie(w, &http.Cookie{
 		Name: CookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true,
-		SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil,
+		SameSite: http.SameSiteStrictMode, Secure: isHTTPS(r),
 	})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// isHTTPS indique si le navigateur parle en HTTPS : directement, ou derrière
+// le tunnel Cloudflare (D34), qui transmet X-Forwarded-Proto. Un client du LAN
+// qui mentirait sur cet en-tête ne ferait que perdre son propre cookie.
+func isHTTPS(r *http.Request) bool {
+	return r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 }
