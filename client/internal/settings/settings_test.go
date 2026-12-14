@@ -349,7 +349,7 @@ func TestWindowsExecForm(t *testing.T) {
 }
 
 func TestCRLFKept(t *testing.T) {
-	orig := []byte(strings.ReplaceAll(string(sample(t)), "\n", "\r\n"))
+	orig := []byte(strings.ReplaceAll(strings.ReplaceAll(string(sample(t)), "\r\n", "\n"), "\n", "\r\n"))
 	out, err := Merge(orig, exe, true, Options{StatusLine: true})
 	if err != nil {
 		t.Fatal(err)

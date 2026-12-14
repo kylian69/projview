@@ -363,7 +363,7 @@ func TestInvalidInputs(t *testing.T) {
 		}
 	}
 	// Fichier absent : pas d'erreur, rien produit.
-	res, err := rd.Read(sid, "/nexiste/pas/"+sid+".jsonl", "")
+	res, err := rd.Read(sid, filepath.Join(t.TempDir(), "nexiste", sid+".jsonl"), "") // absolu sur chaque système
 	if err != nil || res.Records() != 0 {
 		t.Fatalf("absent : %v %d", err, res.Records())
 	}
