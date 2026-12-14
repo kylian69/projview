@@ -110,6 +110,8 @@ Si la session ne repart pas, noter l'heure de la limite et regarder `~/.cache/pr
 - [ ] Même projet vu depuis deux machines
 - [x] Accès distant depuis le téléphone (tunnel Cloudflare `projview.lumero.fr` derrière Access, D34 ; essai en 4G validé par Kylian le 14/12/2026)
 
+Le 14/12/2026, Kylian a choisi de garder les deux premières cases. Elles attendent un besoin : il ne lance aujourd'hui Claude Code ni sur le Mac ni sur le PC. Ses sessions passent par Remote Control sur la VM .27, ou par claude.ai et l'appli, que projview ne voit pas. Le client est prêt : release `v0.5.0`, compatibilité Windows et macOS, tests sur les 3 systèmes (D35). Il restera à l'installer, puis à faire la démonstration sur deux machines.
+
 ## Phase 6 — Optionnelle : agir depuis le tableau de bord
 
 - [ ] Réponse aux permissions depuis l'interface
