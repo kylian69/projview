@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 permissions:
@@ -33,6 +34,21 @@ jobs:
       - name: go test
         run: go test -race ./...
 
+  go-os:
+    name: Go (tests ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: go test (client et paquets partagés)
+        run: go test ./client/... ./internal/...
+
   web:
     name: Web (lint, tests, build)
     runs-on: ubuntu-latest
@@ -54,7 +70,7 @@ jobs:
 
   client:
     name: Client ${{ matrix.goos }}/${{ matrix.goarch }}
-    needs: go
+    needs: [go, go-os]
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -72,13 +88,38 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           ext=""; [ "$GOOS" = windows ] && ext=".exe"
-          go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_SHA::7}" \
+          version="${GITHUB_SHA::7}"
+          [ "$GITHUB_REF_TYPE" = tag ] && version="$GITHUB_REF_NAME"
+          go build -trimpath -ldflags "-s -w -X main.version=${version}" \
             -o "dist/projview-${GOOS}-${GOARCH}${ext}" ./client/cmd/projview
       - uses: actions/upload-artifact@v7
         with:
           name: projview-${{ matrix.goos }}-${{ matrix.goarch }}
           path: dist/
           retention-days: 30
+
+  release:
+    name: Release GitHub
+    if: github.ref_type == 'tag'
+    needs: client
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: projview-*
+          path: dist
+          merge-multiple: true
+      - name: Sommes de contrôle
+        working-directory: dist
+        run: sha256sum projview-* > SHA256SUMS && cat SHA256SUMS
+      - name: Publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "projview $GITHUB_REF_NAME" --generate-notes
 
   image:
     name: Image du serveur
