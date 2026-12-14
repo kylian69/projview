@@ -7,10 +7,11 @@
 //	                                  interprétation du projet par claude -p, envoyée au serveur (D33)
 //	projview hook                     appelé par Claude Code (lit l'événement sur stdin)
 //	projview resume-wait              hook StopFailure (rate_limit, asyncRewake) : attend la levée
+//	projview permission               hook PermissionRequest synchrone : décision prise dans l'interface (D36)
 //	                                  de la limite puis réveille la session (D32)
 //	projview statusline [--wrap-b64 COMMANDE]
 //	                                  barre d'état de Claude Code (lit son entrée sur stdin)
-//	projview install [--dry-run] [--yes] [--exe CHEMIN] [--no-statusline] [--no-resume]
+//	projview install [--dry-run] [--yes] [--exe CHEMIN] [--no-statusline] [--no-resume] [--permissions|--no-permissions]
 //	                                  ajoute les hooks et la barre d'état dans ~/.claude/settings.json
 //	projview uninstall [--dry-run] [--yes]
 //	                                  retire les hooks et la barre d'état projview
@@ -19,6 +20,8 @@
 //
 // « projview hook » et « projview statusline » sortent toujours avec le code 0 (CLAUDE.md, règles
 // impératives). « projview resume-wait » aussi, sauf le code 2 qui réveille la session (D32).
+// « projview permission » attend une décision 10 min au plus, sort toujours avec
+// le code 0 et n'écrit rien au moindre doute : la boîte de dialogue décide (D36).
 package main
 
 import (
@@ -37,6 +40,7 @@ import (
 
 	"github.com/kylian69/projview/client/internal/config"
 	"github.com/kylian69/projview/client/internal/hook"
+	"github.com/kylian69/projview/client/internal/permission"
 	"github.com/kylian69/projview/client/internal/queue"
 	"github.com/kylian69/projview/client/internal/resume"
 	"github.com/kylian69/projview/client/internal/settings"
@@ -52,8 +56,9 @@ const usage = `usage :
   projview analyse [--dry-run] [--model M] [--budget USD] [DOSSIER]
   projview hook                    (appelé par Claude Code)
   projview resume-wait             (appelé par Claude Code après une limite d'usage)
+  projview permission              (appelé par Claude Code pour une demande d'autorisation, D36)
   projview statusline              (barre d'état, appelée par Claude Code)
-  projview install [--dry-run] [--yes] [--exe CHEMIN] [--no-statusline] [--no-resume]
+  projview install [--dry-run] [--yes] [--exe CHEMIN] [--no-statusline] [--no-resume] [--permissions|--no-permissions]
   projview uninstall [--dry-run] [--yes]
   projview status
   projview version`
@@ -68,6 +73,8 @@ func main() {
 		os.Exit(0)
 	case "analyse":
 		os.Exit(runAnalyse(os.Args[2:]))
+	case "permission":
+		os.Exit(runPermission())
 	case "resume-wait":
 		os.Exit(runResumeWait())
 	case "statusline":
@@ -139,6 +146,18 @@ func runResumeWait() (code int) {
 	})
 }
 
+func runPermission() (code int) {
+	// Filet de sécurité : jamais d'échec ni de décision par erreur.
+	defer func() {
+		_ = recover()
+		code = 0
+	}()
+	if os.Getenv("PROJVIEW_DISABLE") == "1" {
+		return 0
+	}
+	return permission.Run(os.Stdin, permission.Options{Hook: options(config.Load())})
+}
+
 func runStatusline(args []string) {
 	// Filet de sécurité : la barre d'état ne doit jamais échouer.
 	defer func() { _ = recover() }()
@@ -189,10 +208,12 @@ func runSettings(args []string, install bool) int {
 	yes := fs.Bool("yes", false, "écrire sans demander (après relecture du différentiel)")
 	exeFlag := fs.String("exe", "", "chemin du binaire projview à utiliser dans les hooks")
 	path := fs.String("settings", settingsPath(), "fichier settings.json de Claude Code")
-	noStatus, noResume := false, false
+	noStatus, noResume, perms, noPerms := false, false, false, false
 	if install {
 		fs.BoolVar(&noStatus, "no-statusline", false, "ne pas installer la barre d'état projview")
 		fs.BoolVar(&noResume, "no-resume", false, "ne pas installer la reprise automatique après une limite d'usage")
+		fs.BoolVar(&perms, "permissions", false, "installer la réponse aux autorisations depuis l'interface (D36)")
+		fs.BoolVar(&noPerms, "no-permissions", false, "retirer la réponse aux autorisations depuis l'interface")
 	}
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -215,7 +236,9 @@ func runSettings(args []string, install bool) int {
 		fmt.Fprintln(os.Stderr, "erreur :", err)
 		return 1
 	}
-	updated, err := settings.Merge(original, exe, install, shellOptions(settings.Options{StatusLine: !noStatus, NoResume: noResume}))
+	updated, err := settings.Merge(original, exe, install, shellOptions(settings.Options{StatusLine: !noStatus, NoResume: noResume,
+		// Déjà installée : gardée par une simple réinstallation.
+		Permissions: !noPerms && (perms || settings.HasPermissionHook(original))}))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "erreur :", err)
 		return 1

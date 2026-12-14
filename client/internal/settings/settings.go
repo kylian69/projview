@@ -49,7 +49,8 @@ const ResumeTimeout = 90000
 // IsProjviewCommand reconnaît une commande de hook installée par projview.
 func IsProjviewCommand(cmd string) bool {
 	c := strings.TrimSpace(cmd)
-	return strings.Contains(c, "projview") && (strings.HasSuffix(c, " hook") || strings.HasSuffix(c, " resume-wait"))
+	return strings.Contains(c, "projview") && (strings.HasSuffix(c, " hook") || strings.HasSuffix(c, " resume-wait") ||
+		strings.HasSuffix(c, " permission"))
 }
 
 // isOurEntry reconnaît un hook projview, en forme shell (command seule) ou en
@@ -58,7 +59,7 @@ func isOurEntry(cmd string, args []string) bool {
 	if len(args) == 0 {
 		return IsProjviewCommand(cmd)
 	}
-	return len(args) == 1 && (args[0] == "hook" || args[0] == "resume-wait") &&
+	return len(args) == 1 && (args[0] == "hook" || args[0] == "resume-wait" || args[0] == "permission") &&
 		strings.Contains(strings.ToLower(cmd), "projview")
 }
 
@@ -179,6 +180,23 @@ type resumeEntry struct {
 	Timeout     int      `json:"timeout"`
 }
 
+// permissionEntry est le hook synchrone de réponse aux autorisations (D36) :
+// ni async ni asyncRewake, puisqu'il rend une décision.
+type permissionEntry struct {
+	Type    string   `json:"type"`
+	Command string   `json:"command"`
+	Args    []string `json:"args,omitempty"`
+	Timeout int      `json:"timeout"`
+}
+
+type permissionGroup struct {
+	Hooks []permissionEntry `json:"hooks"`
+}
+
+// PermissionTimeout (secondes) est le délai déclaré du hook de réponse aux
+// autorisations : un peu au-delà des 10 min d'attente de projview permission.
+const PermissionTimeout = 660
+
 type resumeGroup struct {
 	Matcher string        `json:"matcher"`
 	Hooks   []resumeEntry `json:"hooks"`
@@ -205,6 +223,11 @@ func ourGroups(ev, exe string, opt Options) []json.RawMessage {
 		cmd, args := hookCommand(exe, "resume-wait", opt)
 		out = append(out, encode(resumeGroup{Matcher: "rate_limit", Hooks: []resumeEntry{{
 			Type: "command", Command: cmd, Args: args, AsyncRewake: true, Timeout: ResumeTimeout}}}))
+	}
+	if ev == "PermissionRequest" && opt.Permissions {
+		cmd, args := hookCommand(exe, "permission", opt)
+		out = append(out, encode(permissionGroup{Hooks: []permissionEntry{{
+			Type: "command", Command: cmd, Args: args, Timeout: PermissionTimeout}}}))
 	}
 	return out
 }
@@ -284,6 +307,9 @@ type Options struct {
 	StatusLine bool
 	// NoResume n'installe pas le hook de reprise automatique (D32).
 	NoResume bool
+	// Permissions installe le hook synchrone de réponse aux autorisations
+	// depuis l'interface (D36) ; sans elle, un hook déjà installé est retiré.
+	Permissions bool
 	// Windows écrit les hooks en forme exécutable (command + args) et des
 	// chemins à barres obliques, que Git Bash ne déforme pas.
 	Windows bool
@@ -478,4 +504,29 @@ func writeBackup(base string, data []byte) (string, error) {
 		return name, f.Close()
 	}
 	return "", errors.New("trop de sauvegardes portant le même horodatage")
+}
+
+// HasPermissionHook indique si settings.json contient déjà le hook de
+// réponse aux autorisations de projview.
+func HasPermissionHook(original []byte) bool {
+	var m struct {
+		Hooks map[string][]struct {
+			Hooks []struct {
+				Command string   `json:"command"`
+				Args    []string `json:"args"`
+			} `json:"hooks"`
+		} `json:"hooks"`
+	}
+	if json.Unmarshal(original, &m) != nil {
+		return false
+	}
+	for _, g := range m.Hooks["PermissionRequest"] {
+		for _, h := range g.Hooks {
+			if isOurEntry(h.Command, h.Args) && (strings.HasSuffix(strings.TrimSpace(h.Command), " permission") ||
+				(len(h.Args) == 1 && h.Args[0] == "permission")) {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -364,3 +364,39 @@ func TestCRLFKept(t *testing.T) {
 		t.Fatalf("désinstallation :\n%s", Diff("a", "b", string(orig), string(back)))
 	}
 }
+
+func TestPermissionHook(t *testing.T) {
+	base, _ := Merge(nil, exe, true)
+	if HasPermissionHook(base) || strings.Contains(string(base), " permission") {
+		t.Fatal("hook de réponse installé sans être demandé")
+	}
+	out, err := Merge(base, exe, true, Options{Permissions: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups := decode(t, out)["hooks"].(map[string]any)["PermissionRequest"].([]any)
+	if len(groups) != 2 {
+		t.Fatalf("PermissionRequest : %v", groups)
+	}
+	h := groups[1].(map[string]any)["hooks"].([]any)[0].(map[string]any)
+	if h["command"] != `"`+exe+`" permission` || h["timeout"] != float64(PermissionTimeout) || h["async"] != nil {
+		t.Fatalf("hook de réponse : %v", h)
+	}
+	if !HasPermissionHook(out) {
+		t.Fatal("HasPermissionHook")
+	}
+	if again, _ := Merge(out, exe, true, Options{Permissions: true}); string(again) != string(out) {
+		t.Fatal("réinstallation non idempotente")
+	}
+	if down, _ := Merge(out, exe, true); string(down) != string(base) {
+		t.Fatalf("retrait :\n%s", Diff("a", "b", string(base), string(down)))
+	}
+	if back, _ := Merge(out, exe, false); strings.TrimSpace(string(back)) != "{}" {
+		t.Fatalf("désinstallation : %s", back)
+	}
+	// Windows : forme exécutable.
+	win, _ := Merge(nil, `C:\p\projview.exe`, true, Options{Permissions: true, Windows: true})
+	if !HasPermissionHook(win) || !strings.Contains(string(win), `"permission"`) {
+		t.Fatalf("Windows : %s", win)
+	}
+}
