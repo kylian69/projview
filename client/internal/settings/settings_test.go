@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -178,12 +179,12 @@ func TestWriteBackupAndMode(t *testing.T) {
 	}
 	b, _ := os.ReadFile(backup)
 	st, _ := os.Stat(backup)
-	if string(b) != string(orig) || st.Mode().Perm() != 0o600 {
+	if string(b) != string(orig) || (runtime.GOOS != "windows" && st.Mode().Perm() != 0o600) {
 		t.Errorf("sauvegarde incorrecte (%v)", st.Mode().Perm())
 	}
 	st, _ = os.Stat(path)
 	got, _ := os.ReadFile(path)
-	if string(got) != string(out) || st.Mode().Perm() != 0o644 {
+	if string(got) != string(out) || (runtime.GOOS != "windows" && st.Mode().Perm() != 0o644) {
 		t.Errorf("écriture incorrecte (%v)", st.Mode().Perm())
 	}
 	entries, _ := os.ReadDir(dir)
@@ -344,5 +345,22 @@ func TestWindowsExecForm(t *testing.T) {
 	}
 	if back, _ := Merge(ps, win, false); strings.TrimSpace(string(back)) != "{}" {
 		t.Fatalf("désinstallation PowerShell : %s", back)
+	}
+}
+
+func TestCRLFKept(t *testing.T) {
+	orig := []byte(strings.ReplaceAll(string(sample(t)), "\n", "\r\n"))
+	out, err := Merge(orig, exe, true, Options{StatusLine: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(out), "\n") != strings.Count(string(out), "\r\n") {
+		t.Fatal("fins de ligne mélangées")
+	}
+	if again, _ := Merge(out, exe, true, Options{StatusLine: true}); string(again) != string(out) {
+		t.Fatal("réinstallation non idempotente")
+	}
+	if back, _ := Merge(out, exe, false); string(back) != string(orig) {
+		t.Fatalf("désinstallation :\n%s", Diff("a", "b", string(orig), string(back)))
 	}
 }

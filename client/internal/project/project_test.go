@@ -186,7 +186,7 @@ func TestNoRemoteAndNotGit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(s.Key, "vm:/") || s.WebURL != "" || s.Name != filepath.Base(root) {
+	if s.Key != LocalKey("vm", s.Root) || s.WebURL != "" || s.Name != filepath.Base(root) {
 		t.Fatalf("sans remote : %q %q %q", s.Key, s.WebURL, s.Name)
 	}
 

@@ -405,6 +405,10 @@ func Merge(original []byte, exe string, install bool, opts ...Options) ([]byte, 
 	if normalized(original) == out.String() {
 		return original, nil
 	}
+	// Fichier aux fins de ligne Windows : on les garde.
+	if bytes.Contains(original, []byte("\r\n")) {
+		return bytes.ReplaceAll(out.Bytes(), []byte("\n"), []byte("\r\n")), nil
+	}
 	return out.Bytes(), nil
 }
 

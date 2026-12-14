@@ -694,7 +694,8 @@ func checkboxes(root string, files []string) ([]projectdata.Section, int, int) {
 var todoRe = regexp.MustCompile(`(?:^|\s)(?:#+|//+|/\*+|<!--|--|;+|\*)\s*(?:TODO|FIXME)\b`)
 
 func gitTodos(ctx context.Context, o Options, root string) ([]projectdata.Todo, int) {
-	out, _ := git(ctx, o, root, "grep", "-n", "-I", "-E", `\b(TODO|FIXME)\b`, "--",
+	// -w plutôt que \b, que l'ERE de macOS ne connaît pas.
+	out, _ := git(ctx, o, root, "grep", "-n", "-I", "-w", "-E", `TODO|FIXME`, "--",
 		".", ":(exclude)node_modules", ":(exclude)vendor", ":(exclude)dist", ":(exclude)*.min.js")
 	var todos []projectdata.Todo
 	count := 0
@@ -757,10 +758,24 @@ func Worktrees(ctx context.Context, root string, o Options) []string {
 	if err != nil {
 		return roots
 	}
+	rootInfo, _ := os.Stat(root)
 	for _, l := range strings.Split(out, "\n") {
-		if p, ok := strings.CutPrefix(l, "worktree "); ok && p != root {
-			roots = append(roots, filepath.Clean(p))
+		p, ok := strings.CutPrefix(l, "worktree ")
+		if !ok {
+			continue
 		}
+		p = filepath.Clean(filepath.FromSlash(p))
+		// git écrit le chemin réel : /private/var au lieu de /var sous macOS,
+		// nom long au lieu du nom court 8.3 sous Windows.
+		if p == root || (rootInfo != nil && sameFile(rootInfo, p)) {
+			continue
+		}
+		roots = append(roots, p)
 	}
 	return roots
+}
+
+func sameFile(a os.FileInfo, path string) bool {
+	b, err := os.Stat(path)
+	return err == nil && os.SameFile(a, b)
 }

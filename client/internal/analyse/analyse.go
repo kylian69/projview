@@ -137,9 +137,11 @@ func Prompt(s *projectdata.Snapshot, sessions []Session, prev *Previous) string 
 func KeyFiles(s *projectdata.Snapshot) []string {
 	seen := map[string]bool{}
 	var out []string
+	// Clé en minuscules : sous macOS et Windows, README.md et readme.md sont
+	// le même fichier.
 	add := func(f string) {
-		if f != "" && !seen[f] && len(out) < maxFiles {
-			seen[f] = true
+		if k := strings.ToLower(f); f != "" && !seen[k] && len(out) < maxFiles {
+			seen[k] = true
 			out = append(out, f)
 		}
 	}

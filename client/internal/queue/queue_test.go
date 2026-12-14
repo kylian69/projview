@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -17,7 +18,7 @@ func TestPutClaimDone(t *testing.T) {
 		}
 	}
 	st, _ := os.Stat(q.Dir)
-	if st.Mode().Perm() != 0o700 {
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o700 { // droits par ACL sous Windows
 		t.Errorf("droits du dossier : %v", st.Mode().Perm())
 	}
 	items := q.Claim(3, 1<<20)
@@ -25,7 +26,7 @@ func TestPutClaimDone(t *testing.T) {
 		t.Fatalf("ordre : %+v", items)
 	}
 	info, _ := os.Stat(items[0].path)
-	if info.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("droits du fichier : %v", info.Mode().Perm())
 	}
 	if q.Len() != 5 {
@@ -118,5 +119,29 @@ func TestMaxFiles(t *testing.T) {
 		if filepath.Ext(e.Name()) == "" && e.Name()[0] == '.' {
 			t.Errorf("fichier temporaire restant : %s", e.Name())
 		}
+	}
+}
+
+func TestOrphanMarker(t *testing.T) {
+	q := New(t.TempDir())
+	_, _ = q.Put([]byte("a"), "a")
+	name := q.pending()[0]
+	// Processus tué entre le témoin et le renommage : l'événement reste bloqué
+	// jusqu'à ce que le témoin soit périmé.
+	if err := os.WriteFile(q.marker(name), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if len(q.Claim(1, 100)) != 0 {
+		t.Fatal("témoin ignoré")
+	}
+	old := time.Now().Add(-3 * time.Minute)
+	_ = os.Chtimes(q.marker(name), old, old)
+	items := q.Claim(1, 100)
+	if len(items) != 1 {
+		t.Fatal("témoin périmé non retiré")
+	}
+	q.Done(items)
+	if entries, _ := os.ReadDir(q.Dir); len(entries) != 0 {
+		t.Fatalf("restes : %v", entries)
 	}
 }

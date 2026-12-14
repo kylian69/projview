@@ -3,24 +3,28 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 func TestLoadEnvFileAndOverride(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir sous Windows
 	t.Setenv("PROJVIEW_URL", "")
 	t.Setenv("PROJVIEW_TOKEN", "")
 	t.Setenv("PROJVIEW_MACHINE", "")
 	dir := filepath.Join(home, ".config", "projview")
 	_ = os.MkdirAll(dir, 0o700)
 	_ = os.WriteFile(filepath.Join(dir, "env"), []byte("# commentaire\nexport PROJVIEW_URL=\"http://srv:8090/\"\nPROJVIEW_TOKEN='abc'\nAUTRE\n"), 0o600)
-	_ = os.WriteFile(filepath.Join(dir, "exclude"), []byte("~/travail\n# x\n\nrelatif\n/srv/secret/\n"), 0o600)
+	secret := filepath.Join(t.TempDir(), "secret") // chemin absolu sur chaque système
+	_ = os.WriteFile(filepath.Join(dir, "exclude"), []byte("~/travail\n# x\n\nrelatif\n"+secret+string(filepath.Separator)+"\n"), 0o600)
 	c := Load()
-	if c.URL != "http://srv:8090" || c.Token != "abc" || c.EnvFileMode != 0o600 || c.Machine == "" {
+	if c.URL != "http://srv:8090" || c.Token != "abc" || c.EnvFileMode == 0 || c.Machine == "" ||
+		(runtime.GOOS != "windows" && c.EnvFileMode != 0o600) {
 		t.Fatalf("%+v", c)
 	}
-	if len(c.Excludes) != 2 || c.Excludes[0] != filepath.Join(home, "travail") || c.Excludes[1] != "/srv/secret" {
+	if len(c.Excludes) != 2 || c.Excludes[0] != filepath.Join(home, "travail") || c.Excludes[1] != secret {
 		t.Fatalf("exclusions : %v", c.Excludes)
 	}
 	t.Setenv("PROJVIEW_TOKEN", "env")

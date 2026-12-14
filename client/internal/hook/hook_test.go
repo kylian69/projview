@@ -281,7 +281,7 @@ func TestHookSendsTranscriptUsage(t *testing.T) {
 	o := opts(t, srv.URL)
 	o.Transcripts = &transcript.Reader{Dir: filepath.Join(t.TempDir(), "tr")}
 	p := transcriptCopy(t)
-	ev := `{"session_id":"00000000-0000-4000-8000-000000000020","hook_event_name":"Stop","cwd":"/home/dev/p","transcript_path":"` + p + `"}`
+	ev := `{"session_id":"00000000-0000-4000-8000-000000000020","hook_event_name":"Stop","cwd":"/home/dev/p","transcript_path":` + jsonStr(p) + `}`
 	Run(strings.NewReader(ev), o)
 	n := countTypes(fs.all())
 	if n["Stop"] != 1 || n["projview:usage"] != 8 || n["projview:compact"] != 1 {
@@ -304,7 +304,7 @@ func TestHookTranscriptQueuedWhenDown(t *testing.T) {
 	o := opts(t, deadURL(t))
 	o.Transcripts = &transcript.Reader{Dir: filepath.Join(t.TempDir(), "tr")}
 	p := transcriptCopy(t)
-	ev := `{"session_id":"00000000-0000-4000-8000-000000000020","hook_event_name":"Stop","cwd":"/home/dev/p","transcript_path":"` + p + `"}`
+	ev := `{"session_id":"00000000-0000-4000-8000-000000000020","hook_event_name":"Stop","cwd":"/home/dev/p","transcript_path":` + jsonStr(p) + `}`
 	Run(strings.NewReader(ev), o)
 	if o.Queue.Len() != 10 {
 		t.Fatalf("file : %d", o.Queue.Len())
@@ -358,7 +358,7 @@ func stopWithLateWrite(t *testing.T, settle time.Duration) int {
 		_ = os.WriteFile(full, data, 0o600)
 	}()
 	defer func() { <-done }()
-	ev := `{"session_id":"00000000-0000-4000-8000-000000000020","hook_event_name":"Stop","cwd":"/home/dev/p","transcript_path":"` + full + `"}`
+	ev := `{"session_id":"00000000-0000-4000-8000-000000000020","hook_event_name":"Stop","cwd":"/home/dev/p","transcript_path":` + jsonStr(full) + `}`
 	Run(strings.NewReader(ev), o)
 	return countTypes(fs.all())["projview:usage"]
 }
@@ -387,4 +387,10 @@ func TestAnalyseAutoAtSessionEnd(t *testing.T) {
 	if len(got) != 1 || got[0] != "/home/dev/p" {
 		t.Fatalf("analyse : %v", got)
 	}
+}
+
+// jsonStr encode une chaîne JSON : les chemins Windows contiennent des \.
+func jsonStr(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }

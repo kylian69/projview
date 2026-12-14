@@ -47,7 +47,7 @@ func TestHookSnapshotRateLimited(t *testing.T) {
 		t.Fatal(err)
 	}
 	ev := func(name, cwd string) string {
-		return `{"session_id":"s1","hook_event_name":"` + name + `","cwd":"` + cwd + `"}`
+		return `{"session_id":"s1","hook_event_name":"` + name + `","cwd":` + jsonStr(cwd) + `}`
 	}
 	snaps := func() int { return countTypes(fs.all())["projview:snapshot"] }
 

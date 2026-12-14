@@ -1,9 +1,11 @@
 // Package queue est la file d'attente locale des événements non envoyés.
 //
 // Un événement est un fichier JSON dans le dossier de la file. Pour l'envoyer,
-// un processus le « réclame » en le renommant (suffixe .sending-<pid>) : le
-// renommage est atomique, deux hooks lancés en même temps n'envoient donc
-// jamais le même fichier. Un fichier réclamé depuis plus de StaleAfter (hook
+// un processus le « réclame » : il crée d'abord un témoin .<nom>.claim en
+// création exclusive (O_EXCL, atomique sous Linux, macOS et Windows), puis
+// renomme le fichier (suffixe .sending-<pid>). Deux hooks lancés en même temps
+// n'envoient donc jamais le même fichier, sans dépendre de la sémantique du
+// renommage, qui diffère sous Windows. Un fichier réclamé depuis plus de StaleAfter (hook
 // tué pendant l'envoi) est remis en file. Un éventuel double envoi est ignoré
 // par le serveur grâce à l'uid de l'événement (D17).
 package queue
@@ -148,18 +150,27 @@ func (q *Queue) Claim(max, maxBytes int) []Item {
 		}
 		src := filepath.Join(q.Dir, name)
 		dst := src + suffix
+		marker := q.marker(name)
+		f, err := os.OpenFile(marker, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err != nil {
+			continue // réclamé par un autre processus
+		}
+		_ = f.Close()
 		if os.Rename(src, dst) != nil {
-			continue // déjà réclamé par un autre processus
+			_ = os.Remove(marker)
+			continue // déjà envoyé par un autre processus
 		}
 		now := q.Now()
 		_ = os.Chtimes(dst, now, now)
 		data, err := os.ReadFile(dst)
 		if err != nil || len(data) == 0 {
 			_ = os.Remove(dst)
+			_ = os.Remove(marker)
 			continue
 		}
 		if total+len(data) > maxBytes && len(items) > 0 {
 			_ = os.Rename(dst, src)
+			_ = os.Remove(marker)
 			break
 		}
 		total += len(data)
@@ -175,22 +186,40 @@ func (q *Queue) recoverStale() {
 	}
 	for _, e := range entries {
 		n := e.Name()
-		i := strings.Index(n, ".json"+sending)
-		if i < 0 {
-			continue
-		}
 		info, err := e.Info()
 		if err != nil || q.Now().Sub(info.ModTime()) < StaleAfter {
 			continue
 		}
-		_ = os.Rename(filepath.Join(q.Dir, n), filepath.Join(q.Dir, n[:i+len(".json")]))
+		if strings.HasPrefix(n, ".") && strings.HasSuffix(n, claimSuffix) {
+			// Témoin orphelin (processus tué entre le témoin et le renommage).
+			if _, err := os.Stat(filepath.Join(q.Dir, strings.TrimSuffix(n[1:], claimSuffix))); err == nil {
+				_ = os.Remove(filepath.Join(q.Dir, n))
+			}
+			continue
+		}
+		i := strings.Index(n, ".json"+sending)
+		if i < 0 {
+			continue
+		}
+		orig := n[:i+len(".json")]
+		_ = os.Rename(filepath.Join(q.Dir, n), filepath.Join(q.Dir, orig))
+		_ = os.Remove(q.marker(orig))
 	}
+}
+
+const claimSuffix = ".claim"
+
+// marker est le témoin de réclamation d'un événement ; son nom commence par
+// un point, pending et Len l'ignorent.
+func (q *Queue) marker(name string) string {
+	return filepath.Join(q.Dir, "."+name+claimSuffix)
 }
 
 // Done supprime les événements envoyés.
 func (q *Queue) Done(items []Item) {
 	for _, it := range items {
 		_ = os.Remove(it.path)
+		_ = os.Remove(q.marker(it.name))
 	}
 }
 
@@ -198,5 +227,6 @@ func (q *Queue) Done(items []Item) {
 func (q *Queue) Release(items []Item) {
 	for _, it := range items {
 		_ = os.Rename(it.path, filepath.Join(q.Dir, it.name))
+		_ = os.Remove(q.marker(it.name))
 	}
 }
