@@ -1,5 +1,6 @@
 <script>
   import PauseBox from './PauseBox.svelte';
+  import PermissionBox from './PermissionBox.svelte';
   import PinButton from './PinButton.svelte';
   import StateBadge from './StateBadge.svelte';
   import ContextGauge from './ContextGauge.svelte';
@@ -54,6 +55,7 @@
   </a>
   <span class="pin-slot"><PinButton {session} /></span>
   {#if state === 'limited'}<div class="pause-slot"><PauseBox {session} {now} /></div>{/if}
+  {#if state === 'waiting'}<div class="pause-slot"><PermissionBox {session} {now} /></div>{/if}
 </div>
 
 <style>

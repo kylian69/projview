@@ -1,5 +1,6 @@
 // État partagé alimenté par /api/sessions puis par le flux SSE /api/stream.
-import { api, AuthError, setAutoresume, setPin } from './api.js';
+import { answerPermission, api, AuthError, setAutoresume, setPin } from './api.js';
+import { applyPermission } from './permissions.js';
 import { applySession, upsertSession } from './sessions.js';
 import { allowReplay, inQuiet, loadSettings, saveSettings, soundFor } from './settings.js';
 import { play } from './sounds.js';
@@ -19,6 +20,8 @@ export const live = $state({
   notice: '',
   /** Seuil d'alerte de contexte du serveur, en % (0 : aucun). */
   contextAlert: 0,
+  /** Demandes d'autorisation en attente, par session (D36). @type {Record<string, any>} */
+  permissions: {},
 });
 
 /** Réglages des sons, gardés dans ce navigateur (D30). */
@@ -87,6 +90,18 @@ export async function refresh() {
   }
 }
 
+export async function refreshPermissions() {
+  try {
+    const r = await api('/api/permissions');
+    /** @type {Record<string, any>} */
+    let m = {};
+    for (const p of r.permissions) m = applyPermission(m, p);
+    live.permissions = m;
+  } catch {
+    // sans effet : les boutons n'apparaissent pas
+  }
+}
+
 export async function refreshProjects() {
   try {
     const r = await api('/api/projects');
@@ -115,6 +130,7 @@ export function connect() {
     live.connected = true;
     refresh();
     refreshProjects();
+    refreshPermissions();
     loadMe();
     emit({ type: 'resync' });
   });
@@ -132,6 +148,9 @@ export function connect() {
     if (s.project_id && before?.project_id !== s.project_id) refreshProjectsSoon();
   });
   es.addEventListener('event', (m) => emit(JSON.parse(m.data)));
+  es.addEventListener('permission', (m) => {
+    live.permissions = applyPermission(live.permissions, JSON.parse(m.data));
+  });
   es.onerror = () => {
     live.connected = false;
     // EventSource se reconnecte seul, sauf après un refus (401) : il est alors fermé.
@@ -196,5 +215,24 @@ export async function toggleAutoresume(session, enabled) {
     if (e instanceof AuthError) live.auth = 'needed';
     else notify(`Reprise impossible à modifier : ${e instanceof Error ? e.message : String(e)}`);
     return session;
+  }
+}
+
+/**
+ * Répond à une demande d'autorisation ; renvoie true si la réponse est prise.
+ * @param {any} p
+ * @param {'allow' | 'deny'} decision
+ */
+export async function respondPermission(p, decision) {
+  try {
+    const r = await answerPermission(p.id, decision);
+    live.permissions = applyPermission(live.permissions, r);
+    return true;
+  } catch (e) {
+    if (e instanceof AuthError) live.auth = 'needed';
+    else notify(`Réponse non prise : ${e instanceof Error ? e.message : String(e)}`);
+    // La demande a pu être close entre-temps : liste relue.
+    refreshPermissions();
+    return false;
   }
 }

@@ -5,9 +5,9 @@
   import ProjectTimeline from './ProjectTimeline.svelte';
   import RepoMap from './RepoMap.svelte';
   import SessionCard from './SessionCard.svelte';
-  import { api } from '../lib/api.js';
+  import { api, AuthError, setRemotePermissions } from '../lib/api.js';
   import { timeAgo } from '../lib/format.js';
-  import { live, onLiveEvent } from '../lib/live.svelte.js';
+  import { live, notify, onLiveEvent } from '../lib/live.svelte.js';
   import {
     activeSessionsOf,
     groupSections,
@@ -51,6 +51,30 @@
       .map((s) => live.sessions.find((x) => x.id === s.id) ?? s),
   );
   const totalCost = $derived((timeline?.sessions ?? []).reduce((n, s) => n + (s.cost_usd || 0), 0));
+
+  let permBusy = $state(false);
+
+  /** Active ou coupe la réponse aux autorisations depuis projview (D36). */
+  async function togglePermissions() {
+    if (!project || permBusy) return;
+    const on = !project.remote_permissions;
+    if (
+      on &&
+      !confirm(
+        "Toute personne qui ouvre projview pourra autoriser les commandes de Claude pour ce projet. L'activer ?",
+      )
+    )
+      return;
+    permBusy = true;
+    try {
+      await setRemotePermissions(project.id, on);
+      project = { ...project, remote_permissions: on };
+    } catch (e) {
+      if (e instanceof AuthError) live.auth = 'needed';
+      else notify(`Réglage impossible : ${e instanceof Error ? e.message : String(e)}`);
+    }
+    permBusy = false;
+  }
 
   async function loadProject() {
     try {
@@ -313,6 +337,28 @@
     </p>
   {/if}
 
+  <section class="card perms">
+    <h3>Autorisations depuis projview</h3>
+    <label class="switch">
+      <input
+        type="checkbox"
+        checked={!!project.remote_permissions}
+        disabled={permBusy}
+        onchange={togglePermissions}
+      />
+      Répondre aux demandes d'autorisation depuis projview
+    </label>
+    <p class="muted small">
+      {#if project.remote_permissions}
+        Les sessions de ce projet affichent Autoriser / Refuser pendant 10 min ; la boîte de
+        dialogue de Claude Code reste utilisable et la première réponse l'emporte.
+      {:else}
+        Désactivé. Il faut aussi <code>PROJVIEW_PERMISSIONS=1</code> et
+        <code>projview install --permissions</code> sur la machine.
+      {/if}
+    </p>
+  </section>
+
   <section>
     <h3 class="out">Sessions</h3>
     <div class="list">
@@ -335,6 +381,17 @@
 {/if}
 
 <style>
+  .switch {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+  }
+  .switch input {
+    width: 1.3rem;
+    height: 1.3rem;
+  }
   .back {
     display: inline-block;
     margin-bottom: 0.75rem;

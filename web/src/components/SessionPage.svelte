@@ -1,5 +1,6 @@
 <script>
   import PauseBox from './PauseBox.svelte';
+  import PermissionBox from './PermissionBox.svelte';
   import PinButton from './PinButton.svelte';
   import { onMount } from 'svelte';
   import StateBadge from './StateBadge.svelte';
@@ -128,6 +129,7 @@
           depuis {timeAgo(session.waiting_since, now).replace('il y a ', '')}
         </span>
       </div>
+      <PermissionBox {session} {now} />
     {:else if state === 'error' && session.error_detail}
       <p class="err">{session.error_detail}</p>
     {:else if state === 'limited'}

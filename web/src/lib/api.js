@@ -70,3 +70,37 @@ export async function setPin(id, pinned, fetcher = fetch) {
   );
   return r.session;
 }
+
+/**
+ * Répond à une demande d'autorisation (D36) ; même autorisation que
+ * l'épingle (D29). Renvoie la demande à jour.
+ * @param {string} id
+ * @param {'allow' | 'deny'} decision
+ * @param {typeof fetch} [fetcher]
+ */
+export async function answerPermission(id, decision, fetcher = fetch) {
+  const r = await api(
+    `/api/permissions/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      headers: { 'X-Projview': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision }),
+    },
+    fetcher,
+  );
+  return r.permission;
+}
+
+/**
+ * Active ou coupe la réponse aux autorisations pour un projet (D36).
+ * @param {number} projectId
+ * @param {boolean} on
+ * @param {typeof fetch} [fetcher]
+ */
+export async function setRemotePermissions(projectId, on, fetcher = fetch) {
+  return api(
+    `/api/projects/${projectId}/remote-permissions`,
+    { method: on ? 'PUT' : 'DELETE', headers: { 'X-Projview': '1' } },
+    fetcher,
+  );
+}
