@@ -184,6 +184,16 @@ func pathOK(p string, allowEmpty bool) bool {
 	return true
 }
 
+// NormPath met en majuscule la lettre de lecteur d'un chemin Windows
+// (c:\x → C:\x) : Claude Code et le shell ne l'écrivent pas toujours de la
+// même façon, et le rattachement d'une session à sa racine compare les textes.
+func NormPath(p string) string {
+	if len(p) >= 2 && p[1] == ':' && p[0] >= 'a' && p[0] <= 'z' {
+		return string(p[0]-'a'+'A') + p[1:]
+	}
+	return p
+}
+
 // absPath accepte un chemin absolu Unix ou Windows (C:\…), quelle que soit la
 // plateforme du serveur.
 func absPath(p string) bool {
@@ -228,6 +238,10 @@ func ParseSnapshot(raw []byte) (Snapshot, error) {
 	}
 	if len(s.Worktrees) > MaxWorktrees {
 		return s, errors.New("instantané : trop de worktrees")
+	}
+	s.Root, s.Cwd = NormPath(s.Root), NormPath(s.Cwd)
+	for i := range s.Worktrees {
+		s.Worktrees[i] = NormPath(s.Worktrees[i])
 	}
 	for _, w := range s.Worktrees {
 		if !pathOK(w, false) || !absPath(w) || w == s.Root {
@@ -327,6 +341,7 @@ func ParseHistory(raw []byte) (History, error) {
 	if !pathOK(h.Cwd, false) {
 		return h, errors.New("cwd invalide")
 	}
+	h.Cwd = NormPath(h.Cwd)
 	if !verRe.MatchString(h.Version) || !textOK(h.Model, 100) || !textOK(h.Branch, 250) {
 		return h, errors.New("modèle, version ou branche invalide")
 	}

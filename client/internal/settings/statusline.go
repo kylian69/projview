@@ -10,8 +10,18 @@ import (
 
 // StatusCommand renvoie la commande de barre d'état pour l'exécutable donné ;
 // wrap est la commande de la barre existante, enveloppée (D22).
-func StatusCommand(exe, wrap string) string {
+func StatusCommand(exe, wrap string, opts ...Options) string {
+	var opt Options
+	if len(opts) > 0 {
+		opt = opts[0]
+	}
 	c := `"` + exe + `" statusline`
+	if opt.Windows {
+		c = `"` + strings.ReplaceAll(exe, `\`, "/") + `" statusline`
+		if opt.PowerShell {
+			c = "& " + c
+		}
+	}
 	if wrap != "" {
 		c += " --wrap-b64 " + base64.RawURLEncoding.EncodeToString([]byte(wrap))
 	}
@@ -57,7 +67,7 @@ func jsonString(s string) json.RawMessage {
 
 // mergeStatusLine installe ou retire la barre d'état projview dans root ;
 // renvoie true si root a changé.
-func mergeStatusLine(root *object, exe string, install bool) (bool, error) {
+func mergeStatusLine(root *object, exe string, install bool, opt Options) (bool, error) {
 	raw, present := root.get("statusLine")
 	var sl *object
 	var cmd, typ string
@@ -86,7 +96,7 @@ func mergeStatusLine(root *object, exe string, install bool) (bool, error) {
 		default:
 			wrap = cmd
 		}
-		sl.set("command", jsonString(StatusCommand(exe, wrap)))
+		sl.set("command", jsonString(StatusCommand(exe, wrap, opt)))
 		root.set("statusLine", sl.marshal())
 		return true, nil
 	}

@@ -215,7 +215,7 @@ func runSettings(args []string, install bool) int {
 		fmt.Fprintln(os.Stderr, "erreur :", err)
 		return 1
 	}
-	updated, err := settings.Merge(original, exe, install, settings.Options{StatusLine: !noStatus, NoResume: noResume})
+	updated, err := settings.Merge(original, exe, install, shellOptions(settings.Options{StatusLine: !noStatus, NoResume: noResume}))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "erreur :", err)
 		return 1
@@ -258,6 +258,16 @@ func runSettings(args []string, install bool) int {
 	return 0
 }
 
+// shellOptions règle la forme des commandes selon le système : sous Windows,
+// hooks en forme exécutable et barre d'état pour Git Bash ou PowerShell.
+func shellOptions(o settings.Options) settings.Options {
+	if runtime.GOOS == "windows" {
+		o.Windows = true
+		o.PowerShell = settings.GitBash() == ""
+	}
+	return o
+}
+
 func isTerminal(f *os.File) bool {
 	st, err := f.Stat()
 	return err == nil && st.Mode()&os.ModeCharDevice != 0
@@ -267,7 +277,8 @@ func warnConfig(c config.Config) {
 	if c.URL == "" || c.Token == "" {
 		fmt.Fprintf(os.Stderr, "attention : PROJVIEW_URL ou PROJVIEW_TOKEN absent (%s) ; les événements resteront en file.\n", c.EnvFile)
 	}
-	if c.EnvFileMode != 0 && c.EnvFileMode&0o077 != 0 {
+	// Sous Windows, Go lit toujours 0666 : les droits se règlent par ACL.
+	if runtime.GOOS != "windows" && c.EnvFileMode != 0 && c.EnvFileMode&0o077 != 0 {
 		fmt.Fprintf(os.Stderr, "attention : %s est lisible par d'autres (droits %o), passez-le en 600.\n", c.EnvFile, c.EnvFileMode)
 	}
 }

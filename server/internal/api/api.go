@@ -217,7 +217,7 @@ func (s *Server) ingest(ctx context.Context, env hookdata.Envelope) (store.Inges
 		ReceivedAt: now,
 		Machine:    hookdata.Truncate(env.Machine, 128),
 		OSUser:     hookdata.Truncate(env.User, 128),
-		Cwd:        hookdata.Truncate(hookdata.Str(ev, "cwd"), 1024),
+		Cwd:        projectdata.NormPath(hookdata.Truncate(hookdata.Str(ev, "cwd"), 1024)),
 		Tool:       hookdata.Truncate(hookdata.Str(ev, "tool_name"), 128),
 		Summary:    hookdata.Summarize(ev),
 		Content:    content,

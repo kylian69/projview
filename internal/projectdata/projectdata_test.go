@@ -105,3 +105,18 @@ func TestText(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestNormPath(t *testing.T) {
+	for in, want := range map[string]string{
+		`c:\Users\dev\x`: `C:\Users\dev\x`,
+		`C:\Users\dev`:   `C:\Users\dev`,
+		"d:/src":         "D:/src",
+		"/home/dev":      "/home/dev",
+		"":               "",
+		"c":              "c",
+	} {
+		if got := NormPath(in); got != want {
+			t.Errorf("NormPath(%q) = %q, attendu %q", in, got, want)
+		}
+	}
+}

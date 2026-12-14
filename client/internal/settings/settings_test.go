@@ -303,3 +303,46 @@ func TestStatusLineOddCases(t *testing.T) {
 		}
 	}
 }
+
+func TestWindowsExecForm(t *testing.T) {
+	const win = `C:\Users\dev\AppData\Local\Programs\projview\projview.exe`
+	opt := Options{StatusLine: true, Windows: true}
+	out, err := Merge(nil, win, true, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	hooks := m["hooks"].(map[string]any)
+	h := hooks["PreToolUse"].([]any)[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)
+	const slashed = "C:/Users/dev/AppData/Local/Programs/projview/projview.exe"
+	if h["command"] != slashed || len(h["args"].([]any)) != 1 || h["args"].([]any)[0] != "hook" || h["async"] != true {
+		t.Fatalf("hook Windows : %v", h)
+	}
+	r := hooks["StopFailure"].([]any)[1].(map[string]any)["hooks"].([]any)[0].(map[string]any)
+	if r["command"] != slashed || r["args"].([]any)[0] != "resume-wait" {
+		t.Fatalf("reprise Windows : %v", r)
+	}
+	if sl := m["statusLine"].(map[string]any)["command"]; sl != `"`+slashed+`" statusline` {
+		t.Fatalf("barre Windows : %v", sl)
+	}
+	// Seconde installation : rien à écrire ; passage de la forme shell à la
+	// forme exécutable sans doublon ; désinstallation complète.
+	if again, _ := Merge(out, win, true, opt); string(again) != string(out) {
+		t.Fatalf("réinstallation :\n%s", Diff("a", "b", string(out), string(again)))
+	}
+	shell, _ := Merge(nil, win, true, Options{StatusLine: true})
+	if up, _ := Merge(shell, win, true, opt); string(up) != string(out) {
+		t.Fatalf("forme shell → exécutable :\n%s", Diff("a", "b", string(out), string(up)))
+	}
+	if back, _ := Merge(out, win, false); strings.TrimSpace(string(back)) != "{}" {
+		t.Fatalf("désinstallation : %s", back)
+	}
+	// Sans Git Bash, PowerShell demande l'opérateur d'appel.
+	ps, _ := Merge(nil, win, true, Options{StatusLine: true, Windows: true, PowerShell: true})
+	if sl := decode(t, ps)["statusLine"].(map[string]any)["command"]; sl != `& "`+slashed+`" statusline` {
+		t.Fatalf("barre PowerShell : %v", sl)
+	}
+	if back, _ := Merge(ps, win, false); strings.TrimSpace(string(back)) != "{}" {
+		t.Fatalf("désinstallation PowerShell : %s", back)
+	}
+}

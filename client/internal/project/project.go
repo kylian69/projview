@@ -135,7 +135,7 @@ func LocalKey(machine, root string) string {
 	if machine == "" {
 		machine = "machine"
 	}
-	return machine + ":" + filepath.ToSlash(root)
+	return machine + ":" + filepath.ToSlash(projectdata.NormPath(root))
 }
 
 func git(ctx context.Context, o Options, dir string, args ...string) (string, error) {

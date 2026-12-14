@@ -52,6 +52,26 @@ func IsProjviewCommand(cmd string) bool {
 	return strings.Contains(c, "projview") && (strings.HasSuffix(c, " hook") || strings.HasSuffix(c, " resume-wait"))
 }
 
+// isOurEntry reconnaît un hook projview, en forme shell (command seule) ou en
+// forme exécutable (command + args, installée sous Windows).
+func isOurEntry(cmd string, args []string) bool {
+	if len(args) == 0 {
+		return IsProjviewCommand(cmd)
+	}
+	return len(args) == 1 && (args[0] == "hook" || args[0] == "resume-wait") &&
+		strings.Contains(strings.ToLower(cmd), "projview")
+}
+
+// hookCommand renvoie command et args d'un hook projview. Sous Windows, la
+// forme exécutable ne passe par aucun shell : ni Git Bash (qui retire les \
+// hors guillemets), ni PowerShell (qui refuse "chemin" argument).
+func hookCommand(exe, sub string, opt Options) (string, []string) {
+	if opt.Windows {
+		return strings.ReplaceAll(exe, `\`, "/"), []string{sub}
+	}
+	return `"` + exe + `" ` + sub, nil
+}
+
 // --- objet JSON ordonné ---------------------------------------------------
 
 type member struct {
@@ -140,10 +160,11 @@ func (o *object) marshal() json.RawMessage {
 // --- fusion ---------------------------------------------------------------
 
 type hookEntry struct {
-	Type    string `json:"type"`
-	Command string `json:"command"`
-	Async   bool   `json:"async"`
-	Timeout int    `json:"timeout"`
+	Type    string   `json:"type"`
+	Command string   `json:"command"`
+	Args    []string `json:"args,omitempty"`
+	Async   bool     `json:"async"`
+	Timeout int      `json:"timeout"`
 }
 
 type group struct {
@@ -151,10 +172,11 @@ type group struct {
 }
 
 type resumeEntry struct {
-	Type        string `json:"type"`
-	Command     string `json:"command"`
-	AsyncRewake bool   `json:"asyncRewake"`
-	Timeout     int    `json:"timeout"`
+	Type        string   `json:"type"`
+	Command     string   `json:"command"`
+	Args        []string `json:"args,omitempty"`
+	AsyncRewake bool     `json:"asyncRewake"`
+	Timeout     int      `json:"timeout"`
 }
 
 type resumeGroup struct {
@@ -170,17 +192,19 @@ func encode(v any) json.RawMessage {
 	return bytes.TrimSpace(b.Bytes())
 }
 
-func ourGroup(exe string) json.RawMessage {
-	return encode(group{Hooks: []hookEntry{{Type: "command", Command: Command(exe), Async: true, Timeout: HookTimeout}}})
+func ourGroup(exe string, opt Options) json.RawMessage {
+	cmd, args := hookCommand(exe, "hook", opt)
+	return encode(group{Hooks: []hookEntry{{Type: "command", Command: cmd, Args: args, Async: true, Timeout: HookTimeout}}})
 }
 
 // ourGroups renvoie les groupes projview d'un événement : le hook d'envoi et,
 // pour StopFailure, le hook de reprise après une limite d'usage (D32).
 func ourGroups(ev, exe string, opt Options) []json.RawMessage {
-	out := []json.RawMessage{ourGroup(exe)}
+	out := []json.RawMessage{ourGroup(exe, opt)}
 	if ev == "StopFailure" && !opt.NoResume {
+		cmd, args := hookCommand(exe, "resume-wait", opt)
 		out = append(out, encode(resumeGroup{Matcher: "rate_limit", Hooks: []resumeEntry{{
-			Type: "command", Command: ResumeCommand(exe), AsyncRewake: true, Timeout: ResumeTimeout}}}))
+			Type: "command", Command: cmd, Args: args, AsyncRewake: true, Timeout: ResumeTimeout}}}))
 	}
 	return out
 }
@@ -189,7 +213,8 @@ func ourGroups(ev, exe string, opt Options) []json.RawMessage {
 func isOurGroup(raw json.RawMessage) (ours bool, hasOurs bool) {
 	var g struct {
 		Hooks []struct {
-			Command string `json:"command"`
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
 		} `json:"hooks"`
 	}
 	if json.Unmarshal(raw, &g) != nil || len(g.Hooks) == 0 {
@@ -197,7 +222,7 @@ func isOurGroup(raw json.RawMessage) (ours bool, hasOurs bool) {
 	}
 	ours = true
 	for _, h := range g.Hooks {
-		if IsProjviewCommand(h.Command) {
+		if isOurEntry(h.Command, h.Args) {
 			hasOurs = true
 		} else {
 			ours = false
@@ -224,9 +249,10 @@ func removeOurs(raw json.RawMessage) (json.RawMessage, bool, error) {
 	kept := hooks[:0]
 	for _, h := range hooks {
 		var e struct {
-			Command string `json:"command"`
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
 		}
-		if json.Unmarshal(h, &e) == nil && IsProjviewCommand(e.Command) {
+		if json.Unmarshal(h, &e) == nil && isOurEntry(e.Command, e.Args) {
 			continue
 		}
 		kept = append(kept, h)
@@ -258,6 +284,12 @@ type Options struct {
 	StatusLine bool
 	// NoResume n'installe pas le hook de reprise automatique (D32).
 	NoResume bool
+	// Windows écrit les hooks en forme exécutable (command + args) et des
+	// chemins à barres obliques, que Git Bash ne déforme pas.
+	Windows bool
+	// PowerShell : sous Windows sans Git Bash, Claude Code lance la barre
+	// d'état avec PowerShell, qui demande l'opérateur d'appel &.
+	PowerShell bool
 }
 
 // Merge renvoie le contenu de settings.json avec les hooks projview installés
@@ -360,7 +392,7 @@ func Merge(original []byte, exe string, install bool, opts ...Options) ([]byte, 
 	}
 	// La désinstallation retire toujours la barre projview si elle est là.
 	if opt.StatusLine || !install {
-		if _, err := mergeStatusLine(root, exe, install); err != nil {
+		if _, err := mergeStatusLine(root, exe, install, opt); err != nil {
 			return nil, err
 		}
 	}

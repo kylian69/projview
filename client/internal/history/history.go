@@ -75,9 +75,9 @@ func Find(o Options) ([]Session, error) {
 
 // under indique si p est l'une des racines ou se trouve dessous.
 func under(p string, roots []string) bool {
-	p = filepath.Clean(p)
+	p = projectdata.NormPath(filepath.Clean(p))
 	for _, r := range roots {
-		r = filepath.Clean(r)
+		r = projectdata.NormPath(filepath.Clean(r))
 		if p == r || strings.HasPrefix(p, r+string(filepath.Separator)) {
 			return true
 		}

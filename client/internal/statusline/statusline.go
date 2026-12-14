@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/kylian69/projview/client/internal/hook"
+	"github.com/kylian69/projview/client/internal/settings"
 	"github.com/kylian69/projview/internal/usagedata"
 )
 
@@ -140,7 +141,12 @@ func runWrapped(command string, input []byte) string {
 	// configurée dans settings.json ; Claude Code la lançait de la même façon.
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(ctx, "cmd", "/C", command) //nolint:gosec // commande de l'utilisateur, voir ci-dessus
+		// Même shell que Claude Code : Git Bash s'il est installé, sinon PowerShell.
+		if bash := settings.GitBash(); bash != "" {
+			cmd = exec.CommandContext(ctx, bash, "-c", command) //nolint:gosec // commande de l'utilisateur, voir ci-dessus
+		} else {
+			cmd = exec.CommandContext(ctx, "powershell", "-NoProfile", "-Command", command) //nolint:gosec // idem
+		}
 	} else {
 		cmd = exec.CommandContext(ctx, "sh", "-c", command) //nolint:gosec // commande de l'utilisateur, voir ci-dessus
 	}
