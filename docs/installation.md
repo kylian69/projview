@@ -29,6 +29,13 @@ vault kv get -field=discord_webhook secret/projview/server  # → PROJVIEW_DISCO
 
 Sans `PROJVIEW_DISCORD_WEBHOOK`, le serveur fonctionne sans alerte (le journal de démarrage indique `"alertes_discord":false`).
 
+Tunnel Cloudflare (D34) : le jeton du tunnel « Docker projview » va dans un fichier à part, lu par le seul conteneur `cloudflared` :
+
+```sh
+umask 077
+printf 'TUNNEL_TOKEN=%s\n' "$(vault kv get -field=tunnel_token secret/projview/server)" > tunnel.env
+```
+
 Puis :
 
 ```sh
@@ -81,7 +88,7 @@ docker run --rm -v projview_projview-data:/data -v "$PWD":/backup alpine \
 
 ## Interface
 
-`http://192.168.1.21:8090/` : à la première visite, coller le jeton de lecture (`read_token`) ; un cookie le remplace ensuite pendant 90 jours (D16).
+`http://192.168.1.21:8090/` à la maison, `https://projview.lumero.fr/` de partout (D34) : Cloudflare Access demande d'abord une connexion (une des adresses de la politique « Propriétaire Meniva », code par e-mail ou Google), valable 24 h. Ensuite, à la première visite, coller le jeton de lecture (`read_token`) ; un cookie le remplace pendant 90 jours (D16).
 
 Chaque session affiche la jauge de contexte (comme `/context` : rapportée au seuil d'auto-compaction, 400 000 tokens sur un modèle à 1 M) et son coût en équivalent tarif API. La page d'une session ajoute les totaux de tokens, la courbe du contexte avec les compactions, la courbe du coût cumulé et, si la barre d'état projview tourne, son coût et les quotas 5 h / 7 j (D20 à D22).
 
@@ -150,9 +157,38 @@ Depuis un clone du dépôt (Go requis) :
 make install-client          # → ~/.local/bin/projview
 ```
 
-Ou télécharger le binaire de sa plateforme dans les artefacts de la CI.
+Ou télécharger le binaire de sa plateforme dans la dernière release GitHub (`https://github.com/kylian69/projview/releases`) : `projview-linux-amd64`, `projview-darwin-arm64` (Mac Apple Silicon), `projview-darwin-amd64` (Mac Intel), `projview-windows-amd64.exe`, etc. Les sommes sont dans `SHA256SUMS` (D35).
 
-Configuration dans `~/.config/projview/env` (droits 600), lue aussi par les sessions lancées par systemd :
+macOS :
+
+```sh
+mkdir -p ~/.local/bin && cd ~/.local/bin
+curl -fsSLO https://github.com/kylian69/projview/releases/latest/download/projview-darwin-arm64
+curl -fsSLO https://github.com/kylian69/projview/releases/latest/download/SHA256SUMS
+grep darwin-arm64 SHA256SUMS | shasum -a 256 -c - && rm SHA256SUMS
+mv projview-darwin-arm64 projview && chmod +x projview
+xattr -d com.apple.quarantine projview 2>/dev/null   # binaire non signé
+./projview version
+```
+
+Ajouter `~/.local/bin` au `PATH` s'il n'y est pas (`~/.zshrc`).
+
+Windows (PowerShell) :
+
+```powershell
+$dir = "$env:LOCALAPPDATA\Programs\projview"
+New-Item -ItemType Directory -Force $dir | Out-Null
+$base = "https://github.com/kylian69/projview/releases/latest/download"
+Invoke-WebRequest "$base/projview-windows-amd64.exe" -OutFile "$dir\projview.exe"
+Invoke-WebRequest "$base/SHA256SUMS" -OutFile "$dir\SHA256SUMS"
+(Get-FileHash "$dir\projview.exe").Hash.ToLower()   # à comparer à la ligne windows-amd64 de SHA256SUMS
+[Environment]::SetEnvironmentVariable("Path", "$([Environment]::GetEnvironmentVariable('Path','User'));$dir", "User")
+& "$dir\projview.exe" version
+```
+
+Le binaire n'est pas signé : SmartScreen peut demander une confirmation au premier lancement.
+
+Configuration dans `~/.config/projview/env` (droits 600 ; sous Windows `%USERPROFILE%\.config\projview\env`, protégé par le profil), lue aussi par les sessions lancées par systemd :
 
 ```sh
 PROJVIEW_URL=http://192.168.1.21:8090
@@ -167,6 +203,8 @@ Dossiers exclus (facultatif) : un chemin par ligne dans `~/.config/projview/excl
 projview install --dry-run   # affiche le différentiel de ~/.claude/settings.json, n'écrit rien
 projview install             # même différentiel, puis demande confirmation
 ```
+
+Sous Windows, les hooks sont écrits en forme exécutable (`"command": "C:/…/projview.exe", "args": ["hook"]`), sans shell, et la barre d'état avec des barres obliques, précédée de `&` si Git Bash est absent (D35). Les fins de ligne CRLF du fichier sont gardées.
 
 L'installation garde l'ordre et le contenu des clés existantes et ne touche pas aux autres hooks. Elle ajoute, pour chacun des 17 événements suivis, un hook `command` asynchrone `"<chemin>/projview" hook`, et la barre d'état `"<chemin>/projview" statusline` (`--no-statusline` pour ne pas y toucher). Elle ajoute aussi le hook de reprise automatique : `StopFailure`, `matcher` `rate_limit`, `asyncRewake`, `timeout` 90000 s, `"<chemin>/projview" resume-wait` (`--no-resume` pour ne pas l'installer). Une barre d'état déjà configurée est enveloppée : elle continue de s'afficher, et `uninstall` la remet telle quelle. Avant d'écrire, elle sauvegarde le fichier (`settings.json.bak-AAAAMMJJ-HHMMSS`, droits 600). Relancer `install` ne change rien ; après un déplacement du binaire, elle met le chemin à jour. `projview uninstall` retire uniquement les entrées de projview, avec la même procédure.
 

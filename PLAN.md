@@ -15,7 +15,7 @@ Contraintes :
 - fonctionner pour tous les projets, sans configuration propre à chacun ;
 - serveur central sur le homelab, plusieurs machines émettrices (d'abord la VM Claude-Code V2 `.27`, ensuite le poste) ;
 - ne jamais ralentir ni bloquer une session Claude Code, même si le serveur est éteint ;
-- accessible seulement depuis le réseau local et Tailscale.
+- accessible depuis le réseau local, et de l'extérieur seulement par un tunnel Cloudflare derrière Cloudflare Access (D34).
 
 Hors périmètre : les conversations de l'app Claude (web, mobile, desktop) qui ne passent pas par Claude Code. Elles ne sont pas accessibles en local.
 
@@ -49,7 +49,7 @@ Points de vigilance :
  │ File d'attente locale si le       │          └──────────────────────────────┘
  │ serveur ne répond pas             │                     ▲
  └───────────────────────────────────┘                     │ navigateur
-                                                     PC, téléphone (LAN, Tailscale)
+                                                     PC, téléphone (LAN, tunnel CF)  
 ```
 
 ### Composants
@@ -117,7 +117,7 @@ Points de vigilance :
 
 ### Sécurité
 
-- Écoute seulement sur le réseau local ; accès extérieur par Tailscale. Pas d'exposition Cloudflare en V1.
+- Écoute sur le réseau local ; accès extérieur par un tunnel Cloudflare sortant, derrière Cloudflare Access, puis la connexion projview (D34, qui remplace D5).
 - Jeton d'écriture partagé (en-tête `Authorization: Bearer`), stocké dans Vault, fourni aux machines par variable d'environnement `PROJVIEW_TOKEN`. La lecture de l'interface est protégée par un second jeton ou un mot de passe simple.
 - Masquage avant envoi et à l'ingestion : jetons GitHub, clés API, `Authorization:`, `password=`, contenus de fichiers `.env`, clés privées.
 - Liste de dossiers exclus (`~/.config/projview/exclude`) : aucune donnée envoyée pour les sessions lancées dessous.
@@ -204,7 +204,7 @@ Fini quand : sur deux projets différents (par ex. `homelab_infra` et StellarSta
 - Installation du client sur le MacBook (macOS) et le PC fixe (Windows) : binaires compilés par la CI, publiés dans les releases GitHub.
 - Sous Windows, vérifier l'appel des hooks par Claude Code et les chemins (`%USERPROFILE%\.claude`, `%APPDATA%`).
 - Même projet vu depuis deux machines.
-- Accès Tailscale depuis le téléphone vérifié.
+- Accès distant depuis le téléphone vérifié (tunnel Cloudflare + Access, D34).
 
 Fini quand : une session sur le poste et une sur la VM, dans le même dépôt, apparaissent dans le même projet avec leur machine.
 
@@ -223,7 +223,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D2 | Interface | Svelte + Vite, ECharts, embarquée dans le binaire du serveur |
 | D3 | Base | SQLite (passage à PostgreSQL seulement si besoin) |
 | D4 | Hôte du serveur | VM 104 « Docker » (pve3), 192.168.1.21, port **8090** (libre, vérifié le 11/12) |
-| D5 | Accès | LAN + Tailscale, pas de Cloudflare en V1 |
+| D5 | Accès | ~~LAN + Tailscale, pas de Cloudflare en V1~~ remplacée par D34 |
 | D6 | Hooks | `command` asynchrones, pas de hooks HTTP sauf phase 6 |
 | D7 | Nom | `projview` |
 | D8 | Machines émettrices | VM .27 (Linux), puis MacBook (macOS) et PC fixe (Windows) en phase 5 |
@@ -252,6 +252,8 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D31 | Worktrees | déclarés comme racines par la commande `projview`, sessions rattachées |
 | D32 | Reprise après une limite | hook `StopFailure` `asyncRewake` → `projview resume-wait` attend la levée puis réveille la session (code 2) ; annulable depuis l'interface |
 | D33 | Analyse | `projview analyse` : `claude -p --safe-mode`, sortie structurée validée, outils en lecture seule, budget 2 $ ; automatique à `SessionEnd` en option, une par jour au plus |
+| D34 | Accès distant | tunnel Cloudflare `projview.lumero.fr` (conteneur `cloudflared` du compose) derrière Cloudflare Access ; les clients envoient toujours par le LAN |
+| D35 | Windows et macOS | hooks Windows en forme exécutable, file réclamée par témoin exclusif, releases GitHub sur tag `v*`, tests du client sur les 3 systèmes |
 
 ## 6. Risques
 

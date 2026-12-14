@@ -108,7 +108,7 @@ Si la session ne repart pas, noter l'heure de la limite et regarder `~/.cache/pr
 
 - [ ] Client sur macOS et Windows (releases GitHub)
 - [ ] Même projet vu depuis deux machines
-- [ ] Accès Tailscale depuis le téléphone
+- [ ] Accès distant depuis le téléphone (tunnel Cloudflare `projview.lumero.fr` derrière Access, D34)
 
 ## Phase 6 — Optionnelle : agir depuis le tableau de bord
 

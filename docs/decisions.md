@@ -208,3 +208,32 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Interface : carte « Analyse » sur la page Projet. L'avancement estimé par Claude et les cases cochées restent deux barres distinctes et nommées. La comparaison avec l'analyse précédente montre l'écart en points, la phase et les jalons terminés, commencés, nouveaux ou retirés, rapprochés par intitulé. L'historique est présenté en tableau.
 - Raisons : aucune nouvelle dépendance, et la connexion habituelle de Claude Code. Claude lit lui-même le dépôt, en lecture seule. Le coût est borné et lancé à la main par défaut.
 - Limites : le coût affiché est une estimation au tarif de l'API, pas une facture de l'abonnement. Des jalons renommés d'une analyse à l'autre apparaissent comme retirés puis nouveaux.
+
+## 2026-12-14 — Phase 5
+
+### D34 — Accès distant par tunnel Cloudflare derrière Access (remplace D5)
+
+- Contexte : Kylian veut ouvrir projview depuis le téléphone hors de la maison. Tailscale n'est pas installé sur la VM 104. Kylian a demandé un tunnel Cloudflare, le 14/12/2026. Le homelab en a déjà plusieurs : termix, cerveau-mcp, PFM.
+- Décision :
+  - `https://projview.lumero.fr` passe par un tunnel piloté à distance, « Docker projview », vers `http://projview:8090`. Toute autre adresse renvoie 404.
+  - Le conteneur `cloudflared` vit dans le compose de projview et lit son jeton dans `tunnel.env` (droits 600, Vault `secret/projview/server`, clé `tunnel_token`). Le conteneur projview ne voit pas ce jeton.
+  - Cloudflare Access protège tout le site : application « projview », politique réutilisable « Propriétaire Meniva » (adresses de Kylian), session de 24 h. La connexion projview, par jeton de lecture puis cookie (D16), reste en place derrière Access.
+- Ce qui ne change pas : les machines émettrices envoient par le réseau local (`http://192.168.1.21:8090`). Le jeton d'écriture ne passe pas par Internet. Un poste hors de la maison garde ses événements en file (D17) et les envoie à son retour. Envoyer depuis l'extérieur demanderait un jeton de service Access, qui n'est pas prévu.
+- Serveur : derrière le tunnel, le cookie est `Secure` (`X-Forwarded-Proto: https`). La vérification `Origin` des écritures de l'interface (D29) marche telle quelle, parce que `cloudflared` transmet l'hôte d'origine. Le flux SSE envoie un battement toutes les 25 s, sous le délai d'inactivité de Cloudflare (100 s).
+- Raisons : les tunnels existants donnent un modèle connu. Rien n'écoute sur Internet, puisque le tunnel est sortant. Il y a deux verrous, Access puis le jeton de lecture, et aucun logiciel à installer sur le téléphone.
+- `CLAUDE.md` est mis à jour : aucune autre exposition sans demande explicite.
+
+### D35 — Client sous Windows et macOS
+
+- Constats de la documentation de Claude Code et de la CI sous Windows et macOS (14/12/2026) :
+  - Claude Code lance les hooks avec Git Bash s'il est installé, sinon avec PowerShell. PowerShell refuse `"C:\…\projview.exe" hook`, et Git Bash retire les `\` hors guillemets.
+  - Le renommage seul ne garantissait pas, sous Windows, qu'un seul processus réclame un événement de la file : un essai de la CI l'a montré.
+  - `git grep -E '\b…'` ne trouve rien sous macOS, dont l'ERE ne connaît pas `\b`.
+  - Les systèmes de fichiers de macOS et de Windows ignorent la casse.
+  - `/var` est un lien vers `/private/var` sous macOS, et Windows a des noms courts 8.3.
+- Décisions :
+  - Sous Windows, les hooks sont écrits en forme exécutable (`"command": "C:/…/projview.exe", "args": ["hook"]`), sans shell. La barre d'état, qui n'accepte pas `args`, est `"C:/…/projview.exe" statusline`, précédée de `&` si Git Bash est absent. Une barre enveloppée est lancée avec le même shell que Claude Code.
+  - La file réclame un événement par un témoin créé en exclusif (`O_EXCL`), avant le renommage.
+  - Les fins de ligne CRLF de `settings.json` sont gardées. La lettre de lecteur passe en majuscule, au client et à l'ingestion. Les worktrees sont comparés par fichier, et non par texte.
+  - Le droit 600 du fichier `env` n'est pas vérifié sous Windows, où les droits passent par les ACL.
+- Distribution : sur un tag `v*`, la CI publie une release GitHub avec les 6 binaires et `SHA256SUMS`. Les tests du client tournent sous Linux, Windows et macOS.

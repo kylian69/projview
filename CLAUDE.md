@@ -26,7 +26,7 @@ Le projet est décrit dans `PLAN.md`. Le lire en entier avant toute action.
 - Aucun secret dans le dépôt, les logs ou la base. Le jeton vient de la variable `PROJVIEW_TOKEN`, sinon du fichier `~/.config/projview/env` (lignes `CLE=valeur`, droits 600). Fournir un `.env.example` sans valeurs.
 - Masquer les secrets avant envoi (client) et à l'ingestion (serveur), avec tests.
 - Ne rien envoyer pour un dossier listé dans `~/.config/projview/exclude`.
-- Le serveur n'écoute pas sur Internet. Pas de tunnel ni d'exposition publique sans demande explicite.
+- Le serveur n'est joignable depuis Internet que par le tunnel Cloudflare `projview.lumero.fr`, derrière Cloudflare Access (D34). Aucune autre exposition, et aucun accès au tunnel sans Access, sans demande explicite.
 
 ## Environnement
 
