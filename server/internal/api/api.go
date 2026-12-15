@@ -235,6 +235,9 @@ func (s *Server) ingest(ctx context.Context, env hookdata.Envelope) (store.Inges
 	s.Hub.Publish("event", res.Event)
 	s.Hub.Publish("session", s.view(res.Session))
 	s.closePermissionsAfter(ctx, res.Event.SessionID, res.Event.Type)
+	if res.Event.Type == "Stop" {
+		s.checkSilentTranscript(ctx, res.Session)
+	}
 	if res.Change.EnteredWait {
 		s.Alerts.Notify(res.Session)
 	}
@@ -281,6 +284,12 @@ func (s *Server) ingestUsage(ctx context.Context, env hookdata.Envelope, typ str
 			return errInvalid(err.Error())
 		}
 		n.Compact, cwd = &c, &c.Cwd
+	case usagedata.EventHealth:
+		h, err := usagedata.ParseHealth(env.Event)
+		if err != nil {
+			return errInvalid(err.Error())
+		}
+		return s.ingestHealth(ctx, env, h)
 	case usagedata.EventStatus:
 		st, err := usagedata.ParseStatus(env.Event)
 		if err != nil {

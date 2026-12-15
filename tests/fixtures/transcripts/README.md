@@ -7,6 +7,7 @@ Extraits de vraies transcriptions (`~/.claude/projects/<dossier>/<session>.jsonl
 | `00000000-0000-4000-8000-000000000020.jsonl` | conversation principale : 13 lignes `assistant` pour 8 messages API, puis une compaction (`compact_boundary`) |
 | `00000000-0000-4000-8000-000000000020/subagents/agent-a0000000000000001.jsonl` | sous-agent : `isSidechain: true`, `agentId`, modèle différent |
 | `abime.jsonl` | ligne JSON invalide, puis dernière ligne incomplète (fichier en cours d'écriture) |
+| `format-change.jsonl` | format modifié à la main (D37) : un message lisible, puis `usage` renommé, `input_tokens` devenu texte, `compactMetadata` renommé, et deux lignes `user` dont le texte contient `"type":"assistant"` (à ne pas compter) |
 
 Constats :
 

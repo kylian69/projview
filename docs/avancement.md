@@ -117,3 +117,19 @@ Le 14/12/2026, Kylian a choisi de garder les deux premières cases. Elles attend
 - [x] Réponse aux permissions depuis l'interface (validée par Kylian le 15/12/2026 : autoriser et refuser depuis le téléphone en 4G par le tunnel, alertes Discord, réponse dans l'appli en Remote Control)
 
 Le 14/12/2026 : essai préalable concluant (la boîte normale reste affichée pendant l'attente du hook, D36). Livré : `projview permission` et `projview install --permissions`, demandes enregistrées par le serveur (migration 0008), boîte Autoriser / Refuser sur la carte et la page de la session, option par projet, invitation dans l'alerte Discord. Essai de bout en bout en local avec une vraie session : autoriser, refuser, et réponse dans le terminal (demande close « répondue ailleurs »). Le 15/12/2026 : déployée (schéma 8), installée sur la VM .27 (`projview install --permissions`, `PROJVIEW_PERMISSIONS=1`), activée sur le projet projview. Essais de Kylian concluants, y compris en Remote Control : l'appli affiche sa propre demande pendant que le hook attend, et la réponse donnée dans l'appli l'emporte.
+
+## Surveillance du format des transcriptions (D37)
+
+- [ ] Lignes non comprises comptées par le client, alerte par version de Claude Code et pour une session sans consommation
+
+## Phase 7 — Statistiques
+
+- [ ] Données durables (durées d'état, compteurs par jour)
+- [ ] Page « Statistiques » et carte du projet
+- [ ] Chiffres réels relus par Kylian sur le téléphone
+
+## Phase 8 — Historique et recherche
+
+- [ ] Index durable en texte intégral
+- [ ] Page « Historique » (journal et recherche)
+- [ ] Recherche essayée par Kylian sur le téléphone

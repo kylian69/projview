@@ -55,6 +55,8 @@ type job struct {
 	contextPct float64
 	// resume non vide : alerte de reprise automatique (D32).
 	resume string
+	// text non vide : alerte toute faite (D37), envoyée une fois par clé.
+	text, reason, key string
 }
 
 // Alertes de reprise automatique.
@@ -131,6 +133,20 @@ func (a *Alerter) NotifyContext(s store.Session, pct float64) {
 	}
 }
 
+// NotifyText envoie une alerte déjà rédigée, une seule fois par session et
+// par clé ; elle est enregistrée avec le motif donné.
+func (a *Alerter) NotifyText(sessionID, reason, key, text string) {
+	if !a.Enabled() {
+		return
+	}
+	a.init()
+	select {
+	case a.jobs <- job{sessionID: sessionID, text: text, reason: reason, key: key}:
+	default:
+		a.Log.Warn("file d'alertes pleine, alerte abandonnée", "session", sessionID)
+	}
+}
+
 // NotifyResume annonce une reprise automatique prévue ou lancée (D32) : une
 // alerte par événement projview:resume.
 func (a *Alerter) NotifyResume(s store.Session, kind string) {
@@ -146,6 +162,21 @@ func (a *Alerter) NotifyResume(s store.Session, kind string) {
 }
 
 func (a *Alerter) handle(ctx context.Context, j job) {
+	if j.text != "" {
+		if sent, err := a.Store.AlertSent(ctx, j.sessionID, j.key); err != nil || sent {
+			return
+		}
+		if err := a.send(ctx, j.text); err != nil {
+			a.Log.Error("alerte Discord non envoyée", "session", j.sessionID, "err", err)
+			return
+		}
+		if err := a.Store.InsertAlert(ctx, store.Alert{SessionID: j.sessionID, Reason: j.reason,
+			WaitingSince: j.key, SentAt: time.Now()}); err != nil {
+			a.Log.Error("alerte : enregistrement", "err", err)
+		}
+		a.Log.Info("alerte Discord envoyée", "session", j.sessionID, "motif", j.reason)
+		return
+	}
 	s, err := a.Store.GetSession(ctx, j.sessionID)
 	if err != nil {
 		a.Log.Error("alerte : lecture de la session", "err", err)
@@ -384,4 +415,41 @@ func retryAfter(header string, body []byte) time.Duration {
 	}
 	d := time.Duration(secs * float64(time.Second))
 	return min(max(d, 500*time.Millisecond), 30*time.Second)
+}
+
+// sessionLabel donne « `abcd1234` (`dossier`, machine) » pour une alerte.
+func sessionLabel(s store.Session) string {
+	short := s.ID
+	if len(short) > 8 {
+		short = short[:8]
+	}
+	folder := path.Base(strings.ReplaceAll(s.Cwd, `\`, "/"))
+	if folder == "." || folder == "/" {
+		folder = s.Cwd
+	}
+	return fmt.Sprintf("%s (%s, %s)", code(short), code(folder), clean(s.Machine))
+}
+
+func sessionLink(s store.Session, publicURL string) string {
+	if publicURL == "" {
+		return ""
+	}
+	return fmt.Sprintf("\n%s/#/session/%s", strings.TrimRight(publicURL, "/"), url.PathEscape(s.ID))
+}
+
+// FormatMessage annonce des lignes de transcription illisibles pour une
+// version de Claude Code (D37).
+func FormatMessage(s store.Session, version string, unreadable int64, publicURL string) string {
+	msg := fmt.Sprintf("⚠️ Claude Code %s : %d ligne(s) de la transcription non lue(s), session %s. "+
+		"Le format a peut-être changé : la consommation affichée par projview peut être fausse.",
+		code(version), unreadable, sessionLabel(s))
+	return hookdata.Truncate(msg+sessionLink(s, publicURL), 1900)
+}
+
+// SilenceMessage annonce une session dont aucune consommation n'arrive plus (D37).
+func SilenceMessage(s store.Session, stops int, publicURL string) string {
+	msg := fmt.Sprintf("⚠️ Session %s : %d fins de tour sans aucune consommation lue. "+
+		"La lecture de la transcription est peut-être cassée (format ou emplacement changé).",
+		sessionLabel(s), stops)
+	return hookdata.Truncate(msg+sessionLink(s, publicURL), 1900)
 }

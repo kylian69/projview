@@ -18,6 +18,7 @@ import (
 	"github.com/kylian69/projview/client/internal/queue"
 	"github.com/kylian69/projview/client/internal/transcript"
 	"github.com/kylian69/projview/internal/hookdata"
+	"github.com/kylian69/projview/internal/usagedata"
 )
 
 // fakeServer enregistre les lots reçus.
@@ -393,4 +394,31 @@ func TestAnalyseAutoAtSessionEnd(t *testing.T) {
 func jsonStr(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
+}
+
+func TestHookSendsTranscriptHealth(t *testing.T) {
+	fs := &fakeServer{}
+	srv := httptest.NewServer(fs)
+	defer srv.Close()
+	o := opts(t, srv.URL)
+	o.Transcripts = &transcript.Reader{Dir: filepath.Join(t.TempDir(), "tr")}
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "tests", "fixtures", "transcripts", "format-change.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "00000000-0000-4000-8000-000000000020.jsonl")
+	if err := os.WriteFile(p, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ev := `{"session_id":"00000000-0000-4000-8000-000000000020","hook_event_name":"Stop","cwd":"/home/dev/p","transcript_path":` + jsonStr(p) + `}`
+	Run(strings.NewReader(ev), o)
+	var health *usagedata.Health
+	for _, e := range fs.all() {
+		if h, err := usagedata.ParseHealth(e.Event); err == nil {
+			health = &h
+		}
+	}
+	if health == nil || health.Unreadable != 3 || health.Read != 1 || health.Version != "2.1.345" {
+		t.Fatalf("santé : %+v (envoyés %v)", health, countTypes(fs.all()))
+	}
 }

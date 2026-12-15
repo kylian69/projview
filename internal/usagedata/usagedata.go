@@ -19,6 +19,7 @@ const (
 	EventUsage   = "projview:usage"
 	EventCompact = "projview:compact"
 	EventStatus  = "projview:status"
+	EventHealth  = "projview:transcript-health"
 )
 
 // IsSynthetic indique si un nom d'événement est un événement projview.
@@ -57,6 +58,18 @@ type Compact struct {
 	Trigger   string `json:"trigger,omitempty"`
 	Pre       int64  `json:"pre_tokens"`
 	Post      int64  `json:"post_tokens"`
+}
+
+// Health signale des lignes de transcription que le client n'a pas su lire
+// (D37) : envoyé seulement quand Unreadable n'est pas nul.
+type Health struct {
+	Event      string `json:"hook_event_name"`
+	SessionID  string `json:"session_id"`
+	Cwd        string `json:"cwd,omitempty"`
+	TS         string `json:"ts"`
+	Version    string `json:"version,omitempty"`
+	Read       int64  `json:"read"`
+	Unreadable int64  `json:"unreadable"`
 }
 
 // RateLimit est un quota de la barre d'état.
@@ -224,4 +237,28 @@ func Clean(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// ParseHealth décode et valide un événement projview:transcript-health.
+func ParseHealth(raw []byte) (Health, error) {
+	var h Health
+	if err := decodeStrict(raw, &h); err != nil {
+		return h, fmt.Errorf("transcript-health : %w", err)
+	}
+	if h.Event != EventHealth {
+		return h, errors.New("transcript-health : type inattendu")
+	}
+	if err := checkCommon(h.SessionID, h.TS); err != nil {
+		return h, err
+	}
+	if err := checkText("version", h.Version); err != nil {
+		return h, err
+	}
+	if err := checkCount("compteurs", h.Read, h.Unreadable); err != nil {
+		return h, err
+	}
+	if h.Unreadable == 0 {
+		return h, errors.New("transcript-health : aucune ligne illisible")
+	}
+	return h, nil
 }

@@ -67,6 +67,11 @@ type Result struct {
 	// Progress est le nombre d'octets avancés par cette lecture, Remaining
 	// ce qui restait à lire ensuite (lignes incomplètes comprises).
 	Progress, Remaining int64
+	// Read compte les messages et compactions lus, Unreadable ceux que la
+	// lecture n'a pas compris (format changé ?), Version la dernière version
+	// de Claude Code vue (D37).
+	Read, Unreadable int64
+	Version          string
 	// commit enregistre la nouvelle position ; à appeler une fois les
 	// enregistrements envoyés ou mis en file.
 	commit func() error
@@ -339,7 +344,19 @@ func (rd *Reader) parseLine(raw []byte, fs *FileState, session, cwd string, res 
 	}
 	var l line
 	if json.Unmarshal(raw, &l) != nil {
+		// Un message d'un autre type peut contenir le marqueur dans son texte :
+		// ne compter que les lignes réellement de type assistant ou system.
+		var head struct {
+			Type    string `json:"type"`
+			Subtype string `json:"subtype"`
+		}
+		if json.Unmarshal(raw, &head) == nil && wantedLine(head.Type, head.Subtype) {
+			res.Unreadable++
+		}
 		return true
+	}
+	if v := usagedata.Clean(l.Version); v != "" {
+		res.Version = v
 	}
 	switch {
 	case l.Type == "assistant" && l.Message != nil && l.Message.Usage != nil && l.Message.ID != "":
@@ -377,6 +394,7 @@ func (rd *Reader) parseLine(raw []byte, fs *FileState, session, cwd string, res 
 			res.Usages = append(res.Usages, rec)
 		}
 		fs.LastID, fs.LastTools = l.Message.ID, tools
+		res.Read++
 	case l.Type == "system" && l.Subtype == "compact_boundary" && l.CompactMetadata != nil && l.UUID != "":
 		if res.Records() >= rd.MaxRecords {
 			return false
@@ -386,8 +404,17 @@ func (rd *Reader) parseLine(raw []byte, fs *FileState, session, cwd string, res 
 			UUID: l.UUID, TS: l.Timestamp, Trigger: usagedata.Clean(l.CompactMetadata.Trigger),
 			Pre: l.CompactMetadata.Pre, Post: l.CompactMetadata.Post,
 		})
+		res.Read++
+	case wantedLine(l.Type, l.Subtype):
+		res.Unreadable++
 	}
 	return true
+}
+
+// wantedLine indique une ligne que la lecture devrait comprendre : un message
+// de l'assistant ou une compaction.
+func wantedLine(typ, subtype string) bool {
+	return typ == "assistant" || (typ == "system" && subtype == "compact_boundary")
 }
 
 // CompactWindow renvoie la fenêtre d'auto-compaction réglée par l'utilisateur

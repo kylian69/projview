@@ -447,3 +447,34 @@ func TestWaitWrites(t *testing.T) {
 		t.Fatalf("fichier absent : %v", d)
 	}
 }
+
+func TestFormatChangeCounted(t *testing.T) {
+	dir := t.TempDir()
+	src, err := os.ReadFile(filepath.Join(fixtures(t), "format-change.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(dir, sid+".jsonl")
+	if err := os.WriteFile(p, src, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := newReader(t).Read(sid, p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Close()
+	if res.Read != 1 || res.Unreadable != 3 || len(res.Usages) != 1 || res.Version != "2.1.345" {
+		t.Fatalf("lu=%d illisible=%d usages=%d version=%q", res.Read, res.Unreadable, len(res.Usages), res.Version)
+	}
+}
+
+func TestFixturesFullyReadable(t *testing.T) {
+	res, err := newReader(t).Read(sid, copyTree(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Close()
+	if res.Unreadable != 0 || res.Read == 0 {
+		t.Fatalf("lu=%d illisible=%d", res.Read, res.Unreadable)
+	}
+}

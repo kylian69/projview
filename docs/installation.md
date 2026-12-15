@@ -29,6 +29,8 @@ vault kv get -field=discord_webhook secret/projview/server  # → PROJVIEW_DISCO
 
 Sans `PROJVIEW_DISCORD_WEBHOOK`, le serveur fonctionne sans alerte (le journal de démarrage indique `"alertes_discord":false`).
 
+En plus des attentes, le serveur alerte quand la lecture des transcriptions semble cassée (D37) : lignes non comprises pour une nouvelle version de Claude Code (une alerte par version), ou session qui enchaîne 3 fins de tour sans consommation reçue (une alerte par session).
+
 Tunnel Cloudflare (D34) : le jeton du tunnel « Docker projview » va dans un fichier à part, lu par le seul conteneur `cloudflared` :
 
 ```sh

@@ -25,6 +25,7 @@ import (
 	"github.com/kylian69/projview/client/internal/queue"
 	"github.com/kylian69/projview/client/internal/transcript"
 	"github.com/kylian69/projview/internal/hookdata"
+	"github.com/kylian69/projview/internal/usagedata"
 )
 
 const (
@@ -206,6 +207,10 @@ func (o *Options) readTranscript(ev map[string]any, cwd, sentAt string, batch []
 	}
 	for _, c := range res.Compacts {
 		add(c)
+	}
+	if res.Unreadable > 0 {
+		add(usagedata.Health{Event: usagedata.EventHealth, SessionID: hookdata.Str(ev, "session_id"), Cwd: cwd,
+			TS: sentAt, Version: res.Version, Read: res.Read, Unreadable: res.Unreadable})
 	}
 	return res, batch
 }

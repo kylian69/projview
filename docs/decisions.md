@@ -261,3 +261,15 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Raisons : l'essai montre que l'attente ne coûte rien quand on répond dans le terminal ou l'appli. La commande garde les règles du client (masquage, exclusions, `PROJVIEW_DISABLE`). Les deux interrupteurs et la confirmation limitent le risque principal : quiconque passe Access et le jeton de lecture peut autoriser une commande sur un projet activé.
 - `CLAUDE.md` : `projview permission` rejoint les exceptions de la règle des commandes appelées par Claude Code.
 - Vérifié avec Kylian le 15/12/2026 : une session Remote Control pilotée depuis l'appli affiche aussi sa demande pendant l'attente du hook, et la réponse donnée dans l'appli l'emporte.
+
+## 2026-12-15 — Suites de la phase 6
+
+### D37 — Surveiller le format des transcriptions
+
+- Contexte : la consommation, le contexte et les compactions viennent de la lecture des transcriptions de Claude Code (D20), dont le format n'est pas documenté. Une mise à jour peut le changer sans prévenir, et projview afficherait alors des chiffres faux ou figés sans que personne ne s'en aperçoive. C'est un risque du plan (§ 6), que Kylian a voulu couvrir le 15/12/2026.
+- Décision :
+  - le client compte, à chaque lecture, les lignes de type `assistant` ou `compact_boundary` qu'il ne comprend pas (JSON qui ne se décode plus, `message.id`, `usage` ou `compactMetadata` absents). Une ligne d'un autre type dont le texte contient le marqueur n'est pas comptée. Quand le compteur n'est pas nul, il envoie `projview:transcript-health` (version de Claude Code, lignes lues, lignes non lues : des chiffres seulement) ;
+  - le serveur cumule ces signalements par version (`transcript_health`, migration 0009) et envoie une alerte Discord à la première occurrence de chaque version ;
+  - si plus rien n'est lu, la version n'est même plus connue. Le serveur alerte donc aussi, une fois par session, quand une session reçoit 3 fins de tour (`Stop`) sans aucune consommation depuis, la première depuis plus de 30 min.
+- Vérifications du 15/12/2026 : sur les 44 transcriptions de la VM .27, 4 536 lignes lues et aucune ligne non comprise. Sur la base de production, aucune session n'a plus d'une fin de tour après sa dernière consommation : le seuil de 3 ne donne pas de fausse alerte.
+- Raisons : coût nul en temps normal (aucun envoi tant que tout est lu), alerte dès la première session après une mise à jour, aucun texte de conversation transmis.

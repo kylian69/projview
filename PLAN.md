@@ -213,6 +213,37 @@ Fini quand : une session sur le poste et une sur la VM, dans le même dépôt, a
 - Hook `PermissionRequest` synchrone (`projview permission`, en `command` et non en HTTP, D36) : la demande s'affiche dans l'interface avec Autoriser / Refuser ; la boîte normale reste utilisable, et sans réponse sous le délai, Claude Code reprend la main normalement.
 - Désactivée par défaut, activable par projet. À décider après la phase 5, car elle donne au serveur le pouvoir d'autoriser des commandes.
 
+### Phase 7 — Statistiques
+
+Ajoutée le 15/12/2026 à la demande de Kylian.
+
+- Données durables, qui survivent à la purge des événements à 30 jours : durées de chaque état d'une session (`state_spans`) et compteurs par jour (`daily_counts`). Coût et tokens lus dans `usage` (D38).
+- Page « Statistiques » pensée pour le téléphone :
+  - filtres : période, projet, machine ;
+  - tuiles avec l'écart à la période précédente ;
+  - coût par jour, empilé par projet ;
+  - tableau par projet ;
+  - carte de chaleur des heures de travail ;
+  - temps d'attente et délai de réponse ;
+  - modèles et sous-agents ;
+  - outils ;
+  - faits marquants.
+- Une carte « 30 derniers jours » sur la page Projet.
+
+Fini quand : la page affiche les chiffres réels sur 7 et 30 jours, avec des totaux de coût égaux à la somme des sessions, relue par Kylian sur le téléphone.
+
+### Phase 8 — Historique et recherche
+
+Ajoutée le 15/12/2026 à la demande de Kylian.
+
+- Index durable en texte intégral (SQLite FTS5) : prompts, commandes, fichiers modifiés, titres de session, tâches de l'agent. Le masquage reste celui de l'ingestion, la rétention est réglable (D39).
+- Page « Historique » :
+  - journal des sessions jour par jour ;
+  - recherche insensible aux accents, avec extraits ;
+  - filtres par type, projet et période.
+
+Fini quand : une recherche par mot d'un prompt, par nom de fichier et par commande retrouve la bonne session, essayée par Kylian sur le téléphone.
+
 ## 5. Décisions
 
 Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisions.md`.
@@ -255,10 +286,11 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D34 | Accès distant | tunnel Cloudflare `projview.lumero.fr` (conteneur `cloudflared` du compose) derrière Cloudflare Access ; les clients envoient toujours par le LAN |
 | D35 | Windows et macOS | hooks Windows en forme exécutable, file réclamée par témoin exclusif, releases GitHub sur tag `v*`, tests du client sur les 3 systèmes |
 | D36 | Autorisations à distance | hook `command` synchrone `projview permission`, deux interrupteurs (machine et projet) coupés par défaut, premier qui répond l'emporte, confirmation en deux temps |
+| D37 | Format des transcriptions | le client compte les lignes qu'il ne comprend pas ; alerte une fois par version de Claude Code, et pour une session sans consommation après 3 fins de tour |
 
 ## 6. Risques
 
-- Format des transcriptions qui change avec une mise à jour de Claude Code → analyseur défensif, tests sur fichiers d'exemple, version de Claude Code enregistrée avec chaque session. Correction (phase 1) : aucun champ des hooks ne donne cette version ; elle sera lue dans la transcription en phase 2.
+- Format des transcriptions qui change avec une mise à jour de Claude Code → analyseur défensif, tests sur fichiers d'exemple, version de Claude Code enregistrée avec chaque session. Correction (phase 1) : aucun champ des hooks ne donne cette version ; elle sera lue dans la transcription en phase 2. Surveillance ajoutée le 15/12/2026 (D37) : alerte Discord quand des lignes ne sont plus comprises.
 - Fuite de secrets ou de code du travail → masquage, dossiers exclus, pas de contenu complet.
 - Bruit d'alertes → une alerte par changement d'état, réglages par type.
 - Coût de l'analyse par `claude -p` → déclenchement manuel par défaut, limité à une par jour et par projet en automatique.
