@@ -124,8 +124,8 @@ Le 14/12/2026 : essai préalable concluant (la boîte normale reste affichée pe
 
 ## Phase 7 — Statistiques
 
-- [ ] Données durables (durées d'état, compteurs par jour)
-- [ ] Page « Statistiques » et carte du projet
+- [x] Données durables (durées d'état, compteurs par jour) — 15/12/2026, D38
+- [x] Page « Statistiques » et carte du projet — 15/12/2026
 - [ ] Chiffres réels relus par Kylian sur le téléphone
 
 ## Phase 8 — Historique et recherche

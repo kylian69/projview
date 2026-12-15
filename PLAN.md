@@ -287,6 +287,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D35 | Windows et macOS | hooks Windows en forme exécutable, file réclamée par témoin exclusif, releases GitHub sur tag `v*`, tests du client sur les 3 systèmes |
 | D36 | Autorisations à distance | hook `command` synchrone `projview permission`, deux interrupteurs (machine et projet) coupés par défaut, premier qui répond l'emporte, confirmation en deux temps |
 | D37 | Format des transcriptions | le client compte les lignes qu'il ne comprend pas ; alerte une fois par version de Claude Code, et pour une session sans consommation après 3 fins de tour |
+| D38 | Statistiques | durées d'état (`state_spans`) et compteurs par jour (`daily_counts`) remplis à l'ingestion et jamais purgés ; agrégats calculés à la demande par `GET /api/stats`, jours dans le fuseau `PROJVIEW_TZ` |
 
 ## 6. Risques
 

@@ -24,11 +24,36 @@ const TimeFormat = "2006-01-02T15:04:05.000Z"
 
 // Store enveloppe la connexion à la base.
 type Store struct {
-	db *sql.DB
+	db  *sql.DB
+	loc *time.Location // fuseau des jours et des heures des statistiques
 }
 
+// Option règle l'ouverture de la base.
+type Option func(*Store)
+
+// WithLocation fixe le fuseau des statistiques (Europe/Paris par défaut).
+func WithLocation(loc *time.Location) Option {
+	return func(s *Store) {
+		if loc != nil {
+			s.loc = loc
+		}
+	}
+}
+
+// DefaultLocation renvoie Europe/Paris, ou UTC si la base des fuseaux manque.
+func DefaultLocation() *time.Location {
+	loc, err := time.LoadLocation("Europe/Paris")
+	if err != nil {
+		return time.UTC
+	}
+	return loc
+}
+
+// Location renvoie le fuseau des statistiques.
+func (s *Store) Location() *time.Location { return s.loc }
+
 // Open ouvre (ou crée) la base au chemin donné et applique les migrations.
-func Open(ctx context.Context, path string) (*Store, error) {
+func Open(ctx context.Context, path string, opts ...Option) (*Store, error) {
 	q := url.Values{}
 	for _, p := range []string{"journal_mode(WAL)", "foreign_keys(1)", "busy_timeout(5000)", "synchronous(NORMAL)"} {
 		q.Add("_pragma", p)
@@ -40,7 +65,10 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	// Un seul utilisateur et un faible volume : une connexion unique évite
 	// toute contention d'écriture (SQLITE_BUSY).
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db}
+	s := &Store{db: db, loc: DefaultLocation()}
+	for _, o := range opts {
+		o(s)
+	}
 	if err := s.Ping(ctx); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -134,6 +162,12 @@ func (s *Store) migrate(ctx context.Context) error {
 		if _, err := tx.ExecContext(ctx, m.sql); err != nil {
 			_ = tx.Rollback()
 			return fmt.Errorf("migration %s : %w", m.name, err)
+		}
+		if fill := backfills[m.version]; fill != nil {
+			if err := fill(ctx, tx, s.loc); err != nil {
+				_ = tx.Rollback()
+				return fmt.Errorf("migration %s, reprise : %w", m.name, err)
+			}
 		}
 		if _, err := tx.ExecContext(ctx,
 			"INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",

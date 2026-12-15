@@ -4,10 +4,11 @@
   import Login from './components/Login.svelte';
   import ProjectPage from './components/ProjectPage.svelte';
   import SessionPage from './components/SessionPage.svelte';
+  import StatsPage from './components/StatsPage.svelte';
   import Settings from './components/Settings.svelte';
   import { logout } from './lib/api.js';
   import { connect, disconnect, live, refresh, refreshProjects } from './lib/live.svelte.js';
-  import { parseHash, settingsHref } from './lib/router.js';
+  import { parseHash, settingsHref, statsHref } from './lib/router.js';
   import { unlock, unlocked } from './lib/sounds.js';
   import { todoCount } from './lib/sessions.js';
 
@@ -65,6 +66,7 @@
       <span class="status small" class:off={!live.connected}>
         {live.connected ? 'en direct' : 'reconnexion…'}
       </span>
+      <a class="nav-link" href={statsHref()} class:current={route.page === 'stats'}>Stats</a>
       <a class="gear" href={settingsHref} aria-label="Réglages" title="Réglages">⚙</a>
       <button class="link small" onclick={signOut}>Déconnexion</button>
     {/if}
@@ -81,6 +83,8 @@
     {#key route.id}
       <SessionPage id={route.id} {now} />
     {/key}
+  {:else if route.page === 'stats'}
+    <StatsPage query={route.query} />
   {:else if route.page === 'settings'}
     <Settings {now} />
   {:else if route.page === 'project'}
@@ -116,6 +120,17 @@
   }
   .status.off {
     color: var(--muted);
+  }
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--link);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .nav-link.current {
+    color: var(--text);
   }
   .gear {
     display: inline-grid;

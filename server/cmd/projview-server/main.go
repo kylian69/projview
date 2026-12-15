@@ -16,6 +16,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // fuseaux embarqués (PROJVIEW_TZ), l'image n'en fournit pas forcément
 
 	"github.com/kylian69/projview/server/internal/alerts"
 	"github.com/kylian69/projview/server/internal/api"
@@ -60,7 +61,7 @@ func serve() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	st, err := store.Open(ctx, cfg.DBPath)
+	st, err := store.Open(ctx, cfg.DBPath, store.WithLocation(cfg.Location))
 	if err != nil {
 		return err
 	}

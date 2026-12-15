@@ -74,3 +74,19 @@ func TestUsageSettings(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestTimeZone(t *testing.T) {
+	setTokens(t)
+	c, err := FromEnv()
+	if err != nil || c.Location.String() != "Europe/Paris" {
+		t.Fatalf("défaut : %v, %v", c.Location, err)
+	}
+	t.Setenv("PROJVIEW_TZ", "America/New_York")
+	if c, err = FromEnv(); err != nil || c.Location.String() != "America/New_York" {
+		t.Fatalf("réglé : %v, %v", c.Location, err)
+	}
+	t.Setenv("PROJVIEW_TZ", "Mars/Olympus")
+	if _, err = FromEnv(); err == nil || !strings.Contains(err.Error(), "PROJVIEW_TZ") {
+		t.Fatalf("invalide : %v", err)
+	}
+}

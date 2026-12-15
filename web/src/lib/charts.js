@@ -1,6 +1,6 @@
-// ECharts, importé module par module et chargé à la demande (pages Session et Projet).
+// ECharts, importé module par module et chargé à la demande (pages Session, Projet et Statistiques).
 import * as echarts from 'echarts/core';
-import { CustomChart, LineChart, ScatterChart, TreemapChart } from 'echarts/charts';
+import { BarChart, CustomChart, LineChart, ScatterChart, TreemapChart } from 'echarts/charts';
 import {
   DataZoomComponent,
   GridComponent,
@@ -10,6 +10,7 @@ import {
 import { CanvasRenderer } from 'echarts/renderers';
 
 echarts.use([
+  BarChart,
   LineChart,
   ScatterChart,
   CustomChart,

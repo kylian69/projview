@@ -116,6 +116,7 @@ func (s *Store) Ingest(ctx context.Context, e NewEvent) (IngestResult, error) {
 		ev = map[string]any{}
 	}
 	newest := ts >= sess.LastEventAt // événement le plus récent reçu pour la session
+	prevState, prevReason, prevLast := sess.State, sess.WaitingReason, sess.LastEventAt
 	if ts < sess.StartedAt {
 		sess.StartedAt = ts
 	}
@@ -153,6 +154,14 @@ func (s *Store) Ingest(ctx context.Context, e NewEvent) (IngestResult, error) {
 		default:
 			sess.EndedAt = nil
 		}
+	}
+	if change.Applied && snap.State != sessions.State(prevState) {
+		if err := recordStateChange(ctx, tx, e.SessionID, prevState, prevReason, prevLast, ts); err != nil {
+			return res, err
+		}
+	}
+	if err := addCounters(ctx, tx, e.SessionID, dayOf(e.TS, s.loc), eventCounters(e.Type, ev)); err != nil {
+		return res, err
 	}
 	if change.EnteredLimit && sess.AutoresumeCancelled {
 		// Nouvelle limite : la reprise automatique redevient la règle.

@@ -26,12 +26,14 @@ type Config struct {
 	ContextAlert  float64 // seuil d'alerte de contexte en %, 0 : désactivée
 	PricingFile   string  // tarifs remplaçant ou complétant la table intégrée
 	RetentionDays int     // durée de conservation des événements, 0 : sans limite
+
+	Location *time.Location // fuseau des jours et des heures des statistiques
 }
 
 // FromEnv lit PROJVIEW_ADDR, PROJVIEW_DB, PROJVIEW_WRITE_TOKEN, PROJVIEW_READ_TOKEN,
 // PROJVIEW_DISCORD_WEBHOOK, PROJVIEW_PUBLIC_URL, PROJVIEW_ALERT_DELAY et
 // PROJVIEW_ALERT_REASONS, PROJVIEW_CONTEXT_ALERT, PROJVIEW_PRICING_FILE et
-// PROJVIEW_EVENTS_RETENTION_DAYS. Les deux jetons sont obligatoires.
+// PROJVIEW_EVENTS_RETENTION_DAYS, PROJVIEW_TZ. Les deux jetons sont obligatoires.
 func FromEnv() (Config, error) {
 	c := Config{
 		Addr:       env("PROJVIEW_ADDR", ":8090"),
@@ -47,6 +49,13 @@ func FromEnv() (Config, error) {
 		RetentionDays:  30,
 	}
 	var errs []error
+	tz := env("PROJVIEW_TZ", "Europe/Paris")
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		errs = append(errs, fmt.Errorf("PROJVIEW_TZ invalide (%q), exemple : Europe/Paris", tz))
+		loc = time.UTC
+	}
+	c.Location = loc
 	if v := strings.TrimSpace(os.Getenv("PROJVIEW_CONTEXT_ALERT")); v != "" {
 		f, err := strconv.ParseFloat(strings.TrimSuffix(v, "%"), 64)
 		if err != nil || f <= 0 || f > 100 {

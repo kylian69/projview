@@ -105,6 +105,7 @@ Une session arrêtée par une limite d'usage passe « en pause », avec l'heure 
 | `PROJVIEW_CONTEXT_ALERT` | vide (désactivée) | alerte Discord quand le contexte d'une session dépasse ce pourcentage, par exemple `80` |
 | `PROJVIEW_PRICING_FILE` | vide | fichier JSON de tarifs (dollars par million de tokens) qui complète ou remplace la table intégrée, par exemple `{"claude-opus-5-5": {"input": 4, "output": 20, "cache_read": 0.2}}` |
 | `PROJVIEW_EVENTS_RETENTION_DAYS` | `30` | âge au-delà duquel les événements du fil sont supprimés (purge quotidienne ; `0` : jamais) |
+| `PROJVIEW_TZ` | `Europe/Paris` | fuseau des jours et des heures des statistiques (D38) |
 
 ## API
 
@@ -134,6 +135,7 @@ Une session arrêtée par une limite d'usage passe « en pause », avec l'heure 
 | `POST /api/permissions` | écriture | `{"machine","wait_s","event"}` : enregistre une demande d'autorisation (`PermissionRequest`) ; 200 `{"status":"disabled"}` si le projet n'a pas la fonction, sinon 201 `{"id","status","expires_at"}` (D36) |
 | `GET /api/permissions/{id}/wait?timeout=S` | écriture | attente longue (25 s au plus) de la réponse : `pending`, `allowed`, `denied`, `expired`, `answered_elsewhere` |
 | `GET /api/permissions` | lecture | demandes en attente |
+| `GET /api/stats?from=&to=&project=&machine=` | lecture | statistiques de la période (jours `AAAA-MM-JJ` du fuseau `PROJVIEW_TZ`, `to` compris ; sans `from` : depuis la première donnée ; `project=none` : hors projet) (D38) |
 | `PUT /api/permissions/{id}` | lecture + `X-Projview: 1` | `{"decision":"allow"\|"deny"}` ; 409 si la demande est close |
 | `PUT /api/projects/{id}/remote-permissions`, `DELETE …` | lecture + `X-Projview: 1` | active ou coupe les autorisations depuis projview pour un projet |
 | `GET /api/stream` | lecture | flux SSE : `hello`, `session`, `event`, `project`, `permission`, battement toutes les 25 s |

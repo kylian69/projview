@@ -17,6 +17,8 @@
     stackOf,
   } from '../lib/projects.js';
   import { formatCost } from '../lib/usage.js';
+  import { statsHref } from '../lib/router.js';
+  import { formatDuration, statsQuery } from '../lib/stats.js';
 
   /** @type {{ id: number, now: number }} */
   let { id, now } = $props();
@@ -25,6 +27,8 @@
   let project = $state(null);
   /** @type {any} */
   let timeline = $state(null);
+  /** @type {any} */
+  let month = $state(null);
   /** @type {any[]} */
   let past = $state([]);
   /** @type {any[]} */
@@ -83,6 +87,11 @@
         api(`/api/projects/${id}/timeline`),
         api(`/api/projects/${id}/analyses`).catch(() => ({ analyses: [] })),
       ]);
+      api(
+        `/api/stats?${statsQuery({ period: '30j', project: String(id), machine: '' }, new Date())}`,
+      )
+        .then((r) => (month = r.totals))
+        .catch(() => {});
       project = p.project;
       timeline = t;
       analyses = a.analyses;
@@ -256,6 +265,27 @@
 
   <AnalysisCard {analyses} checkedPct={snap ? pct : null} {now} />
 
+  {#if month}
+    <section class="card">
+      <h3>30 derniers jours</h3>
+      <dl class="month">
+        <div>
+          <dt class="small muted">Coût estimé</dt>
+          <dd>{formatCost(month.cost_usd)}</dd>
+        </div>
+        <div>
+          <dt class="small muted">Sessions</dt>
+          <dd>{month.sessions}</dd>
+        </div>
+        <div>
+          <dt class="small muted">Travail de Claude</dt>
+          <dd>{formatDuration(month.working_seconds)}</dd>
+        </div>
+      </dl>
+      <a class="small" href={statsHref({ projet: id })}>Toutes les statistiques du projet →</a>
+    </section>
+  {/if}
+
   <section class="card">
     <h3>Frise</h3>
     <ProjectTimeline {timeline} {now} />
@@ -414,6 +444,18 @@
     margin: 0;
     font-size: 1.35rem;
     overflow-wrap: anywhere;
+  }
+  .month {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin: 0 0 0.4rem;
+  }
+  .month dd {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
   h3 {
     margin: 0 0 0.5rem;

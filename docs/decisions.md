@@ -273,3 +273,19 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - si plus rien n'est lu, la version n'est même plus connue. Le serveur alerte donc aussi, une fois par session, quand une session reçoit 3 fins de tour (`Stop`) sans aucune consommation depuis, la première depuis plus de 30 min.
 - Vérifications du 15/12/2026 : sur les 44 transcriptions de la VM .27, 4 536 lignes lues et aucune ligne non comprise. Sur la base de production, aucune session n'a plus d'une fin de tour après sa dernière consommation : le seuil de 3 ne donne pas de fausse alerte.
 - Raisons : coût nul en temps normal (aucun envoi tant que tout est lu), alerte dès la première session après une mise à jour, aucun texte de conversation transmis.
+
+### D38 — Statistiques : résumés durables des événements
+
+- Contexte : Kylian veut des statistiques dans le temps (phase 7). Le coût et les tokens sont gardés sans limite dans `usage`, mais les événements (prompts, outils, changements d'état) sont purgés à 30 jours (D23) : sans résumé, les statistiques d'un mois disparaîtraient le mois suivant.
+- Décision :
+  - migration 0010 : `state_spans` (une ligne par état terminé : `working`, `waiting` et son motif, `limited`, `error`, avec début et durée) et `daily_counts` (compteurs par jour et par session : prompts, appels et échecs d'outil, interruptions, demandes d'autorisation, limites, reprises, erreurs d'API). Les deux sont remplies à l'ingestion, dans la transaction de l'événement, et ne sont jamais purgées. La migration les remplit en rejouant les événements encore en base (depuis le 11/12/2026), avec la même machine d'états ;
+  - `sessions.span_start` garde le début de l'état courant (`state_at` change à chaque événement) ;
+  - bornes : un travail sans événement depuis plus de 30 min s'arrête au dernier événement (session plantée ou abandonnée) ; une attente ou une erreur de plus de 12 h, une pause de plus de 8 jours ne sont pas comptées ; l'état inactif n'est pas compté ;
+  - « Claude t'a attendu » compte les autorisations, les questions et les formulaires, pas l'attente d'une nouvelle consigne (`idle`), qui est ton temps libre ;
+  - les tables portent la session, pas le projet : un rattachement ultérieur de la session à un projet est suivi sans reprise ;
+  - jours et heures dans le fuseau `PROJVIEW_TZ` (`Europe/Paris` par défaut, base des fuseaux embarquée dans le binaire). Les compteurs sont datés à l'ingestion dans ce fuseau ;
+  - `GET /api/stats?from=&to=&project=&machine=` (lecture) calcule tout à la demande : 8 ms sur la base de production. Regroupement par jour jusqu'à 92 jours, puis par semaine (du lundi). Écart avec la période précédente de même durée quand la période est explicite ;
+  - couleurs des projets fixes quel que soit le filtre : les quatre projets les plus coûteux depuis le début reçoivent les couleurs 1 à 4 dans l'ordre de leur identifiant, les autres la couleur « autres ».
+- Vérifications du 15/12/2026, sur une copie de la base de production : migration en 0,2 s ; coût sur 7 jours, 30 jours et depuis le début identique au centime aux requêtes SQL directes et à la somme des sessions (178,30 $) ; 89 prompts, comme dans les événements.
+- Limites : les sessions importées (antérieures au 11/12/2026) n'ont que leur coût ; prompts, temps et outils sont comptés depuis le début du suivi en direct, ce que la page indique.
+- Raisons : deux petites tables suffisent (quelques lignes par session et par jour), les agrégats restent exacts après la purge, et le calcul à la demande évite toute table de cumul à tenir à jour.
