@@ -260,4 +260,4 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - Jamais d'« autoriser toujours » : `updatedPermissions` n'est pas envoyé, et une règle `deny` de Claude Code l'emporte toujours.
 - Raisons : l'essai montre que l'attente ne coûte rien quand on répond dans le terminal ou l'appli. La commande garde les règles du client (masquage, exclusions, `PROJVIEW_DISABLE`). Les deux interrupteurs et la confirmation limitent le risque principal : quiconque passe Access et le jeton de lecture peut autoriser une commande sur un projet activé.
 - `CLAUDE.md` : `projview permission` rejoint les exceptions de la règle des commandes appelées par Claude Code.
-- Reste à vérifier avec Kylian : une session Remote Control pilotée depuis l'appli montre-t-elle aussi sa demande pendant l'attente du hook ?
+- Vérifié avec Kylian le 15/12/2026 : une session Remote Control pilotée depuis l'appli affiche aussi sa demande pendant l'attente du hook, et la réponse donnée dans l'appli l'emporte.
