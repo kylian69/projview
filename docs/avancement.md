@@ -102,7 +102,7 @@ Si la session ne repart pas, noter l'heure de la limite et regarder `~/.cache/pr
 - [x] `projview analyse` (essai du 13/12/2026 : `--safe-mode` indispensable, 140 000 tokens au premier tour sans lui ; projview analysé en 28 s pour 0,33 $ estimés)
 - [x] Historique et comparaison des analyses
 - [x] Analyse automatique optionnelle (désactivée par défaut, `PROJVIEW_ANALYSE_AUTO=1`)
-- [ ] Jalons crédibles sur deux projets, relus par Kylian
+- [x] Jalons crédibles sur deux projets, relus par Kylian (homelab_infra et programmesenclair, validés le 15/12/2026)
 
 ## Phase 5 — Postes de travail et multi-machine
 
