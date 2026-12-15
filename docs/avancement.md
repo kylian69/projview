@@ -120,7 +120,7 @@ Le 14/12/2026 : essai préalable concluant (la boîte normale reste affichée pe
 
 ## Surveillance du format des transcriptions (D37)
 
-- [ ] Lignes non comprises comptées par le client, alerte par version de Claude Code et pour une session sans consommation
+- [x] Lignes non comprises comptées par le client, alerte par version de Claude Code et pour une session sans consommation (déployée le 15/12/2026, schéma 9 ; client 5cabf48 sur la VM .27)
 
 ## Phase 7 — Statistiques
 
