@@ -132,7 +132,7 @@ func (s *Store) IngestUsage(ctx context.Context, n NewUsage) (Session, error) {
 		if !u.Sidechain && fresher {
 			sess.ContextTokens, sess.ContextAt = u.Context(), ts
 			setIf(&sess.ClaudeCodeVersion, u.Version)
-			if u.Model != "" && u.Model != "<synthetic>" {
+			if u.Model != "" && !usagedata.SyntheticModel(u.Model) {
 				sess.Model = u.Model
 			}
 		}

@@ -52,6 +52,37 @@ func redactJSON(s string) string {
 	return string(after)
 }
 
+// backfill12 : reprise de la migration 12 (revue du 16/12/2026).
+func backfill12(ctx context.Context, tx *sql.Tx, loc *time.Location) error {
+	if err := backfillRedact(ctx, tx, loc); err != nil {
+		return err
+	}
+	return fixSynthetic(ctx, tx)
+}
+
+// fixSynthetic corrige les messages fabriqués par Claude Code (modèle
+// « synthetic » une fois nettoyé par le client) : ils ne coûtent rien et ne
+// donnent pas le modèle de la session. Avant la revue, le serveur cherchait
+// « <synthetic> », que le client ne transmet jamais.
+func fixSynthetic(ctx context.Context, tx *sql.Tx) error {
+	const synth = `('synthetic', '<synthetic>')`
+	stmts := []string{
+		`UPDATE usage SET cost_usd = 0 WHERE cost_usd IS NULL AND model IN ` + synth,
+		`UPDATE sessions SET cost_unknown = (SELECT COALESCE(SUM(cost_usd IS NULL), 0) FROM usage
+			WHERE usage.session_id = sessions.id AND message_id IS NOT NULL)
+		 WHERE id IN (SELECT DISTINCT session_id FROM usage WHERE model IN ` + synth + `)`,
+		`UPDATE sessions SET model = COALESCE((SELECT model FROM usage WHERE usage.session_id = sessions.id
+			AND sidechain = 0 AND model NOT IN ('', 'synthetic', '<synthetic>') ORDER BY ts DESC LIMIT 1), '')
+		 WHERE model IN ` + synth,
+	}
+	for _, q := range stmts {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return fmt.Errorf("messages fabriqués : %w", err)
+		}
+	}
+	return nil
+}
+
 // backfillRedact repasse le masquage actuel sur le texte déjà enregistré
 // (revue du 16/12/2026). Une ligne n'est réécrite que si son texte change.
 func backfillRedact(ctx context.Context, tx *sql.Tx, _ *time.Location) error {

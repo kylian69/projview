@@ -280,9 +280,15 @@
         </div>
         <div>
           <dt class="small muted">Travail de Claude</dt>
-          <dd>{formatDuration(month.working_seconds)}</dd>
+          <dd>{month.working_seconds > 0 ? formatDuration(month.working_seconds) : '—'}</dd>
         </div>
       </dl>
+      {#if !(month.working_seconds > 0) && month.sessions > 0}
+        <p class="small muted">
+          Temps non connu : il est compté depuis le début du suivi en direct, et les sessions
+          importées n'ont que leur coût.
+        </p>
+      {/if}
       <p class="links small">
         <a href={statsHref({ projet: id })}>Toutes les statistiques du projet →</a>
         <a href={historyHref({ project: String(id) })}>Historique du projet →</a>

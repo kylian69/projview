@@ -6,6 +6,8 @@ import (
 	"errors"
 	"sort"
 	"time"
+
+	"github.com/kylian69/projview/internal/usagedata"
 )
 
 // Statistiques (phase 7, D38) : agrégats calculés à la demande sur usage,
@@ -338,10 +340,13 @@ func (s *Store) fillStats(ctx context.Context, r *statsRange, out *Stats) error 
 		if model == "" {
 			model = "inconnu"
 		}
-		m := models[model]
-		if m == nil {
-			m = &ModelStats{Model: model}
-			models[model] = m
+		// Messages fabriqués par Claude Code (erreur d'API) : ni modèle ni coût.
+		m := &ModelStats{}
+		if !usagedata.SyntheticModel(model) {
+			if m = models[model]; m == nil {
+				m = &ModelStats{Model: model}
+				models[model] = m
+			}
 		}
 		m.Messages++
 		if cost.Valid {
@@ -354,7 +359,7 @@ func (s *Store) fillStats(ctx context.Context, r *statsRange, out *Stats) error 
 			if i := r.bucketOf(at); i >= 0 {
 				p.CostByBucket[i] += cost.Float64
 			}
-		} else {
+		} else if !usagedata.SyntheticModel(model) {
 			t.CostUnknown++
 		}
 		l := at.In(r.loc)

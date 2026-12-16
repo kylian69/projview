@@ -35,8 +35,13 @@ func TestCost(t *testing.T) {
 	if _, ok := pr.Lookup("gpt-x"); ok {
 		t.Error("modèle inconnu trouvé")
 	}
-	if _, ok := pr.Cost("<synthetic>", Tokens{Input: 1}); ok {
+	if _, ok := pr.Cost("gpt-x", Tokens{Input: 1}); ok {
 		t.Error("coût d'un modèle inconnu")
+	}
+	for _, m := range []string{"<synthetic>", "synthetic"} {
+		if c, ok := pr.Cost(m, Tokens{Input: 1}); !ok || c != 0 {
+			t.Errorf("message fabriqué (%s) : %v %v", m, c, ok)
+		}
 	}
 	// Haiku 5.5 au-delà de 100 000 tokens d'entrée.
 	short, _ := pr.Cost("claude-haiku-5-5", Tokens{Input: 100_000})

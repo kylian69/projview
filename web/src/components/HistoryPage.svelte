@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { api, AuthError } from '../lib/api.js';
   import {
     groupByDay,
@@ -20,7 +20,9 @@
   let { query } = $props();
 
   // Les filtres vivent ici ; l'adresse est réécrite sans nouvel historique de navigation.
-  let f = $state(parseHistoryFilters(query));
+  // Lecture unique voulue : App.svelte recrée la page quand l'adresse change
+  // ({#key route.query}).
+  let f = $state(parseHistoryFilters(untrack(() => query)));
   let text = $state(f.q);
   /** @type {any[]} */
   let sessions = $state([]);

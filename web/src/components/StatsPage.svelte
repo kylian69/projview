@@ -212,10 +212,10 @@
                 <th scope="col">Projet</th>
                 <th scope="col" class="num">Coût</th>
                 <th scope="col" class="num">Sessions</th>
-                <th scope="col" class="num">Prompts</th>
+                <th scope="col" class="num opt">Prompts</th>
                 <th scope="col" class="num">Travail</th>
-                <th scope="col" class="num">Commits</th>
-                <th scope="col" class="num">/ session</th>
+                <th scope="col" class="num opt">Commits</th>
+                <th scope="col" class="num opt">/ session</th>
               </tr>
             </thead>
             <tbody>
@@ -228,10 +228,10 @@
                   </th>
                   <td class="num">{formatCost(p.cost_usd)}</td>
                   <td class="num">{p.sessions}</td>
-                  <td class="num">{p.prompts}</td>
+                  <td class="num opt">{p.prompts}</td>
                   <td class="num">{formatDuration(p.working_seconds)}</td>
-                  <td class="num">{p.commits}</td>
-                  <td class="num">{p.sessions ? formatCost(p.cost_usd / p.sessions) : '—'}</td>
+                  <td class="num opt">{p.commits}</td>
+                  <td class="num opt">{p.sessions ? formatCost(p.cost_usd / p.sessions) : '—'}</td>
                 </tr>
               {/each}
             </tbody>
@@ -471,6 +471,12 @@
   }
   .scroll {
     overflow-x: auto;
+  }
+  /* Téléphone : colonnes secondaires du tableau par projet masquées. */
+  @media (max-width: 480px) {
+    .opt {
+      display: none;
+    }
   }
   table {
     border-collapse: collapse;

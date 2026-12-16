@@ -225,6 +225,13 @@ func ParseStatus(raw []byte) (Status, error) {
 	return s, nil
 }
 
+// SyntheticModel indique le modèle des messages fabriqués par Claude Code
+// lui-même (erreur d'API, réponse absente) : « <synthetic> » dans la
+// transcription, « synthetic » une fois passé par Clean.
+func SyntheticModel(m string) bool {
+	return m == "synthetic" || m == "<synthetic>"
+}
+
 // Clean ramène une chaîne libre (modèle, version) à l'alphabet accepté.
 func Clean(s string) string {
 	var b strings.Builder

@@ -85,3 +85,34 @@ s1 prompt "garde DB_PASS=[MASQUÉ]" 1
 		t.Errorf("deuxième reprise :\n%s", got)
 	}
 }
+
+func TestFixSynthetic(t *testing.T) {
+	s, _ := openTest(t)
+	ctx := context.Background()
+	ts := "2026-12-16T10:00:00.000Z"
+	for _, q := range []string{
+		`INSERT INTO sessions (id, started_at, last_event_at, model) VALUES ('s1', '` + ts + `', '` + ts + `', 'synthetic')`,
+		`INSERT INTO usage (session_id, message_id, ts, model, sidechain, cost_usd) VALUES
+			('s1', 'm1', '2026-12-16T10:00:00.000Z', 'claude-opus-5-5', 0, 1.5),
+			('s1', 'm2', '2026-12-16T10:01:00.000Z', 'synthetic', 0, NULL),
+			('s1', 'm3', '2026-12-16T10:02:00.000Z', 'mystere', 0, NULL)`,
+		`UPDATE sessions SET cost_unknown = 2`,
+	} {
+		if _, err := s.db.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s : %v", q, err)
+		}
+	}
+	tx, _ := s.db.BeginTx(ctx, nil)
+	if err := fixSynthetic(ctx, tx); err != nil {
+		t.Fatal(err)
+	}
+	_ = tx.Commit()
+	var model string
+	var unknown int
+	if err := s.db.QueryRowContext(ctx, "SELECT model, cost_unknown FROM sessions").Scan(&model, &unknown); err != nil {
+		t.Fatal(err)
+	}
+	if model != "mystere" || unknown != 1 {
+		t.Errorf("session : modèle %q, sans tarif %d", model, unknown)
+	}
+}

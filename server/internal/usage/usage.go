@@ -8,6 +8,8 @@ import (
 	"os"
 	"sort"
 	"strings"
+
+	"github.com/kylian69/projview/internal/usagedata"
 )
 
 // Price est un tarif en dollars par million de tokens.
@@ -134,6 +136,10 @@ type Tokens struct {
 
 // Cost renvoie le coût en dollars, et false si le modèle n'a pas de tarif.
 func (pr *Pricing) Cost(model string, t Tokens) (float64, bool) {
+	// Messages fabriqués par Claude Code (erreur d'API) : rien n'est facturé.
+	if usagedata.SyntheticModel(model) {
+		return 0, true
+	}
 	price, ok := pr.Lookup(model)
 	if !ok {
 		return 0, false

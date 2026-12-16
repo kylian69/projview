@@ -242,7 +242,7 @@ func TestStats(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt := st.Totals
-	if math.Abs(tt.CostUSD-4.0) > 1e-9 || tt.CostUnknown != 1 || tt.Messages != 4 || tt.Sessions != 2 {
+	if math.Abs(tt.CostUSD-4.0) > 1e-9 || tt.CostUnknown != 0 || tt.Messages != 4 || tt.Sessions != 2 {
 		t.Errorf("totaux : %+v", tt)
 	}
 	if tt.Prompts != 7 || tt.WorkingSeconds != 2*120 || tt.WaitingSeconds != 60 || tt.Waits != 2 || tt.ResponseMedian != 30 {
@@ -279,7 +279,7 @@ func TestStats(t *testing.T) {
 	if math.Abs(sumProjects-tt.CostUSD) > 1e-9 {
 		t.Errorf("somme des projets %v ≠ total %v", sumProjects, tt.CostUSD)
 	}
-	if st.SubagentCost != 0.5 || len(st.Models) != 3 || st.Models[0].Model != "claude-opus-5-5" {
+	if st.SubagentCost != 0.5 || len(st.Models) != 2 || st.Models[0].Model != "claude-opus-5-5" {
 		t.Errorf("modèles : %+v, sous-agents %v", st.Models, st.SubagentCost)
 	}
 	if len(st.Tools) != 2 || st.Tools[0].Tool != "Bash" || st.Tools[1].Failures != 2 {
