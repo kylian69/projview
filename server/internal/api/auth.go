@@ -2,6 +2,7 @@ package api
 
 import (
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -19,15 +20,30 @@ const CookieName = "projview_auth"
 // CookieMaxAge est la durée de validité du cookie de connexion.
 const CookieMaxAge = 90 * 24 * time.Hour
 
-// cookieValue dérive la valeur du cookie du jeton de lecture : le cookie ne
-// contient pas le jeton, et changer le jeton invalide les cookies existants.
-func (s *Server) cookieValue() string {
+// cookieVersion distingue la signature des cookies révocables (D40) de
+// l'ancien cookie fixe, qui n'est plus accepté.
+const cookieVersion = "projview-ui-v2|"
+
+// cookieFor signe l'identifiant d'une connexion avec le jeton de lecture :
+// le cookie ne contient pas le jeton, et changer le jeton invalide tous les
+// cookies existants.
+func (s *Server) cookieFor(id string) string {
 	m := hmac.New(sha256.New, []byte(s.ReadToken))
-	m.Write([]byte("projview-ui-v1"))
-	return hex.EncodeToString(m.Sum(nil))
+	m.Write([]byte(cookieVersion + id))
+	return id + "." + hex.EncodeToString(m.Sum(nil))
 }
 
-// requireRead accepte le jeton de lecture en Bearer, ou le cookie de connexion.
+// cookieID renvoie l'identifiant d'un cookie à la signature valide.
+func (s *Server) cookieID(v string) (string, bool) {
+	id, _, ok := strings.Cut(v, ".")
+	if !ok || len(id) != 64 {
+		return "", false
+	}
+	return id, subtle.ConstantTimeCompare([]byte(v), []byte(s.cookieFor(id))) == 1
+}
+
+// requireRead accepte le jeton de lecture en Bearer, ou le cookie d'une
+// connexion encore enregistrée (révocable par « Déconnexion », D40).
 func (s *Server) requireRead(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.ReadToken != "" {
@@ -35,10 +51,19 @@ func (s *Server) requireRead(next http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			if c, err := r.Cookie(CookieName); err == nil &&
-				subtle.ConstantTimeCompare([]byte(c.Value), []byte(s.cookieValue())) == 1 {
-				next.ServeHTTP(w, r)
-				return
+			if c, err := r.Cookie(CookieName); err == nil {
+				if id, ok := s.cookieID(c.Value); ok {
+					valid, err := s.Store.UISessionValid(r.Context(), id, s.Now())
+					if err != nil {
+						s.Log.Error("connexion de l'interface", "err", err)
+						writeError(w, http.StatusInternalServerError, "lecture impossible")
+						return
+					}
+					if valid {
+						next.ServeHTTP(w, r)
+						return
+					}
+				}
 			}
 		}
 		unauthorized(w)
@@ -60,9 +85,20 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "jeton invalide")
 		return
 	}
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		writeError(w, http.StatusInternalServerError, "aléa indisponible")
+		return
+	}
+	id := hex.EncodeToString(raw)
+	if err := s.Store.CreateUISession(r.Context(), id, s.Now()); err != nil {
+		s.Log.Error("connexion de l'interface", "err", err)
+		writeError(w, http.StatusInternalServerError, "écriture impossible")
+		return
+	}
 	//nolint:gosec // Secure seulement en HTTPS : l'interface est aussi servie en HTTP sur le LAN
 	http.SetCookie(w, &http.Cookie{
-		Name: CookieName, Value: s.cookieValue(), Path: "/",
+		Name: CookieName, Value: s.cookieFor(id), Path: "/",
 		MaxAge: int(CookieMaxAge.Seconds()), HttpOnly: true,
 		SameSite: http.SameSiteStrictMode, Secure: isHTTPS(r),
 	})
@@ -70,6 +106,13 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(CookieName); err == nil {
+		if id, ok := s.cookieID(c.Value); ok {
+			if err := s.Store.DeleteUISession(r.Context(), id); err != nil {
+				s.Log.Error("déconnexion", "err", err)
+			}
+		}
+	}
 	//nolint:gosec // Secure seulement en HTTPS : l'interface est aussi servie en HTTP sur le LAN
 	http.SetCookie(w, &http.Cookie{
 		Name: CookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true,

@@ -1,12 +1,16 @@
 <script>
   import { live, respondPermission } from '../lib/live.svelte.js';
-  import { pendingFor, remainingLabel, requestText } from '../lib/permissions.js';
+  import { pendingFor, pinComplete, remainingLabel, requestText } from '../lib/permissions.js';
 
   /** @type {{ session: any, now: number }} */
   let { session, now } = $props();
   /** @type {'' | 'allow' | 'deny'} */
   let choice = $state('');
   let busy = $state(false);
+  // PIN exigé pour autoriser (D40) ; jamais gardé au-delà de la réponse.
+  let pin = $state('');
+  let pinError = $state('');
+  const noPin = $derived(live.permissionPin === false);
   const p = $derived(pendingFor(live.permissions, session.id, now));
   const text = $derived(p ? requestText(p) : '');
 
@@ -20,16 +24,28 @@
   function pick(e, c) {
     stop(e);
     choice = c;
+    pin = '';
+    pinError = '';
   }
 
   /** @param {MouseEvent} e */
   async function confirm(e) {
     stop(e);
     if (!p || !choice || busy) return;
+    if (choice === 'allow' && !pinComplete(pin)) return;
     busy = true;
-    await respondPermission(p, choice);
+    const r = await respondPermission(p, choice, choice === 'allow' ? pin : '');
     busy = false;
-    choice = '';
+    pin = '';
+    pinError = r.error;
+    if (!r.error) choice = '';
+  }
+
+  /** @param {Event} e */
+  function onPin(e) {
+    const el = /** @type {HTMLInputElement} */ (e.currentTarget);
+    pin = el.value.replace(/[^0-9]/g, '').slice(0, 6);
+    el.value = pin;
   }
 </script>
 
@@ -42,12 +58,45 @@
     {#if text}<code class="cmd">{text}</code>{/if}
     {#if !choice}
       <div class="actions">
-        <button type="button" class="allow" onclick={(e) => pick(e, 'allow')}>Autoriser</button>
+        <button type="button" class="allow" disabled={noPin} onclick={(e) => pick(e, 'allow')}>
+          Autoriser
+        </button>
         <button type="button" class="deny" onclick={(e) => pick(e, 'deny')}>Refuser</button>
       </div>
+      {#if noPin}
+        <p class="small note">
+          Aucun PIN n'est configuré sur le serveur : autoriser se fait dans Claude Code.
+        </p>
+      {/if}
     {:else}
+      {#if choice === 'allow'}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <label class="pin" onclick={(e) => e.stopPropagation()}>
+          <span class="small">Code PIN</span>
+          <input
+            type="password"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="[0-9]*"
+            maxlength="6"
+            value={pin}
+            oninput={onPin}
+            onkeydown={(e) => {
+              if (e.key === 'Enter') confirm(/** @type {any} */ (e));
+            }}
+            disabled={busy}
+            aria-invalid={pinError ? 'true' : undefined}
+          />
+        </label>
+      {/if}
+      {#if pinError}<p class="small error" role="alert">{pinError}</p>{/if}
       <div class="actions">
-        <button type="button" class={choice} disabled={busy} onclick={confirm}>
+        <button
+          type="button"
+          class={choice}
+          disabled={busy || (choice === 'allow' && !pinComplete(pin))}
+          onclick={confirm}
+        >
           {choice === 'allow' ? "Confirmer l'autorisation" : 'Confirmer le refus'}
         </button>
         <button type="button" disabled={busy} onclick={(e) => pick(e, '')}>Annuler</button>
@@ -112,5 +161,29 @@
   }
   button:disabled {
     opacity: 0.6;
+  }
+  .pin {
+    display: grid;
+    gap: 0.2rem;
+    max-width: 12rem;
+  }
+  .pin input {
+    min-height: 44px;
+    padding: 0 0.7rem;
+    border: 1px solid currentColor;
+    border-radius: 0.5rem;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 1.2rem;
+    letter-spacing: 0.4em;
+  }
+  .note,
+  .error {
+    margin: 0;
+  }
+  .error {
+    color: var(--error-fg);
+    font-weight: 600;
   }
 </style>

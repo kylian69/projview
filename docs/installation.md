@@ -90,7 +90,7 @@ docker run --rm -v projview_projview-data:/data -v "$PWD":/backup alpine \
 
 ## Interface
 
-`http://192.168.1.21:8090/` à la maison, `https://projview.lumero.fr/` de partout (D34) : Cloudflare Access demande d'abord une connexion (une des adresses de la politique « Propriétaire Meniva », code par e-mail ou Google), valable 24 h. Ensuite, à la première visite, coller le jeton de lecture (`read_token`) ; un cookie le remplace pendant 90 jours (D16).
+`http://192.168.1.21:8090/` à la maison, `https://projview.lumero.fr/` de partout (D34) : Cloudflare Access demande d'abord une connexion (une des adresses de la politique « Propriétaire Meniva », code par e-mail ou Google), valable 24 h. Ensuite, à la première visite, coller le jeton de lecture (`read_token`) ; un cookie le remplace pendant 90 jours (D16). Chaque navigateur a sa propre connexion, enregistrée par le serveur : « Déconnexion » la révoque vraiment, et une connexion sans visite depuis 90 jours est effacée (D40). Changer le jeton de lecture déconnecte tous les navigateurs.
 
 Chaque session affiche la jauge de contexte (comme `/context` : rapportée au seuil d'auto-compaction, 400 000 tokens sur un modèle à 1 M) et son coût en équivalent tarif API. La page d'une session ajoute les totaux de tokens, la courbe du contexte avec les compactions, la courbe du coût cumulé et, si la barre d'état projview tourne, son coût et les quotas 5 h / 7 j (D20 à D22).
 
@@ -223,12 +223,23 @@ Claude Code recharge normalement `settings.json` tout seul ; sinon, relancer les
 
 ### Répondre aux autorisations depuis projview (facultatif)
 
-Coupé par défaut, à deux endroits (D36) :
+Il faut d'abord, sur le serveur, un code PIN de 6 chiffres, demandé à chaque autorisation (D40). Sans PIN configuré, projview ne peut que refuser. Le serveur n'en garde que l'empreinte :
+
+```sh
+read -rsp 'PIN : ' p; echo
+printf '%s\n%s\n' "$p" "$p" | docker run --rm -i ghcr.io/kylian69/projview-server:<tag> pin-hash; unset p
+# → pbkdf2-sha256$600000$…  à ranger dans Vault (secret/projview/server, clé permission_pin_hash),
+#   puis dans le .env du serveur : PROJVIEW_PERMISSION_PIN_HASH='pbkdf2-sha256$…' (entre apostrophes : la valeur contient des $)
+```
+
+Après 5 PIN incorrects d'affilée, les autorisations depuis projview sont bloquées 15 min et une alerte part sur Discord. Refuser ne demande pas de PIN. Un PIN de 6 chiffres se retrouve vite à partir de son empreinte : celle-ci reste un secret (Vault, `.env` en 600).
+
+Ensuite, la fonction est coupée par défaut, à deux endroits (D36) :
 
 1. Sur la machine : `projview install --permissions` ajoute un hook synchrone `PermissionRequest`, `timeout` 660 s, `"<chemin>/projview" permission` (même procédure : différentiel, sauvegarde, confirmation ; `--no-permissions` le retire, et un `install` ordinaire le garde s'il est déjà là). Puis `PROJVIEW_PERMISSIONS=1` dans `~/.config/projview/env`.
 2. Dans projview : page du projet, « Autorisations depuis projview ».
 
-Quand Claude Code demande une autorisation, la carte de la session montre la commande avec Autoriser / Refuser, à confirmer. La boîte de dialogue habituelle reste affichée : le premier qui répond l'emporte. Sans réponse en 10 min, ou si le serveur est injoignable, `projview permission` sort sans rien décider. Jamais d'« autoriser toujours ». En mode `auto`, Claude Code décide seul et aucune demande n'arrive.
+Quand Claude Code demande une autorisation, la carte de la session montre la commande avec Autoriser / Refuser, à confirmer ; autoriser demande le PIN. La boîte de dialogue habituelle reste affichée : le premier qui répond l'emporte. Sans réponse en 10 min, ou si le serveur est injoignable, `projview permission` sort sans rien décider. Jamais d'« autoriser toujours ». En mode `auto`, Claude Code décide seul et aucune demande n'arrive.
 
 ### Enregistrer un projet
 

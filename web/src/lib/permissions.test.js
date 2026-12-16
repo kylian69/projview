@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { applyPermission, pendingFor, remainingLabel, requestText } from './permissions.js';
+import {
+  applyPermission,
+  pendingFor,
+  pinComplete,
+  pinErrorText,
+  remainingLabel,
+  requestText,
+} from './permissions.js';
 
 const p = (/** @type {any} */ o) => ({
   id: 'a',
@@ -45,5 +52,25 @@ describe('requestText', () => {
     expect(requestText(p({ tool_input: '{"command":"npm test"}' }))).toBe('npm test');
     expect(requestText(p({ tool_input: '{"file_path":"/a/b"}' }))).toBe('/a/b');
     expect(requestText(p({ tool_input: '{"command":"tron…', summary: 'tronqué' }))).toBe('tronqué');
+  });
+});
+
+describe('PIN', () => {
+  it('reconnaît un PIN complet', () => {
+    expect(pinComplete('482913')).toBe(true);
+    expect(pinComplete('48291')).toBe(false);
+    expect(pinComplete('48291a')).toBe(false);
+    expect(pinComplete('4829130')).toBe(false);
+  });
+  it('explique les erreurs du serveur', () => {
+    expect(pinErrorText({ code: 'pin_invalid', remaining: 3 })).toBe(
+      'PIN incorrect : encore 3\u00a0essais avant le blocage.',
+    );
+    expect(pinErrorText({ code: 'pin_invalid', remaining: 1 })).toContain('1\u00a0essai avant');
+    expect(pinErrorText({ code: 'pin_locked', locked_until: '2026-12-16T12:15:00Z' })).toContain(
+      'bloquées jusqu',
+    );
+    expect(pinErrorText({ code: 'pin_unconfigured' })).toContain('Aucun PIN');
+    expect(pinErrorText({ error: 'autre' })).toBe('');
   });
 });

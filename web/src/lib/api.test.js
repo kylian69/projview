@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { api, AuthError, login, setPin } from './api.js';
+import { answerPermission, api, ApiError, AuthError, login, setPin } from './api.js';
 
 const fake = (status, body) => async () =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -34,5 +34,26 @@ describe('api', () => {
     expect(calls[0][0]).toBe('/api/sessions/a%20b/pin');
     expect(calls.map((c) => c[1].method)).toEqual(['PUT', 'DELETE']);
     expect(calls[0][1].headers['X-Projview']).toBe('1');
+  });
+  it("garde le code d'erreur du serveur", async () => {
+    const err = await api(
+      '/api/x',
+      {},
+      fake(403, { error: 'PIN incorrect', code: 'pin_invalid', remaining: 2 }),
+    ).catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.status).toBe(403);
+    expect(err.body.remaining).toBe(2);
+  });
+  it("n'envoie le PIN que pour autoriser", async () => {
+    /** @type {any[]} */
+    const bodies = [];
+    const f = async (/** @type {any} */ _url, /** @type {any} */ init) => {
+      bodies.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ permission: { id: 'p' } }), { status: 200 });
+    };
+    await answerPermission('p', 'allow', '482913', f);
+    await answerPermission('p', 'deny', '482913', f);
+    expect(bodies).toEqual([{ decision: 'allow', pin: '482913' }, { decision: 'deny' }]);
   });
 });

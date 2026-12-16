@@ -11,6 +11,7 @@ import (
 
 	"github.com/kylian69/projview/internal/hookdata"
 	"github.com/kylian69/projview/internal/projectdata"
+	"github.com/kylian69/projview/server/internal/pin"
 	"github.com/kylian69/projview/server/internal/store"
 )
 
@@ -144,6 +145,7 @@ func (s *Server) waitPermission(w http.ResponseWriter, r *http.Request) {
 func (s *Server) answerPermission(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Decision string `json:"decision"`
+		PIN      string `json:"pin"`
 	}
 	dec := json.NewDecoder(io.LimitReader(r.Body, 1024))
 	dec.DisallowUnknownFields()
@@ -154,6 +156,10 @@ func (s *Server) answerPermission(w http.ResponseWriter, r *http.Request) {
 	status := map[string]string{"allow": store.PermAllowed, "deny": store.PermDenied}[body.Decision]
 	if status == "" {
 		writeError(w, http.StatusBadRequest, "décision attendue : allow ou deny")
+		return
+	}
+	// Autoriser exige le PIN (D40) ; refuser ne fait jamais de mal et n'en demande pas.
+	if status == store.PermAllowed && !s.checkPIN(w, r, body.PIN) {
 		return
 	}
 	via := "lan"
@@ -178,6 +184,48 @@ func (s *Server) answerPermission(w http.ResponseWriter, r *http.Request) {
 		"outil", p.Tool, "resume", p.Summary)
 	s.Hub.Publish("permission", p)
 	writeJSON(w, http.StatusOK, map[string]any{"permission": p})
+}
+
+// checkPIN vérifie le PIN d'une autorisation et répond à sa place en cas
+// d'échec. Le PIN n'est jamais journalisé.
+func (s *Server) checkPIN(w http.ResponseWriter, r *http.Request, p string) bool {
+	if s.PIN == nil {
+		writeJSON(w, http.StatusForbidden, map[string]any{"code": "pin_unconfigured",
+			"error": "aucun PIN configuré sur le serveur (PROJVIEW_PERMISSION_PIN_HASH) : autoriser depuis projview est impossible"})
+		return false
+	}
+	res := s.PIN.Check(p)
+	switch {
+	case res.OK:
+		return true
+	case res.JustLocked:
+		s.Log.Warn("PIN : trop d'erreurs, autorisations bloquées", "jusqu_a", res.LockedUntil, "id", r.PathValue("id"))
+		s.notifyPINLocked(r, res.LockedUntil)
+		fallthrough
+	case !res.LockedUntil.IsZero():
+		writeJSON(w, http.StatusTooManyRequests, map[string]any{"code": "pin_locked",
+			"error": "trop d'erreurs de PIN : autorisations bloquées", "locked_until": res.LockedUntil.UTC().Format(time.RFC3339)})
+	default:
+		s.Log.Warn("PIN incorrect", "essais_restants", res.Remaining, "id", r.PathValue("id"))
+		writeJSON(w, http.StatusForbidden, map[string]any{"code": "pin_invalid",
+			"error": "PIN incorrect", "remaining": res.Remaining})
+	}
+	return false
+}
+
+// notifyPINLocked prévient sur Discord qu'un blocage vient de commencer.
+func (s *Server) notifyPINLocked(r *http.Request, until time.Time) {
+	p, err := s.Store.GetPermission(r.Context(), hookdata.Truncate(r.PathValue("id"), 64), s.Now())
+	if err != nil {
+		return // l'alerte est rattachée à une session : sans demande connue, journal seulement
+	}
+	via := "réseau local"
+	if isHTTPS(r) {
+		via = "tunnel Cloudflare"
+	}
+	s.Alerts.NotifyText(p.SessionID, "pin_locked", "pin-locked:"+until.UTC().Format(time.RFC3339),
+		"🔒 projview : "+strconv.Itoa(pin.MaxFailures)+" PIN incorrects d'affilée ("+via+
+			"). Les autorisations depuis projview sont bloquées jusqu'à "+until.In(time.Local).Format("15:04")+".")
 }
 
 func (s *Server) listPermissions(w http.ResponseWriter, r *http.Request) {

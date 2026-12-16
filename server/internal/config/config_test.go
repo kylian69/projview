@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/kylian69/projview/server/internal/pin"
 )
 
 func setTokens(t *testing.T) {
@@ -103,5 +105,25 @@ func TestHistoryRetention(t *testing.T) {
 	t.Setenv("PROJVIEW_HISTORY_RETENTION_DAYS", "-1")
 	if _, err := FromEnv(); err == nil {
 		t.Fatal("valeur négative acceptée")
+	}
+}
+
+func TestPermissionPIN(t *testing.T) {
+	setTokens(t)
+	c, err := FromEnv()
+	if err != nil || c.PermissionPIN != nil {
+		t.Fatalf("sans empreinte : %v %v", c.PermissionPIN, err)
+	}
+	h, err := pin.HashWith("123456", pin.MinIterations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PROJVIEW_PERMISSION_PIN_HASH", h)
+	if c, err = FromEnv(); err != nil || c.PermissionPIN == nil || !c.PermissionPIN.Check("123456").OK {
+		t.Fatalf("avec empreinte : %v", err)
+	}
+	t.Setenv("PROJVIEW_PERMISSION_PIN_HASH", "123456")
+	if _, err := FromEnv(); err == nil || strings.Contains(err.Error(), "123456") {
+		t.Fatalf("empreinte invalide : %v", err)
 	}
 }

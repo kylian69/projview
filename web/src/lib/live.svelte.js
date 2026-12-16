@@ -1,6 +1,6 @@
 // État partagé alimenté par /api/sessions puis par le flux SSE /api/stream.
-import { answerPermission, api, AuthError, setAutoresume, setPin } from './api.js';
-import { applyPermission } from './permissions.js';
+import { answerPermission, api, ApiError, AuthError, setAutoresume, setPin } from './api.js';
+import { applyPermission, pinErrorText } from './permissions.js';
 import { applySession, upsertSession } from './sessions.js';
 import { allowReplay, inQuiet, loadSettings, saveSettings, soundFor } from './settings.js';
 import { play } from './sounds.js';
@@ -22,6 +22,8 @@ export const live = $state({
   contextAlert: 0,
   /** Demandes d'autorisation en attente, par session (D36). @type {Record<string, any>} */
   permissions: {},
+  /** Le serveur a un PIN pour autoriser (D40) ; null tant que /api/me n'a pas répondu. @type {boolean | null} */
+  permissionPin: null,
 });
 
 /** Réglages des sons, gardés dans ce navigateur (D30). */
@@ -49,6 +51,7 @@ async function loadMe() {
   try {
     const r = await api('/api/me');
     live.contextAlert = Number(r.context_alert) || 0;
+    live.permissionPin = r.permission_pin === true;
   } catch {
     // sans effet : le son de contexte reste muet
   }
@@ -219,20 +222,29 @@ export async function toggleAutoresume(session, enabled) {
 }
 
 /**
- * Répond à une demande d'autorisation ; renvoie true si la réponse est prise.
+ * Répond à une demande d'autorisation. error porte le message d'une erreur
+ * de PIN, à afficher dans la boîte (les autres erreurs passent par notify).
  * @param {any} p
  * @param {'allow' | 'deny'} decision
+ * @param {string} [pin]
+ * @returns {Promise<{ ok: boolean, error: string }>}
  */
-export async function respondPermission(p, decision) {
+export async function respondPermission(p, decision, pin = '') {
   try {
-    const r = await answerPermission(p.id, decision);
+    const r = await answerPermission(p.id, decision, pin);
     live.permissions = applyPermission(live.permissions, r);
-    return true;
+    return { ok: true, error: '' };
   } catch (e) {
-    if (e instanceof AuthError) live.auth = 'needed';
-    else notify(`Réponse non prise : ${e instanceof Error ? e.message : String(e)}`);
+    if (e instanceof AuthError) {
+      live.auth = 'needed';
+      return { ok: false, error: '' };
+    }
+    // Erreur de PIN : affichée dans la boîte, la demande reste ouverte.
+    const pinError = e instanceof ApiError ? pinErrorText(e.body) : '';
+    if (pinError) return { ok: false, error: pinError };
+    notify(`Réponse non prise : ${e instanceof Error ? e.message : String(e)}`);
     // La demande a pu être close entre-temps : liste relue.
     refreshPermissions();
-    return false;
+    return { ok: false, error: '' };
   }
 }

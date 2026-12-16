@@ -2,18 +2,22 @@
 //
 //	projview-server [serve]     démarre le serveur
 //	projview-server healthcheck interroge /api/health en local (healthcheck Docker)
+//	projview-server pin-hash    lit le PIN deux fois sur stdin, affiche son empreinte (D40)
 //	projview-server version     affiche la version
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // fuseaux embarqués (PROJVIEW_TZ), l'image n'en fournit pas forcément
@@ -21,6 +25,7 @@ import (
 	"github.com/kylian69/projview/server/internal/alerts"
 	"github.com/kylian69/projview/server/internal/api"
 	"github.com/kylian69/projview/server/internal/config"
+	"github.com/kylian69/projview/server/internal/pin"
 	"github.com/kylian69/projview/server/internal/store"
 	"github.com/kylian69/projview/server/internal/ui"
 	"github.com/kylian69/projview/server/internal/usage"
@@ -42,10 +47,12 @@ func main() {
 		}
 	case "healthcheck":
 		os.Exit(healthcheck())
+	case "pin-hash":
+		os.Exit(pinHash(os.Stdin, os.Stdout, os.Stderr))
 	case "version", "--version", "-v":
 		fmt.Println(version)
 	default:
-		fmt.Fprintf(os.Stderr, "commande inconnue : %s (serve, healthcheck, version)\n", cmd)
+		fmt.Fprintf(os.Stderr, "commande inconnue : %s (serve, healthcheck, pin-hash, version)\n", cmd)
 		os.Exit(2)
 	}
 }
@@ -80,6 +87,7 @@ func serve() error {
 	if cfg.RetentionDays > 0 {
 		go purgeLoop(ctx, log, "événements", time.Duration(cfg.RetentionDays)*24*time.Hour, st.PurgeEvents)
 	}
+	go purgeLoop(ctx, log, "connexions de l'interface", api.CookieMaxAge, st.PurgeUISessions)
 	if cfg.HistoryRetentionDays > 0 {
 		go purgeLoop(ctx, log, "historique", time.Duration(cfg.HistoryRetentionDays)*24*time.Hour, st.PurgeHistory)
 	}
@@ -87,7 +95,7 @@ func serve() error {
 	h := (&api.Server{
 		Store: st, WriteToken: cfg.WriteToken, ReadToken: cfg.ReadToken,
 		Version: version, UI: ui.FS(), Log: log, Alerts: al,
-		Pricing: pricing, ContextAlert: cfg.ContextAlert,
+		Pricing: pricing, ContextAlert: cfg.ContextAlert, PIN: cfg.PermissionPIN,
 	}).Handler()
 
 	srv := &http.Server{
@@ -104,7 +112,7 @@ func serve() error {
 			"alertes_discord", al.Enabled(), "delai_alerte", cfg.AlertDelay.String(),
 			"alerte_contexte", cfg.ContextAlert, "retention_jours", cfg.RetentionDays,
 			"retention_historique_jours", cfg.HistoryRetentionDays,
-			"tarifs", cfg.PricingFile != "")
+			"tarifs", cfg.PricingFile != "", "pin_autorisations", cfg.PermissionPIN != nil)
 		errc <- srv.ListenAndServe()
 	}()
 	select {
@@ -169,6 +177,32 @@ func healthcheck() int {
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		fmt.Fprintln(os.Stderr, "statut", resp.StatusCode)
+		return 1
+	}
+	return 0
+}
+
+// pinHash lit le PIN deux fois sur stdin (une ligne chacun) et affiche son
+// empreinte, à ranger dans Vault puis dans PROJVIEW_PERMISSION_PIN_HASH. Pour
+// ne pas afficher le PIN à la saisie :
+//
+//	read -rsp 'PIN : ' p; echo; printf '%s\n%s\n' "$p" "$p" | projview-server pin-hash; unset p
+func pinHash(in io.Reader, out, errOut io.Writer) int {
+	sc := bufio.NewScanner(io.LimitReader(in, 1024))
+	var lines []string
+	for sc.Scan() && len(lines) < 2 {
+		lines = append(lines, strings.TrimSpace(sc.Text()))
+	}
+	if len(lines) != 2 || lines[0] != lines[1] {
+		_, _ = fmt.Fprintln(errOut, "le PIN doit être donné deux fois, identique (une ligne chacun)")
+		return 1
+	}
+	h, err := pin.Hash(lines[0])
+	if err != nil {
+		_, _ = fmt.Fprintln(errOut, err)
+		return 1
+	}
+	if _, err := fmt.Fprintln(out, h); err != nil {
 		return 1
 	}
 	return 0

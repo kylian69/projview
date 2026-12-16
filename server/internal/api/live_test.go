@@ -3,6 +3,9 @@ package api
 import (
 	"bufio"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -155,9 +158,38 @@ func TestLoginCookie(t *testing.T) {
 	if ck := tr.Header.Get("Set-Cookie"); tr.StatusCode != 200 || !strings.Contains(ck, "Secure") {
 		t.Fatalf("connexion par le tunnel : %d %q", tr.StatusCode, ck)
 	}
+	// Le cookie est révoqué côté serveur : le rejouer après la déconnexion échoue.
+	var value string
+	for _, c := range r.Cookies() {
+		if c.Name == CookieName {
+			value = c.Value
+		}
+	}
+	replay := func(v string) int {
+		req, _ := http.NewRequest("GET", ts.URL+"/api/sessions", nil)
+		req.AddCookie(&http.Cookie{Name: CookieName, Value: v})
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	if value == "" || replay(value) != 200 {
+		t.Fatal("cookie rejoué refusé avant la déconnexion")
+	}
 	post("/api/logout", "")
 	if get() != 401 {
 		t.Fatal("accès après déconnexion")
+	}
+	if replay(value) != 401 {
+		t.Fatal("cookie rejoué accepté après la déconnexion")
+	}
+	// L'ancien cookie fixe (HMAC du jeton, avant D40) n'est plus accepté.
+	m := hmac.New(sha256.New, []byte(readTok))
+	m.Write([]byte("projview-ui-v1"))
+	if replay(hex.EncodeToString(m.Sum(nil))) != 401 {
+		t.Fatal("ancien cookie accepté")
 	}
 }
 

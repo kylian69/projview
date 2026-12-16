@@ -18,6 +18,7 @@ import (
 	"github.com/kylian69/projview/internal/usagedata"
 	"github.com/kylian69/projview/server/internal/alerts"
 	"github.com/kylian69/projview/server/internal/live"
+	"github.com/kylian69/projview/server/internal/pin"
 	"github.com/kylian69/projview/server/internal/sessions"
 	"github.com/kylian69/projview/server/internal/store"
 	"github.com/kylian69/projview/server/internal/usage"
@@ -51,6 +52,8 @@ type Server struct {
 	Pricing *usage.Pricing
 	// ContextAlert est le seuil d'alerte de contexte en % (0 : désactivée).
 	ContextAlert float64
+	// PIN vérifie le PIN des autorisations (D40) ; nil : autoriser est refusé.
+	PIN *pin.Checker
 }
 
 // MaxUsagePoints borne la courbe renvoyée par /api/sessions/{id}/usage.
@@ -112,7 +115,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/stream", read(s.stream))
 	mux.Handle("GET /api/me", read(func(w http.ResponseWriter, _ *http.Request) {
 		// Seuil d'alerte de contexte, repris par le son de contexte (0 : désactivé).
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "context_alert": s.ContextAlert})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "context_alert": s.ContextAlert,
+			"permission_pin": s.PIN != nil})
 	}))
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)

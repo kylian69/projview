@@ -15,15 +15,37 @@ import (
 	"time"
 
 	"github.com/kylian69/projview/internal/redact"
+	"github.com/kylian69/projview/server/internal/pin"
 	"github.com/kylian69/projview/server/internal/store"
 )
 
 const (
 	writeTok = "jeton-ecriture-de-test-0123"
 	readTok  = "jeton-lecture-de-test-4567"
+	testPIN  = "482913"
 )
 
+// newTestPIN renvoie un vérificateur du PIN de test (peu de tours : tests rapides).
+func newTestPIN(t *testing.T) *pin.Checker {
+	t.Helper()
+	h, err := pin.HashWith(testPIN, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := pin.Parse(h, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
 func newTestServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	return newTestServerWith(t, nil)
+}
+
+// newTestServerWith permet de modifier le serveur avant son démarrage.
+func newTestServerWith(t *testing.T, change func(*Server)) *httptest.Server {
 	t.Helper()
 	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "api.db"))
 	if err != nil {
@@ -35,6 +57,10 @@ func newTestServer(t *testing.T) *httptest.Server {
 		UI:  fstest.MapFS{"index.html": {Data: []byte("<h1>projview</h1>")}},
 		Log: discardLogger(),
 		Now: func() time.Time { return time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC) },
+		PIN: newTestPIN(t),
+	}
+	if change != nil {
+		change(s)
 	}
 	ts := httptest.NewServer(s.Handler())
 	t.Cleanup(ts.Close)
@@ -73,7 +99,7 @@ func do(t *testing.T, method, url, token string, body []byte) (int, map[string]a
 func TestHealth(t *testing.T) {
 	ts := newTestServer(t)
 	code, m := do(t, "GET", ts.URL+"/api/health", "", nil)
-	if code != 200 || m["status"] != "ok" || m["db"] != "ok" || m["schema"] != float64(12) {
+	if code != 200 || m["status"] != "ok" || m["db"] != "ok" || m["schema"] != float64(13) {
 		t.Fatalf("health : %d %v", code, m)
 	}
 }

@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/kylian69/projview/server/internal/pin"
 )
 
 // Config du serveur.
@@ -30,12 +32,17 @@ type Config struct {
 	HistoryRetentionDays int
 
 	Location *time.Location // fuseau des jours et des heures des statistiques
+
+	// PermissionPIN vérifie le PIN des autorisations depuis l'interface (D40) ;
+	// nil : aucune autorisation n'est accordée depuis l'interface.
+	PermissionPIN *pin.Checker
 }
 
 // FromEnv lit PROJVIEW_ADDR, PROJVIEW_DB, PROJVIEW_WRITE_TOKEN, PROJVIEW_READ_TOKEN,
 // PROJVIEW_DISCORD_WEBHOOK, PROJVIEW_PUBLIC_URL, PROJVIEW_ALERT_DELAY et
 // PROJVIEW_ALERT_REASONS, PROJVIEW_CONTEXT_ALERT, PROJVIEW_PRICING_FILE et
-// PROJVIEW_EVENTS_RETENTION_DAYS, PROJVIEW_HISTORY_RETENTION_DAYS, PROJVIEW_TZ. Les deux jetons sont obligatoires.
+// PROJVIEW_EVENTS_RETENTION_DAYS, PROJVIEW_HISTORY_RETENTION_DAYS, PROJVIEW_TZ,
+// PROJVIEW_PERMISSION_PIN_HASH. Les deux jetons sont obligatoires.
 func FromEnv() (Config, error) {
 	c := Config{
 		Addr:       env("PROJVIEW_ADDR", ":8090"),
@@ -102,6 +109,13 @@ func FromEnv() (Config, error) {
 		if u, err := url.Parse(c.PublicURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 			errs = append(errs, errors.New("PROJVIEW_PUBLIC_URL invalide (http:// ou https:// attendu)"))
 		}
+	}
+	if v := strings.TrimSpace(os.Getenv("PROJVIEW_PERMISSION_PIN_HASH")); v != "" {
+		p, err := pin.Parse(v, pin.MinIterations)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("PROJVIEW_PERMISSION_PIN_HASH : %w (à produire avec « projview-server pin-hash »)", err))
+		}
+		c.PermissionPIN = p
 	}
 	if len(c.WriteToken) < 16 {
 		errs = append(errs, errors.New("PROJVIEW_WRITE_TOKEN absent ou trop court (16 caractères minimum)"))

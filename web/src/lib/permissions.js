@@ -60,3 +60,36 @@ export function requestText(p) {
   }
   return p.summary || '';
 }
+
+/**
+ * Le texte saisi est-il un PIN complet (6 chiffres, D40) ?
+ * @param {string} pin
+ */
+export function pinComplete(pin) {
+  return /^[0-9]{6}$/.test(pin);
+}
+
+/**
+ * Message à afficher pour une erreur de PIN renvoyée par le serveur, ou ''
+ * si l'erreur ne concerne pas le PIN.
+ * @param {any} body corps de la réponse d'erreur
+ */
+export function pinErrorText(body) {
+  switch (body?.code) {
+    case 'pin_invalid': {
+      const n = Number(body.remaining) || 0;
+      return `PIN incorrect : encore ${n}\u00a0essai${n > 1 ? 's' : ''} avant le blocage.`;
+    }
+    case 'pin_locked': {
+      const until = new Date(body.locked_until);
+      const at = Number.isNaN(until.getTime())
+        ? ''
+        : ` jusqu'à ${until.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+      return `Trop d'erreurs de PIN : autorisations bloquées${at}. Réponds dans Claude Code, ou refuse.`;
+    }
+    case 'pin_unconfigured':
+      return "Aucun PIN n'est configuré sur le serveur : autoriser depuis projview est impossible.";
+    default:
+      return '';
+  }
+}

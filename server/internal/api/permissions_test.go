@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/kylian69/projview/server/internal/pin"
 )
 
 func permBody(t *testing.T, sid, command string, wait int) []byte {
@@ -107,7 +109,7 @@ func TestPermissionsAPI(t *testing.T) {
 	if code, _ := uiDo(t, "PUT", ts.URL+"/api/permissions/"+id, []byte(`{"decision":"allow"}`), map[string]string{"Origin": "https://ailleurs.example"}); code != 403 {
 		t.Fatalf("origine étrangère : %d", code)
 	}
-	code, m = uiDo(t, "PUT", ts.URL+"/api/permissions/"+id, []byte(`{"decision":"allow"}`), map[string]string{"X-Forwarded-Proto": "https"})
+	code, m = uiDo(t, "PUT", ts.URL+"/api/permissions/"+id, []byte(`{"decision":"allow","pin":"`+testPIN+`"}`), map[string]string{"X-Forwarded-Proto": "https"})
 	if code != 200 || m["permission"].(map[string]any)["answered_via"] != "tunnel" {
 		t.Fatalf("autorisation : %d %v", code, m)
 	}
@@ -131,7 +133,7 @@ func TestPermissionsAPI(t *testing.T) {
 	if s := wait(second); s != "answered_elsewhere" {
 		t.Fatalf("après PostToolUse : %s", s)
 	}
-	if code, _ := uiDo(t, "PUT", ts.URL+"/api/permissions/"+second, []byte(`{"decision":"allow"}`), nil); code != 409 {
+	if code, _ := uiDo(t, "PUT", ts.URL+"/api/permissions/"+second, []byte(`{"decision":"allow","pin":"`+testPIN+`"}`), nil); code != 409 {
 		t.Fatalf("réponse à une demande close : %d", code)
 	}
 
@@ -149,5 +151,80 @@ func TestPermissionsAPI(t *testing.T) {
 	}
 	if code, _ := do(t, "GET", ts.URL+"/api/permissions/inconnue/wait?timeout=0", writeTok, nil); code != 404 {
 		t.Fatalf("demande inconnue : %d", code)
+	}
+}
+
+// TestPermissionPIN : autoriser exige le PIN, refuser non ; blocage après
+// pin.MaxFailures erreurs ; sans PIN configuré, autoriser est impossible (D40).
+func TestPermissionPIN(t *testing.T) {
+	setup := func(ts string) func(sid string) string {
+		code, m := do(t, "POST", ts+"/api/projects", writeTok, snapshotEnv(t, true, "x"))
+		if code != 200 {
+			t.Fatalf("enregistrement : %d %v", code, m)
+		}
+		pr := fmt.Sprintf("%s/api/projects/%d/remote-permissions", ts, int64(m["id"].(float64)))
+		if code, _ := uiDo(t, "PUT", pr, nil, nil); code != 200 {
+			t.Fatalf("activation : %d", code)
+		}
+		return func(sid string) string {
+			code, m := do(t, "POST", ts+"/api/permissions", writeTok, permBody(t, sid, "ls", 600))
+			if code != 201 {
+				t.Fatalf("demande : %d %v", code, m)
+			}
+			return m["id"].(string)
+		}
+	}
+	answer := func(ts, id, body string) (int, map[string]any) {
+		return uiDo(t, "PUT", ts+"/api/permissions/"+id, []byte(body), nil)
+	}
+
+	ts := newTestServer(t)
+	if _, m := do(t, "GET", ts.URL+"/api/me", readTok, nil); m["permission_pin"] != true {
+		t.Fatalf("/api/me : %v", m)
+	}
+	ask := setup(ts.URL)
+	id := ask("s1")
+	if code, m := answer(ts.URL, id, `{"decision":"allow"}`); code != 403 || m["code"] != "pin_invalid" || m["remaining"] != float64(4) {
+		t.Fatalf("sans PIN : %d %v", code, m)
+	}
+	if code, m := answer(ts.URL, id, `{"decision":"allow","pin":"000000"}`); code != 403 || m["remaining"] != float64(3) {
+		t.Fatalf("mauvais PIN : %d %v", code, m)
+	}
+	if code, m := answer(ts.URL, id, `{"decision":"allow","pin":"`+testPIN+`"}`); code != 200 {
+		t.Fatalf("bon PIN : %d %v", code, m)
+	}
+	// Refuser ne demande pas de PIN.
+	if code, m := answer(ts.URL, ask("s2"), `{"decision":"deny"}`); code != 200 {
+		t.Fatalf("refus sans PIN : %d %v", code, m)
+	}
+	// Blocage : la cinquième erreur bloque, même le bon PIN est alors refusé.
+	id = ask("s3")
+	for i := 1; i < pin.MaxFailures; i++ {
+		if code, _ := answer(ts.URL, id, `{"decision":"allow","pin":"111111"}`); code != 403 {
+			t.Fatalf("erreur %d : %d", i, code)
+		}
+	}
+	if code, m := answer(ts.URL, id, `{"decision":"allow","pin":"111111"}`); code != 429 || m["code"] != "pin_locked" || m["locked_until"] == nil {
+		t.Fatalf("blocage : %d %v", code, m)
+	}
+	if code, _ := answer(ts.URL, id, `{"decision":"allow","pin":"`+testPIN+`"}`); code != 429 {
+		t.Fatalf("bon PIN pendant le blocage : %d", code)
+	}
+	if code, _ := answer(ts.URL, id, `{"decision":"deny"}`); code != 200 {
+		t.Fatalf("refus pendant le blocage : %d", code)
+	}
+
+	// Sans PIN configuré : autoriser est impossible, refuser reste possible.
+	ts2 := newTestServerWith(t, func(s *Server) { s.PIN = nil })
+	if _, m := do(t, "GET", ts2.URL+"/api/me", readTok, nil); m["permission_pin"] != false {
+		t.Fatalf("/api/me sans PIN : %v", m)
+	}
+	ask2 := setup(ts2.URL)
+	id = ask2("s1")
+	if code, m := answer(ts2.URL, id, `{"decision":"allow","pin":"`+testPIN+`"}`); code != 403 || m["code"] != "pin_unconfigured" {
+		t.Fatalf("sans PIN configuré : %d %v", code, m)
+	}
+	if code, _ := answer(ts2.URL, id, `{"decision":"deny"}`); code != 200 {
+		t.Fatalf("refus sans PIN configuré : %d", code)
 	}
 }

@@ -16,8 +16,23 @@ export async function api(path, init = {}, fetcher = fetch) {
   const res = await fetcher(path, { credentials: 'same-origin', ...init });
   if (res.status === 401) throw new AuthError();
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+  if (!res.ok) throw new ApiError(body.error ?? `HTTP ${res.status}`, res.status, body);
   return body;
+}
+
+/** Erreur du serveur, avec son statut et son corps (par ex. code d'erreur du PIN). */
+export class ApiError extends Error {
+  /**
+   * @param {string} message
+   * @param {number} status
+   * @param {any} body
+   */
+  constructor(message, status, body) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.body = body;
+  }
 }
 
 /**
@@ -73,18 +88,20 @@ export async function setPin(id, pinned, fetcher = fetch) {
 
 /**
  * Répond à une demande d'autorisation (D36) ; même autorisation que
- * l'épingle (D29). Renvoie la demande à jour.
+ * l'épingle (D29). Autoriser exige le PIN, refuser non (D40). Renvoie la
+ * demande à jour.
  * @param {string} id
  * @param {'allow' | 'deny'} decision
+ * @param {string} [pin]
  * @param {typeof fetch} [fetcher]
  */
-export async function answerPermission(id, decision, fetcher = fetch) {
+export async function answerPermission(id, decision, pin = '', fetcher = fetch) {
   const r = await api(
     `/api/permissions/${encodeURIComponent(id)}`,
     {
       method: 'PUT',
       headers: { 'X-Projview': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ decision }),
+      body: JSON.stringify(decision === 'allow' ? { decision, pin } : { decision }),
     },
     fetcher,
   );
