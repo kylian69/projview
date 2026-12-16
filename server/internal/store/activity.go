@@ -142,6 +142,7 @@ func recordStateChange(ctx context.Context, q querier, sessionID, prevState, pre
 // backfills sont les reprises en Go qui suivent une migration, dans sa transaction.
 var backfills = map[int]func(context.Context, *sql.Tx, *time.Location) error{
 	10: backfillStats,
+	11: backfillHistory,
 }
 
 // backfillStats rejoue les événements déjà reçus (depuis la dernière purge)

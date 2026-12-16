@@ -19,6 +19,7 @@
   import { formatCost } from '../lib/usage.js';
   import { statsHref } from '../lib/router.js';
   import { formatDuration, statsQuery } from '../lib/stats.js';
+  import { historyHref } from '../lib/history.js';
 
   /** @type {{ id: number, now: number }} */
   let { id, now } = $props();
@@ -282,7 +283,10 @@
           <dd>{formatDuration(month.working_seconds)}</dd>
         </div>
       </dl>
-      <a class="small" href={statsHref({ projet: id })}>Toutes les statistiques du projet →</a>
+      <p class="links small">
+        <a href={statsHref({ projet: id })}>Toutes les statistiques du projet →</a>
+        <a href={historyHref({ project: String(id) })}>Historique du projet →</a>
+      </p>
     </section>
   {/if}
 
@@ -444,6 +448,12 @@
     margin: 0;
     font-size: 1.35rem;
     overflow-wrap: anywhere;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1rem;
+    margin: 0;
   }
   .month {
     display: grid;

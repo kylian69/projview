@@ -108,6 +108,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("PUT /api/projects/{id}/remote-permissions", s.requireUIWrite(http.HandlerFunc(s.setRemotePermissions)))
 	mux.Handle("DELETE /api/projects/{id}/remote-permissions", s.requireUIWrite(http.HandlerFunc(s.setRemotePermissions)))
 	mux.Handle("GET /api/stats", read(s.getStats))
+	mux.Handle("GET /api/history", read(s.getHistory))
 	mux.Handle("GET /api/stream", read(s.stream))
 	mux.Handle("GET /api/me", read(func(w http.ResponseWriter, _ *http.Request) {
 		// Seuil d'alerte de contexte, repris par le son de contexte (0 : désactivé).

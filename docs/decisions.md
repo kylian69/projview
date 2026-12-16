@@ -289,3 +289,18 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Vérifications du 15/12/2026, sur une copie de la base de production : migration en 0,2 s ; coût sur 7 jours, 30 jours et depuis le début identique au centime aux requêtes SQL directes et à la somme des sessions (178,30 $) ; 89 prompts, comme dans les événements.
 - Limites : les sessions importées (antérieures au 11/12/2026) n'ont que leur coût ; prompts, temps et outils sont comptés depuis le début du suivi en direct, ce que la page indique.
 - Raisons : deux petites tables suffisent (quelques lignes par session et par jour), les agrégats restent exacts après la purge, et le calcul à la demande évite toute table de cumul à tenir à jour.
+
+### D39 — Historique et recherche en texte intégral
+
+- Contexte : Kylian veut retrouver une session passée par ce qu'il y a demandé ou fait (phase 8). Les événements, qui portent les prompts et les commandes, sont purgés à 30 jours (D23).
+- Décision :
+  - migration 0011 : `history_items` (session, date, type, texte, nombre d'occurrences) et son index FTS5 `history_fts` (`unicode61 remove_diacritics 2` : casse et accents indifférents), tenu à jour par des déclencheurs. Une ligne par texte distinct et par session : une commande relancée dix fois n'apparaît qu'une fois, avec son compteur et sa dernière date ;
+  - types gardés : `prompt` (2 000 caractères), `command` (commandes Bash, 500 caractères), `file` (fichiers modifiés par Edit, MultiEdit, Write, NotebookEdit, relatifs au dossier de la session ; les lectures sont exclues, elles noieraient les résultats), `title` (titre des sessions importées), `task` (sujets des tâches de l'agent) ;
+  - remplie à l'ingestion, dans la transaction de l'événement, à partir du contenu déjà réduit et masqué : rien de nouveau ne part des machines. La migration reprend les événements encore en base (depuis le 11/12/2026), la table `tasks` et les titres des sessions ;
+  - la purge des événements ne touche pas l'historique ; `PROJVIEW_HISTORY_RETENTION_DAYS` le borne (`0`, sans limite, par défaut) ;
+  - `GET /api/history?q=&kind=&project=&machine=&from=&to=&before=` (lecture). Sans `q` : le journal des sessions, de la plus récente à la plus ancienne. Avec `q` : les sessions trouvées, triées par leur dernier passage trouvé, avec trois extraits au plus (prompts, puis titres, fichiers, tâches, enfin commandes) et le nombre de passages. Pagination par curseur (`date|session`) ;
+  - la syntaxe FTS est neutralisée : chaque mot devient un préfixe entre guillemets (`"deploy"*`), tous les mots sont exigés, la ponctuation sépare les mots. Une recherche avec guillemets, tirets ou `NEAR(` ne peut pas échouer ;
+  - les passages trouvés sont délimités par les caractères de contrôle 0x02 et 0x03, jamais par du HTML : l'interface les met en gras sans interpréter le texte.
+- Sessions importées : leur titre est indexé ; c'est le titre donné par Claude Code ou, à défaut, le premier prompt (voir l'import des sessions passées). Leurs autres prompts et leurs commandes ne sont pas envoyés à l'import.
+- Vérifications du 16/12/2026, sur une copie de la base de production : migration en 0,4 s, 1 484 éléments (1 332 commandes, 94 prompts, 53 fichiers, 5 titres). Recherches en 1 à 2 ms : « deployer » trouve « Déployer », « stats.js » le fichier `web/src/lib/stats.js`, « docker compose pull » la session des déploiements.
+- Raisons : FTS5 est déjà dans le pilote SQLite, l'index reste petit (le texte est borné et dédoublonné), et le masquage fait à l'ingestion vaut aussi pour l'historique.

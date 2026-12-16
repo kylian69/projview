@@ -106,6 +106,7 @@ Une session arrêtée par une limite d'usage passe « en pause », avec l'heure 
 | `PROJVIEW_PRICING_FILE` | vide | fichier JSON de tarifs (dollars par million de tokens) qui complète ou remplace la table intégrée, par exemple `{"claude-opus-5-5": {"input": 4, "output": 20, "cache_read": 0.2}}` |
 | `PROJVIEW_EVENTS_RETENTION_DAYS` | `30` | âge au-delà duquel les événements du fil sont supprimés (purge quotidienne ; `0` : jamais) |
 | `PROJVIEW_TZ` | `Europe/Paris` | fuseau des jours et des heures des statistiques (D38) |
+| `PROJVIEW_HISTORY_RETENTION_DAYS` | `0` | âge au-delà duquel l'historique (prompts, commandes, fichiers) est supprimé ; `0` : jamais (D39) |
 
 ## API
 
@@ -136,6 +137,7 @@ Une session arrêtée par une limite d'usage passe « en pause », avec l'heure 
 | `GET /api/permissions/{id}/wait?timeout=S` | écriture | attente longue (25 s au plus) de la réponse : `pending`, `allowed`, `denied`, `expired`, `answered_elsewhere` |
 | `GET /api/permissions` | lecture | demandes en attente |
 | `GET /api/stats?from=&to=&project=&machine=` | lecture | statistiques de la période (jours `AAAA-MM-JJ` du fuseau `PROJVIEW_TZ`, `to` compris ; sans `from` : depuis la première donnée ; `project=none` : hors projet) (D38) |
+| `GET /api/history?q=&kind=&project=&machine=&from=&to=&before=` | lecture | sans `q`, journal des sessions ; avec `q`, sessions trouvées et extraits (passages entre les caractères 0x02 et 0x03) ; `kind` : `prompt`, `command`, `file`, `title`, `task` séparés par des virgules ; `before` : curseur `next` de la page précédente (D39) |
 | `PUT /api/permissions/{id}` | lecture + `X-Projview: 1` | `{"decision":"allow"\|"deny"}` ; 409 si la demande est close |
 | `PUT /api/projects/{id}/remote-permissions`, `DELETE …` | lecture + `X-Projview: 1` | active ou coupe les autorisations depuis projview pour un projet |
 | `GET /api/stream` | lecture | flux SSE : `hello`, `session`, `event`, `project`, `permission`, battement toutes les 25 s |

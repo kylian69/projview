@@ -90,3 +90,18 @@ func TestTimeZone(t *testing.T) {
 		t.Fatalf("invalide : %v", err)
 	}
 }
+
+func TestHistoryRetention(t *testing.T) {
+	setTokens(t)
+	if c, err := FromEnv(); err != nil || c.HistoryRetentionDays != 0 {
+		t.Fatalf("défaut : %d, %v", c.HistoryRetentionDays, err)
+	}
+	t.Setenv("PROJVIEW_HISTORY_RETENTION_DAYS", "365")
+	if c, err := FromEnv(); err != nil || c.HistoryRetentionDays != 365 {
+		t.Fatalf("réglé : %d, %v", c.HistoryRetentionDays, err)
+	}
+	t.Setenv("PROJVIEW_HISTORY_RETENTION_DAYS", "-1")
+	if _, err := FromEnv(); err == nil {
+		t.Fatal("valeur négative acceptée")
+	}
+}

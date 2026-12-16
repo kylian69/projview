@@ -308,6 +308,9 @@ func (s *Store) IngestHistory(ctx context.Context, n NewHistory) (Session, error
 	if err := updateSession(ctx, tx, &sess); err != nil {
 		return sess, err
 	}
+	if err := setHistoryTitle(ctx, tx, sess.ID, sess.StartedAt, sess.Title); err != nil {
+		return sess, err
+	}
 	return sess, tx.Commit()
 }
 

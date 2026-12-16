@@ -180,6 +180,13 @@ func (s *Store) Ingest(ctx context.Context, e NewEvent) (IngestResult, error) {
 	if err := ingestTasks(ctx, tx, e.SessionID, e.Type, ev, ts); err != nil {
 		return res, fmt.Errorf("tâches : %w", err)
 	}
+	cwd := e.Cwd
+	if cwd == "" {
+		cwd = sess.Cwd
+	}
+	if err := addHistory(ctx, tx, e.SessionID, ts, historyItems(e.Type, ev, cwd)); err != nil {
+		return res, err
+	}
 	if err := tx.QueryRowContext(ctx, `
 		SELECT COALESCE((SELECT COALESCE(NULLIF(active_form, ''), title) FROM tasks
 		WHERE session_id = ? AND state = 'in_progress' ORDER BY updated_at DESC, id DESC LIMIT 1), '')`,

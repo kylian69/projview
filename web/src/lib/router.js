@@ -1,14 +1,16 @@
-// Routeur minimal par fragment d'URL (#/, #/session/<id>, #/projet/<id>, #/stats et #/reglages).
+// Routeur minimal par fragment d'URL (#/, #/session/<id>, #/projet/<id>, #/stats, #/historique et #/reglages).
 
 /**
  * @param {string} hash
- * @returns {{ page: 'home' } | { page: 'settings' } | { page: 'session', id: string } | { page: 'project', id: number } | { page: 'stats', query: string }}
+ * @returns {{ page: 'home' } | { page: 'settings' } | { page: 'session', id: string } | { page: 'project', id: number } | { page: 'stats', query: string } | { page: 'history', query: string }}
  */
 export function parseHash(hash) {
   const path = (hash ?? '').replace(/^#/, '');
   if (/^\/reglages\/?$/.test(path)) return { page: 'settings' };
   const st = path.match(/^\/stats\/?(?:\?(.*))?$/);
   if (st) return { page: 'stats', query: st[1] ?? '' };
+  const hi = path.match(/^\/historique\/?(?:\?(.*))?$/);
+  if (hi) return { page: 'history', query: hi[1] ?? '' };
   const p = path.match(/^\/projet\/([1-9][0-9]{0,15})\/?$/);
   if (p) return { page: 'project', id: Number(p[1]) };
   const m = path.match(/^\/session\/([^/?#]+)\/?$/);

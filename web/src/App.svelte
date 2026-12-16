@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import HistoryPage from './components/HistoryPage.svelte';
   import Home from './components/Home.svelte';
   import Login from './components/Login.svelte';
   import ProjectPage from './components/ProjectPage.svelte';
@@ -63,12 +64,28 @@
   <nav>
     <a href="#/" class="brand">projview</a>
     {#if live.auth === 'ok'}
-      <span class="status small" class:off={!live.connected}>
-        {live.connected ? 'en direct' : 'reconnexion…'}
+      <span
+        class="status small"
+        class:off={!live.connected}
+        title={live.connected ? 'en direct' : 'reconnexion…'}
+      >
+        <span class="dot" aria-hidden="true">●</span><span class="label">
+          {live.connected ? 'en direct' : 'reconnexion…'}
+        </span>
       </span>
       <a class="nav-link" href={statsHref()} class:current={route.page === 'stats'}>Stats</a>
+      <a class="nav-link" href="#/historique" class:current={route.page === 'history'}>
+        Historique
+      </a>
       <a class="gear" href={settingsHref} aria-label="Réglages" title="Réglages">⚙</a>
-      <button class="link small" onclick={signOut}>Déconnexion</button>
+      <button
+        class="link small logout"
+        onclick={signOut}
+        aria-label="Déconnexion"
+        title="Déconnexion"
+      >
+        <span class="label">Déconnexion</span><span class="icon" aria-hidden="true">⏻</span>
+      </button>
     {/if}
   </nav>
 
@@ -85,6 +102,10 @@
     {/key}
   {:else if route.page === 'stats'}
     <StatsPage query={route.query} />
+  {:else if route.page === 'history'}
+    {#key route.query}
+      <HistoryPage query={route.query} />
+    {/key}
   {:else if route.page === 'settings'}
     <Settings {now} />
   {:else if route.page === 'project'}
@@ -117,6 +138,43 @@
   }
   .status {
     color: var(--idle-fg);
+  }
+  .status .dot,
+  .logout .icon {
+    display: none;
+  }
+  /* Téléphone : l'état devient un point, la déconnexion une icône. */
+  @media (max-width: 30rem) {
+    nav {
+      gap: 0.6rem;
+    }
+    .status .label,
+    .logout .label {
+      display: none;
+    }
+    .status .dot {
+      display: inline;
+    }
+    .logout .icon {
+      display: inline;
+      font-size: 1.2rem;
+    }
+    .logout {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+  @media (max-width: 22rem) {
+    nav {
+      gap: 0.35rem;
+    }
+    .brand {
+      font-size: 1.05rem;
+    }
+    .gear,
+    .logout {
+      min-width: 36px;
+    }
   }
   .status.off {
     color: var(--muted);

@@ -26,6 +26,8 @@ type Config struct {
 	ContextAlert  float64 // seuil d'alerte de contexte en %, 0 : désactivée
 	PricingFile   string  // tarifs remplaçant ou complétant la table intégrée
 	RetentionDays int     // durée de conservation des événements, 0 : sans limite
+	// HistoryRetentionDays borne l'historique (D39), 0 : sans limite.
+	HistoryRetentionDays int
 
 	Location *time.Location // fuseau des jours et des heures des statistiques
 }
@@ -33,7 +35,7 @@ type Config struct {
 // FromEnv lit PROJVIEW_ADDR, PROJVIEW_DB, PROJVIEW_WRITE_TOKEN, PROJVIEW_READ_TOKEN,
 // PROJVIEW_DISCORD_WEBHOOK, PROJVIEW_PUBLIC_URL, PROJVIEW_ALERT_DELAY et
 // PROJVIEW_ALERT_REASONS, PROJVIEW_CONTEXT_ALERT, PROJVIEW_PRICING_FILE et
-// PROJVIEW_EVENTS_RETENTION_DAYS, PROJVIEW_TZ. Les deux jetons sont obligatoires.
+// PROJVIEW_EVENTS_RETENTION_DAYS, PROJVIEW_HISTORY_RETENTION_DAYS, PROJVIEW_TZ. Les deux jetons sont obligatoires.
 func FromEnv() (Config, error) {
 	c := Config{
 		Addr:       env("PROJVIEW_ADDR", ":8090"),
@@ -69,6 +71,13 @@ func FromEnv() (Config, error) {
 			errs = append(errs, fmt.Errorf("PROJVIEW_EVENTS_RETENTION_DAYS invalide (%q), exemple : 30 (0 : sans limite)", v))
 		}
 		c.RetentionDays = n
+	}
+	if v := strings.TrimSpace(os.Getenv("PROJVIEW_HISTORY_RETENTION_DAYS")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			errs = append(errs, fmt.Errorf("PROJVIEW_HISTORY_RETENTION_DAYS invalide (%q), exemple : 365 (0 : sans limite)", v))
+		}
+		c.HistoryRetentionDays = n
 	}
 	if v := os.Getenv("PROJVIEW_ALERT_DELAY"); v != "" {
 		d, err := time.ParseDuration(v)

@@ -78,7 +78,10 @@ func serve() error {
 		return err
 	}
 	if cfg.RetentionDays > 0 {
-		go purgeLoop(ctx, st, log, time.Duration(cfg.RetentionDays)*24*time.Hour)
+		go purgeLoop(ctx, log, "événements", time.Duration(cfg.RetentionDays)*24*time.Hour, st.PurgeEvents)
+	}
+	if cfg.HistoryRetentionDays > 0 {
+		go purgeLoop(ctx, log, "historique", time.Duration(cfg.HistoryRetentionDays)*24*time.Hour, st.PurgeHistory)
 	}
 
 	h := (&api.Server{
@@ -100,6 +103,7 @@ func serve() error {
 		log.Info("démarrage", "addr", cfg.Addr, "db", cfg.DBPath, "version", version,
 			"alertes_discord", al.Enabled(), "delai_alerte", cfg.AlertDelay.String(),
 			"alerte_contexte", cfg.ContextAlert, "retention_jours", cfg.RetentionDays,
+			"retention_historique_jours", cfg.HistoryRetentionDays,
 			"tarifs", cfg.PricingFile != "")
 		errc <- srv.ListenAndServe()
 	}()
@@ -117,9 +121,10 @@ func serve() error {
 	return nil
 }
 
-// purgeLoop supprime chaque jour les événements plus anciens que keep (D23) ;
-// première purge une minute après le démarrage.
-func purgeLoop(ctx context.Context, st *store.Store, log *slog.Logger, keep time.Duration) {
+// purgeLoop supprime chaque jour ce qui est plus ancien que keep : les
+// événements (D23), l'historique (D39) ; première purge une minute après le démarrage.
+func purgeLoop(ctx context.Context, log *slog.Logger, what string, keep time.Duration,
+	purge func(context.Context, time.Time) (int64, error)) {
 	t := time.NewTimer(time.Minute)
 	defer t.Stop()
 	for {
@@ -128,11 +133,11 @@ func purgeLoop(ctx context.Context, st *store.Store, log *slog.Logger, keep time
 			return
 		case <-t.C:
 		}
-		n, err := st.PurgeEvents(ctx, time.Now().Add(-keep))
+		n, err := purge(ctx, time.Now().Add(-keep))
 		if err != nil {
-			log.Error("purge des événements", "err", err)
+			log.Error("purge", "quoi", what, "err", err)
 		} else if n > 0 {
-			log.Info("purge des événements", "supprimés", n)
+			log.Info("purge", "quoi", what, "supprimés", n)
 		}
 		t.Reset(24 * time.Hour)
 	}
