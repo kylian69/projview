@@ -93,3 +93,29 @@ func TestLimites(t *testing.T) {
 	}
 	Run(strings.NewReader("{"), os.Stdout, hook.Options{}, true)
 }
+
+func TestTraceLocale(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CODEX_HOME", home)
+	dir := filepath.Join(home, "sessions")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	name := "rollout-test-abc.jsonl"
+	good, out := filepath.Join(dir, name), filepath.Join(home, name)
+	for _, file := range []string{good, out} {
+		if err := os.WriteFile(file, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if rollout(good, "abc") != good || rollout(good, "def") != "" || rollout(out, "abc") != "" || rollout(name, "abc") != "" {
+		t.Fatal("validation de la trace")
+	}
+	link := filepath.Join(dir, "rollout-link-abc.jsonl")
+	if os.Symlink(out, link) == nil && rollout(link, "abc") != "" {
+		t.Fatal("lien externe accepté")
+	}
+}

@@ -101,4 +101,44 @@ func TestCodexMobile(t *testing.T) {
 		}
 		t.Logf("Codex reçoit %s", decision)
 	}
+	testCodexUsage(t, exe, home, ts.URL)
+}
+
+// Une reprise ou une perte du curseur ne doit pas compter deux fois
+// l'entrée en cache, la sortie, ni le couple usage_record/token_count.
+func testCodexUsage(t *testing.T, exe, home, url string) {
+	t.Helper()
+	dir := filepath.Join(home, ".codex", "sessions", "2026", "12", "16")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "rollout-demo-01.jsonl")
+	b, err := os.ReadFile("../../../tests/fixtures/codex/usage.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for i, event := range []string{"Stop", "SessionEnd"} {
+		cmd := exec.CommandContext(t.Context(), exe, "codex-hook")
+		cmd.Env = []string{"HOME=" + home, "XDG_CACHE_HOME=" + t.TempDir(), "PROJVIEW_MACHINE=vm", "PROJVIEW_URL=" + url, "PROJVIEW_TOKEN=" + writeTok}
+		cmd.Stdin = strings.NewReader(fmt.Sprintf(`{"session_id":"demo-01","hook_event_name":%q,"cwd":"/home/dev/p/sous","transcript_path":%q}`, event, path))
+		if out, err := cmd.CombinedOutput(); err != nil || len(out) > 0 {
+			t.Fatal(err, string(out))
+		}
+		_, detail := do(t, "GET", url+"/api/sessions/codex-demo-01", readTok, nil)
+		s := detail["session"].(map[string]any)
+		for k, n := range map[string]int{"tokens_in": 200, "cache_read": 110, "cache_write": 10, "tokens_out": 50, "context_tokens": 230, "context_limit": 258400, "messages": 2} {
+			if s[k] != float64(n) {
+				t.Errorf("%s %s: %v au lieu de %d", event, k, s[k], n)
+			}
+		}
+		if s["state"] != []string{"idle", "closed"}[i] {
+			t.Errorf("état après %s : %v", event, s["state"])
+		}
+		if strings.Contains(fmt.Sprint(detail), path) {
+			t.Fatal("chemin privé transmis")
+		}
+	}
 }

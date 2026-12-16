@@ -22,7 +22,14 @@
   import { live, onLiveEvent } from '../lib/live.svelte.js';
   import { projectHref } from '../lib/router.js';
   import { mergeEvents, oldestId, touchesTasks } from '../lib/sessions.js';
-  import { formatCost, formatPct, formatTokens, resetLabel, statusOf } from '../lib/usage.js';
+  import {
+    tokenTotal,
+    formatCost,
+    formatPct,
+    formatTokens,
+    resetLabel,
+    statusOf,
+  } from '../lib/usage.js';
 
   /** @type {{ id: string, now: number }} */
   let { id, now } = $props();
@@ -163,7 +170,11 @@
     <ContextGauge {session} large />
     {#if session.messages > 0}
       <dl class="small totals">
-        <dt>Entrée</dt>
+        {#if isCodex(session.id)}
+          <dt>Total des tokens</dt>
+          <dd>{tokenTotal(session).toLocaleString('fr-FR')}</dd>
+        {/if}
+        <dt>Entrée hors cache</dt>
         <dd>{formatTokens(session.tokens_in)}</dd>
         <dt>Cache lu</dt>
         <dd>{formatTokens(session.cache_read)}</dd>
@@ -172,12 +183,17 @@
         <dt>Sortie</dt>
         <dd>{formatTokens(session.tokens_out)}</dd>
         <dt>Messages</dt>
-        <dd>{session.messages} · {session.tool_calls} appels d'outils</dd>
+        <dd>
+          {session.messages}{#if !isCodex(session.id)}
+            · {session.tool_calls} appels d'outils{/if}
+        </dd>
         <dt>Coût</dt>
         <dd>
-          {formatCost(session.cost_usd)}
-          <span class="muted">équivalent API</span>{#if session.cost_unknown}
-            <span class="muted"> · {session.cost_unknown} messages sans tarif</span>{/if}
+          {#if session.cost_unknown === session.messages}Tarif non renseigné{:else}{formatCost(
+              session.cost_usd,
+            )}
+            <span class="muted">équivalent API</span>{#if session.cost_unknown}
+              <span class="muted"> · {session.cost_unknown} messages sans tarif</span>{/if}{/if}
         </dd>
         {#if status?.cost_usd != null}
           <dt>Barre d'état</dt>

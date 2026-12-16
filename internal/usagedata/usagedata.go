@@ -46,7 +46,13 @@ type Usage struct {
 }
 
 // Context renvoie le contexte occupé après ce message.
-func (u Usage) Context() int64 { return u.Input + u.CacheRead + u.CacheWrite }
+func (u Usage) Context() int64 {
+	n := u.Input + u.CacheRead + u.CacheWrite
+	if strings.HasPrefix(u.SessionID, "codex-") {
+		n += u.Output
+	}
+	return n
+}
 
 // Compact décrit une compaction de la conversation.
 type Compact struct {

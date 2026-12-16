@@ -450,6 +450,9 @@ func (s *Server) view(sess store.Session) store.Session {
 	}
 	// Jauge : contexte rapporté à la fenêtre d'auto-compaction, comme /context.
 	sess.ContextLimit, sess.ContextEstimated = usage.Window(sess.ContextWindow, sess.CompactWindow, sess.Model)
+	if strings.HasPrefix(sess.ID, "codex-") {
+		sess.ContextLimit, sess.ContextEstimated = sess.CompactWindow, false
+	}
 	sess.ContextPct = nil
 	if sess.ContextAt != "" && sess.ContextLimit > 0 {
 		pct := float64(sess.ContextTokens) * 100 / float64(sess.ContextLimit)

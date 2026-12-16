@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/kylian69/projview/client/internal/hook"
@@ -80,6 +81,13 @@ func Run(in io.Reader, out io.Writer, o hook.Options, remote bool) {
 	if err != nil {
 		return
 	}
+	if o.Transcripts != nil {
+		o.LocalTranscript = rollout(hookdata.Str(src, "transcript_path"), id)
+		if o.LocalTranscript == "" || o.Cfg.Excluded(o.LocalTranscript) {
+			o.Transcripts = nil
+		}
+		o.SettleQuiet, o.SettleMax = 100*time.Millisecond, 400*time.Millisecond
+	}
 	hook.Run(bytes.NewReader(data), o)
 	if ask {
 		permission.Run(bytes.NewReader(data), permission.Options{Hook: o, Stdout: out})
@@ -98,4 +106,33 @@ func reviewable(cmd string, input map[string]any) bool {
 		}
 	}
 	return !strings.ContainsFunc(cmd, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' || unicode.Is(unicode.Cf, r) })
+}
+
+// N'accepter que la trace régulière de cette session sous CODEX_HOME/sessions.
+func rollout(path, id string) string {
+	if !filepath.IsAbs(path) || !strings.HasPrefix(filepath.Base(path), "rollout-") || !strings.HasSuffix(path, "-"+id+".jsonl") {
+		return ""
+	}
+	home := os.Getenv("CODEX_HOME")
+	if home == "" {
+		user, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		home = filepath.Join(user, ".codex")
+	}
+	root := filepath.Join(home, "sessions")
+	rel, err := filepath.Rel(root, path)
+	if err != nil || !filepath.IsLocal(rel) {
+		return ""
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil || resolved != filepath.Clean(path) {
+		return ""
+	}
+	info, err := os.Stat(resolved)
+	if err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	return resolved
 }

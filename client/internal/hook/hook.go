@@ -50,7 +50,8 @@ type Options struct {
 	Budget time.Duration
 	// Transcripts lit la consommation dans les transcriptions ; nil pour ne
 	// pas les lire.
-	Transcripts *transcript.Reader
+	Transcripts     *transcript.Reader
+	LocalTranscript string // chemin local, jamais inclus dans l’enveloppe
 	// SettleQuiet et SettleMax règlent l'attente de la fin d'écriture de la
 	// transcription à Stop et PostCompact (voir transcript.WaitWrites) ; 0 pour
 	// ne pas attendre.
@@ -183,10 +184,14 @@ func (o *Options) envelope(sentAt string, data []byte) ([]byte, error) {
 
 // readTranscript ajoute au lot la consommation lue dans la transcription.
 func (o *Options) readTranscript(ev map[string]any, cwd, sentAt string, batch [][]byte) (*transcript.Result, [][]byte) {
-	if settleTriggers[hookdata.Str(ev, "hook_event_name")] && o.SettleMax > 0 {
-		transcript.WaitWrites(hookdata.Str(ev, "transcript_path"), o.SettleQuiet, o.SettleMax)
+	path := o.LocalTranscript
+	if path == "" {
+		path = hookdata.Str(ev, "transcript_path")
 	}
-	res, err := o.Transcripts.Read(hookdata.Str(ev, "session_id"), hookdata.Str(ev, "transcript_path"), cwd)
+	if settleTriggers[hookdata.Str(ev, "hook_event_name")] && o.SettleMax > 0 {
+		transcript.WaitWrites(path, o.SettleQuiet, o.SettleMax)
+	}
+	res, err := o.Transcripts.Read(hookdata.Str(ev, "session_id"), path, cwd)
 	if err != nil {
 		if !errors.Is(err, transcript.ErrLocked) {
 			o.Log.Printf("transcription : %v", err)

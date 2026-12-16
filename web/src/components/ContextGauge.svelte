@@ -1,12 +1,22 @@
 <script>
-  import { formatCost, formatPct, formatTokens, gaugeLevel, gaugeWidth } from '../lib/usage.js';
+  import { isCodex } from '../lib/permissions.js';
+  import {
+    tokenTotal,
+    formatCost,
+    formatPct,
+    formatTokens,
+    gaugeLevel,
+    gaugeWidth,
+  } from '../lib/usage.js';
 
   /** @type {{ session: any, large?: boolean }} */
   let { session, large = false } = $props();
   const pct = $derived(session.context_pct);
   const info = $derived(gaugeLevel(pct));
-  const hasCost = $derived(session.messages > 0);
+  const hasCost = $derived(session.messages > 0 && session.cost_unknown !== session.messages);
+  const codex = $derived(isCodex(session.id) && session.messages > 0);
   const detail = $derived.by(() => {
+    if (!session.context_limit) return 'Fenêtre de contexte inconnue';
     let t = `${formatTokens(session.context_tokens)} / ${formatTokens(session.context_limit)} tokens`;
     if (session.context_estimated) return `${t} (fenêtre estimée)`;
     if (session.context_window && session.context_window !== session.context_limit) {
@@ -16,14 +26,16 @@
   });
 </script>
 
-{#if pct != null || hasCost}
+{#if pct != null || hasCost || codex}
   <div class="gauge level-{info.level}" class:large>
     <div class="row">
       <span class="label">
         Contexte <strong>{formatPct(pct)}</strong>
         {#if large}<span class="muted">· {info.label}</span>{/if}
       </span>
-      {#if hasCost}<span class="cost" title="Équivalent au tarif API">
+      {#if codex}<span class="cost" title="Consommation cumulée">
+          {formatTokens(tokenTotal(session))} tokens
+        </span>{:else if hasCost}<span class="cost" title="Équivalent au tarif API">
           {formatCost(session.cost_usd)}
         </span>{/if}
     </div>

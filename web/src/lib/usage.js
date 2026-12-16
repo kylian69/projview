@@ -159,3 +159,13 @@ export function resetLabel(epoch, now) {
 export function statusOf(session) {
   return session?.status && typeof session.status === 'object' ? session.status : null;
 }
+
+/** Les compteurs de projview ne se recouvrent pas. @param {any} session */
+export function tokenTotal(session) {
+  return (
+    (session.tokens_in ?? 0) +
+    (session.tokens_out ?? 0) +
+    (session.cache_read ?? 0) +
+    (session.cache_write ?? 0)
+  );
+}

@@ -55,6 +55,7 @@ var version = "dev"
 const usage = `usage :
   projview [--dry-run] [--no-history] [DOSSIER]
   projview analyse [--dry-run] [--model M] [--budget USD] [DOSSIER]
+  projview codex [arguments]       (terminal Codex indépendant, Linux)
   projview install|uninstall --codex [--dry-run] [--permissions] (Linux)
   projview hook                    (appelé par Claude Code)
   projview resume-wait             (appelé par Claude Code après une limite d'usage)
@@ -70,6 +71,11 @@ func main() {
 		os.Exit(runProject(nil))
 	}
 	switch os.Args[1] {
+	case "codex":
+		if err := launchCodex(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "codex :", err)
+			os.Exit(1)
+		}
 	case "codex-hook":
 		runCodexHook(os.Args[2:])
 		return
@@ -124,6 +130,7 @@ func runCodexHook(args []string) {
 	}
 	o := options(config.Load())
 	o.Snapshots = &hook.Snapshots{Dir: filepath.Join(cacheDir(), "snapshots")}
+	o.Transcripts = &transcript.Reader{Dir: filepath.Join(cacheDir(), "codex"), Codex: true, MaxRecords: 150}
 	codex.Run(os.Stdin, os.Stdout, o, len(args) == 1 && args[0] == "--permissions")
 }
 

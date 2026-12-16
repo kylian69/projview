@@ -126,7 +126,7 @@ func (s *Store) IngestUsage(ctx context.Context, n NewUsage) (Session, error) {
 			&sess.CostUSD, &sess.CostUnknown, &sess.ToolCalls); err != nil {
 			return sess, err
 		}
-		if u.CompactWindow > 0 {
+		if u.CompactWindow > 0 && (fresher || sess.CompactWindow == 0) {
 			sess.CompactWindow = u.CompactWindow
 		}
 		if !u.Sidechain && fresher {

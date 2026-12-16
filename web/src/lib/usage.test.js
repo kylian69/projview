@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  tokenTotal,
   formatCost,
   formatPct,
   formatTokens,
@@ -115,4 +116,8 @@ describe('divers', () => {
     expect(statusOf({ status: { cost_usd: 1 } })).toEqual({ cost_usd: 1 });
     expect(statusOf({})).toBeNull();
   });
+});
+
+it('additionne une seule fois les entrées en cache et les sorties Codex', () => {
+  expect(tokenTotal({ tokens_in: 80, cache_read: 40, tokens_out: 20 })).toBe(140);
 });

@@ -36,6 +36,8 @@ var ErrLocked = errors.New("lecture déjà en cours")
 
 // FileState est la position de lecture d'un fichier.
 type FileState struct {
+	Model  string `json:"codex_model,omitempty"`
+	Window int64  `json:"codex_window,omitempty"`
 	Offset int64  `json:"offset"`
 	LastID string `json:"last_id,omitempty"`
 	// LastTools est le nombre d'appels d'outils déjà vus pour LastID : un
@@ -50,6 +52,7 @@ type State struct {
 
 // Reader lit les transcriptions d'une session.
 type Reader struct {
+	Codex bool // fichier rollout unique, sans les transcriptions Claude
 	// Dir contient les fichiers d'état et les verrous (droits 700).
 	Dir      string
 	MaxBytes int
@@ -138,13 +141,14 @@ func (rd *Reader) Read(sessionID, transcriptPath, cwd string) (*Result, error) {
 	st := rd.load(sessionID)
 
 	files := []string{transcriptPath}
-	sub, _ := filepath.Glob(filepath.Join(strings.TrimSuffix(transcriptPath, ".jsonl"), "subagents", "agent-*.jsonl"))
-	sort.Strings(sub)
-	if len(sub) > MaxSubagents {
-		sub = sub[len(sub)-MaxSubagents:]
+	if !rd.Codex {
+		sub, _ := filepath.Glob(filepath.Join(strings.TrimSuffix(transcriptPath, ".jsonl"), "subagents", "agent-*.jsonl"))
+		sort.Strings(sub)
+		if len(sub) > MaxSubagents {
+			sub = sub[len(sub)-MaxSubagents:]
+		}
+		files = append(files, sub...)
 	}
-	files = append(files, sub...)
-
 	budget := rd.MaxBytes
 	for _, f := range files {
 		if budget <= 0 || res.Records() >= rd.MaxRecords {
@@ -338,6 +342,9 @@ var (
 // parseLine renvoie false si la limite d'enregistrements empêche de traiter
 // la ligne (elle sera relue au prochain appel).
 func (rd *Reader) parseLine(raw []byte, fs *FileState, session, cwd string, res *Result) bool {
+	if rd.Codex {
+		return rd.parseCodex(raw, fs, session, cwd, res)
+	}
 	isAssistant := bytes.Contains(raw, markAssistant)
 	if !isAssistant && !bytes.Contains(raw, markCompact) {
 		return true
