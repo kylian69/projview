@@ -132,4 +132,4 @@ Le 14/12/2026 : essai préalable concluant (la boîte normale reste affichée pe
 
 - [x] Index durable en texte intégral — 16/12/2026, D39
 - [x] Page « Historique » (journal et recherche) — 16/12/2026
-- [ ] Recherche essayée par Kylian sur le téléphone
+- [x] Recherche essayée par Kylian sur le téléphone — 16/12/2026
