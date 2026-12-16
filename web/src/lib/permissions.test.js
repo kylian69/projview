@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyPermission,
+  isCodex,
   pendingFor,
   pinComplete,
   pinErrorText,
@@ -73,4 +74,11 @@ describe('PIN', () => {
     expect(pinErrorText({ code: 'pin_unconfigured' })).toContain('Aucun PIN');
     expect(pinErrorText({ error: 'autre' })).toBe('');
   });
+});
+
+it('distingue deux sessions de même identifiant source', () => {
+  const map = applyPermission(applyPermission({}, p({})), p({ id: 'b', session_id: 'codex-s' }));
+  expect(isCodex(map.s.session_id)).toBe(false);
+  expect(isCodex(map['codex-s'].session_id)).toBe(true);
+  expect(map['codex-s'].id).toBe('b');
 });

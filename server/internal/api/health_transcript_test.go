@@ -69,6 +69,11 @@ func TestTranscriptHealthAlertOncePerVersion(t *testing.T) {
 		postBatch(t, ts.URL, hookdata.Envelope{UID: fmt.Sprintf("stop-%d", i), Machine: "vm", SentAt: at,
 			Event: []byte(`{"session_id":"s-muette","hook_event_name":"Stop","cwd":"/home/dev/p"}`)})
 	}
+	for i := range 3 {
+		at := now.Add(time.Duration(-40+i*10) * time.Minute).Format(time.RFC3339)
+		postBatch(t, ts.URL, hookdata.Envelope{UID: fmt.Sprintf("codex-stop-%d", i), Machine: "vm", SentAt: at,
+			Event: []byte(`{"session_id":"codex-demo","hook_event_name":"Stop","cwd":"/home/dev/p"}`)})
+	}
 	waitUntil(t, func() bool { return fd.count() == 3 })
 	postBatch(t, ts.URL, hookdata.Envelope{UID: "stop-3", Machine: "vm", SentAt: now.Format(time.RFC3339),
 		Event: []byte(`{"session_id":"s-muette","hook_event_name":"Stop","cwd":"/home/dev/p"}`)})

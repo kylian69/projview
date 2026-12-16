@@ -239,3 +239,11 @@ func TestPermissionMessage(t *testing.T) {
 		t.Fatalf("message ordinaire : %q", m)
 	}
 }
+
+func TestCodexPermissionMessage(t *testing.T) {
+	s := store.Session{ID: "codex-12345678abc", Machine: "vm", Cwd: "/tmp/demo", WaitingReason: "permission"}
+	msg := PermissionMessage(s, "https://pv")
+	if !strings.Contains(msg, "Codex 12345678") || !strings.HasSuffix(msg, "/#/session/codex-12345678abc") {
+		t.Fatal(msg)
+	}
+}

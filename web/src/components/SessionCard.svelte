@@ -1,4 +1,5 @@
 <script>
+  import { isCodex } from '../lib/permissions.js';
   import PauseBox from './PauseBox.svelte';
   import PermissionBox from './PermissionBox.svelte';
   import PinButton from './PinButton.svelte';
@@ -28,6 +29,7 @@
     </div>
     <div class="title">
       <strong>{name}</strong>
+      {#if isCodex(session.id)}<span class="small mono">Codex</span>{/if}
       <span class="muted small">
         {name !== folder ? folder + ' · ' : ''}{session.machine}{session.model
           ? ' · ' + modelName(session.model)

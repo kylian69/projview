@@ -391,10 +391,12 @@
     <p class="muted small">
       {#if project.remote_permissions}
         Les sessions de ce projet affichent Autoriser / Refuser pendant 10 min ; la boîte de
-        dialogue de Claude Code reste utilisable et la première réponse l'emporte.
+        dialogue de Claude Code reste utilisable. Codex attend la réponse avant de proposer la
+        validation locale.
       {:else}
         Désactivé. Il faut aussi <code>PROJVIEW_PERMISSIONS=1</code> et
-        <code>projview install --permissions</code> sur la machine.
+        <code>projview install --permissions</code> (Claude Code) ou
+        <code>projview install --codex --permissions</code> (Codex CLI sur Linux) sur la machine.
       {/if}
     </p>
   </section>

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/kylian69/projview/internal/hookdata"
@@ -40,7 +41,8 @@ func (s *Server) ingestHealth(ctx context.Context, env hookdata.Envelope, h usag
 // checkSilentTranscript alerte une fois quand une session enchaîne les fins
 // de tour sans qu'aucune consommation n'arrive (D37).
 func (s *Server) checkSilentTranscript(ctx context.Context, sess store.Session) {
-	if sess.Imported {
+	// L’adaptateur Codex ne lit pas les transcriptions Claude Code.
+	if sess.Imported || strings.HasPrefix(sess.ID, "codex-") {
 		return
 	}
 	stops, silent, err := s.Store.SilentTranscript(ctx, sess.ID, s.Now(), SilentStops, SilentQuiet)

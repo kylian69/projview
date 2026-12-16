@@ -251,7 +251,7 @@
     <section class="card">
       <h3>Attentes</h3>
       <p class="small muted sub">
-        Temps où Claude attendait ta réponse (une attente de plus de 12 h n'est pas comptée).
+        Temps où l’agent attendait ta réponse (une attente de plus de 12 h n'est pas comptée).
       </p>
       {#if waits.length}
         <ul class="waits small">

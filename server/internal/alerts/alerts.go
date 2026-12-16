@@ -248,9 +248,12 @@ func PermissionMessage(s store.Session, publicURL string) string {
 }
 
 func message(s store.Session, publicURL, answer string) string {
-	short := s.ID
+	short, codex := strings.CutPrefix(s.ID, "codex-")
 	if len(short) > 8 {
 		short = short[:8]
+	}
+	if codex {
+		short = "Codex " + short
 	}
 	folder := path.Base(strings.ReplaceAll(s.Cwd, `\`, "/"))
 	if folder == "." || folder == "/" {

@@ -85,11 +85,16 @@ export function pinErrorText(body) {
       const at = Number.isNaN(until.getTime())
         ? ''
         : ` jusqu'à ${until.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
-      return `Trop d'erreurs de PIN : autorisations bloquées${at}. Réponds dans Claude Code, ou refuse.`;
+      return `Trop d'erreurs de PIN : autorisations bloquées${at}. Réponds dans le terminal, ou refuse.`;
     }
     case 'pin_unconfigured':
       return "Aucun PIN n'est configuré sur le serveur : autoriser depuis projview est impossible.";
     default:
       return '';
   }
+}
+
+/** @param {string} id */
+export function isCodex(id) {
+  return id?.startsWith('codex-') ?? false;
 }

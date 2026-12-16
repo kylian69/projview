@@ -1,4 +1,5 @@
 <script>
+  import { isCodex } from '../lib/permissions.js';
   import PauseBox from './PauseBox.svelte';
   import PermissionBox from './PermissionBox.svelte';
   import PinButton from './PinButton.svelte';
@@ -118,7 +119,9 @@
     <span class="pin-slot"><PinButton {session} onchange={(s) => (detail = s)} /></span>
     <div class="title">
       <h2>{session.title || folderName(session.cwd)}</h2>
-      <span class="muted small mono">{shortId(session.id)}</span>
+      <span class="muted small mono">
+        {isCodex(session.id) ? 'Codex · ' : ''}{shortId(session.id.replace(/^codex-/, ''))}
+      </span>
     </div>
     <StateBadge {state} large />
     {#if state === 'waiting'}

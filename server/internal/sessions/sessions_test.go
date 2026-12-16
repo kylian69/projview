@@ -219,3 +219,13 @@ func TestRateLimitPauseAndResume(t *testing.T) {
 		t.Fatalf("annulée : %+v", s)
 	}
 }
+
+func TestCodexDemarrageDiffere(t *testing.T) {
+	for _, typ := range []string{"UserPromptSubmit", "PermissionRequest"} {
+		snap, _ := Apply(Snapshot{}, Input{Type: typ, TS: t0})
+		ev := FromEvent(map[string]any{"session_id": "codex-abc", "hook_event_name": "SessionStart"}, t0.Add(time.Second))
+		if next, ch := Apply(snap, ev); ch.Applied || next != snap {
+			t.Errorf("%s écrasé par SessionStart", typ)
+		}
+	}
+}

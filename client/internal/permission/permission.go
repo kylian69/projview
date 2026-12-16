@@ -117,13 +117,16 @@ func Run(stdin io.Reader, o Options) (code int) {
 	}
 	for o.Now().Before(deadline) {
 		began := o.Now()
-		status, err := waitOnce(o, id)
+		status, err := waitOnce(o, id, deadline.Sub(began))
+		if !o.Now().Before(deadline) {
+			return 0
+		}
 		switch {
 		case err != nil:
 			if errors.Is(err, errGone) {
 				return 0
 			}
-			o.Sleep(o.Retry)
+			o.Sleep(min(o.Retry, deadline.Sub(o.Now())))
 		case status == "allowed":
 			write(o.Stdout, "allow", "")
 			return 0
@@ -133,7 +136,7 @@ func Run(stdin io.Reader, o Options) (code int) {
 		case status != "pending":
 			return 0 // expirée, ou réponse donnée dans la boîte de dialogue
 		case o.Now().Sub(began) < time.Second:
-			o.Sleep(o.Retry) // serveur qui n'attend pas : pas de boucle serrée
+			o.Sleep(min(o.Retry, deadline.Sub(o.Now()))) // serveur qui n'attend pas : pas de boucle serrée
 		}
 	}
 	return 0
@@ -186,8 +189,8 @@ func create(o Options, event []byte) (string, error) {
 }
 
 // waitOnce attend la décision au plus o.Poll côté serveur.
-func waitOnce(o Options, id string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), o.Poll+5*time.Second)
+func waitOnce(o Options, id string, remaining time.Duration) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), min(remaining, o.Poll+5*time.Second))
 	defer cancel()
 	u := fmt.Sprintf("%s/api/permissions/%s/wait?timeout=%d", o.Hook.Cfg.URL, url.PathEscape(id), int(o.Poll/time.Second))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)

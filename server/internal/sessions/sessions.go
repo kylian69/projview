@@ -6,6 +6,7 @@
 package sessions
 
 import (
+	"strings"
 	"time"
 
 	"github.com/kylian69/projview/internal/hookdata"
@@ -63,6 +64,7 @@ const EventResume = "projview:resume"
 
 // Input est un événement réduit aux champs utiles.
 type Input struct {
+	Codex            bool
 	Type             string // hook_event_name
 	TS               time.Time
 	Summary          string // résumé masqué de l'événement
@@ -126,6 +128,10 @@ func transition(s Snapshot, in Input) (Snapshot, bool) {
 	}
 	switch in.Type {
 	case "SessionStart":
+		// Codex peut livrer le démarrage asynchrone après le premier prompt.
+		if in.Codex && (s.State == Working || s.State == Waiting) {
+			return s, false
+		}
 		// source "compact" : la compaction automatique a lieu au milieu d'un
 		// tour, Claude continue de travailler.
 		if in.Source == "compact" && s.State != Closed && s.State != Unknown && s.State != "" {
@@ -263,6 +269,7 @@ func Effective(state State, lastEvent, now time.Time, pausedUntil ...time.Time) 
 // par hookdata.Prepare).
 func FromEvent(ev map[string]any, ts time.Time) Input {
 	in := Input{
+		Codex:            strings.HasPrefix(hookdata.Str(ev, "session_id"), "codex-"),
 		Type:             hookdata.Str(ev, "hook_event_name"),
 		TS:               ts,
 		Summary:          hookdata.Summarize(ev),

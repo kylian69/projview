@@ -1,4 +1,5 @@
 <script>
+  import { isCodex } from '../lib/permissions.js';
   import { live, respondPermission } from '../lib/live.svelte.js';
   import { pendingFor, pinComplete, remainingLabel, requestText } from '../lib/permissions.js';
 
@@ -6,6 +7,7 @@
   let { session, now } = $props();
   /** @type {'' | 'allow' | 'deny'} */
   let choice = $state('');
+  let selected = $state('');
   let busy = $state(false);
   // PIN exigé pour autoriser (D40) ; jamais gardé au-delà de la réponse.
   let pin = $state('');
@@ -23,6 +25,7 @@
   /** @param {MouseEvent} e @param {'' | 'allow' | 'deny'} c */
   function pick(e, c) {
     stop(e);
+    selected = p?.id;
     choice = c;
     pin = '';
     pinError = '';
@@ -31,7 +34,7 @@
   /** @param {MouseEvent} e */
   async function confirm(e) {
     stop(e);
-    if (!p || !choice || busy) return;
+    if (!p || selected !== p.id || !choice || busy) return;
     if (choice === 'allow' && !pinComplete(pin)) return;
     busy = true;
     const r = await respondPermission(p, choice, choice === 'allow' ? pin : '');
@@ -55,8 +58,12 @@
       <strong>Autorisation demandée</strong>
       <span class="small">{p.tool} · encore {remainingLabel(p, now)}</span>
     </p>
+    {#if isCodex(session.id)}
+      <p class="note small">Codex · {p.machine} · <bdi>{p.cwd}</bdi></p>
+      <p class="note small">Sans réponse, Codex demandera confirmation dans le terminal.</p>
+    {/if}
     {#if text}<code class="cmd">{text}</code>{/if}
-    {#if !choice}
+    {#if !choice || selected !== p.id}
       <div class="actions">
         <button type="button" class="allow" disabled={noPin} onclick={(e) => pick(e, 'allow')}>
           Autoriser
@@ -65,7 +72,7 @@
       </div>
       {#if noPin}
         <p class="small note">
-          Aucun PIN n'est configuré sur le serveur : autoriser se fait dans Claude Code.
+          Aucun PIN n'est configuré sur le serveur : réponds dans le terminal.
         </p>
       {/if}
     {:else}
@@ -180,6 +187,7 @@
   }
   .note,
   .error {
+    overflow-wrap: anywhere;
     margin: 0;
   }
   .error {

@@ -1,0 +1,104 @@
+//go:build linux
+
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Branche le vrai client sur une base temporaire, sans configuration personnelle.
+func TestCodexMobile(t *testing.T) {
+	home := t.TempDir()
+	exe := filepath.Join(home, "projview")
+	build := exec.CommandContext(t.Context(), "go", "build", "-o", exe, "../../../client/cmd/projview")
+	if b, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("construction: %v %s", err, b)
+	}
+	ts := newTestServerWith(t, func(s *Server) { s.Now = time.Now })
+	code, m := do(t, "POST", ts.URL+"/api/projects", writeTok, snapshotEnv(t, true, "x"))
+	if code != 200 {
+		t.Fatal(m)
+	}
+	path := fmt.Sprintf("%s/api/projects/%.0f/remote-permissions", ts.URL, m["id"])
+	data, err := os.ReadFile("../../../tests/fixtures/codex/permission.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := func() <-chan string {
+		ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
+		cmd := exec.CommandContext(ctx, exe, "codex-hook", "--permissions")
+		cmd.Env = []string{"HOME=" + home, "PROJVIEW_MACHINE=vm", "PROJVIEW_PERMISSIONS=1", "PROJVIEW_URL=" + ts.URL, "PROJVIEW_TOKEN=" + writeTok}
+		cmd.Stdin = strings.NewReader(string(data))
+		done := make(chan string, 1)
+		go func() {
+			defer cancel()
+			b, err := cmd.CombinedOutput()
+			if err != nil {
+				done <- err.Error()
+				return
+			}
+			done <- string(b)
+		}()
+		return done
+	}
+	if result := <-start(); result != "" {
+		t.Fatalf("désactivé: %q", result)
+	}
+	if c, _ := uiDo(t, "PUT", path, nil, nil); c != 200 {
+		t.Fatal(c)
+	}
+	for _, decision := range []string{"allow", "deny"} {
+		done := start()
+		var id string
+		for limit := time.Now().Add(5 * time.Second); time.Now().Before(limit); {
+			_, resp := do(t, "GET", ts.URL+"/api/permissions", readTok, nil)
+			list, _ := resp["permissions"].([]any)
+			if len(list) > 0 {
+				p := list[0].(map[string]any)
+				if p["session_id"] != "codex-demo-01" || !strings.Contains(p["tool_input"].(string), "printf bonjour") {
+					t.Fatal(p)
+				}
+				id = p["id"].(string)
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if id == "" {
+			t.Fatalf("demande absente, sortie : %s", <-done)
+		}
+		_, detail := do(t, "GET", ts.URL+"/api/sessions/codex-demo-01", readTok, nil)
+		if s, ok := detail["session"].(map[string]any); !ok || s["state"] != "waiting" {
+			t.Fatalf("session: %v", detail)
+		}
+		url := ts.URL + "/api/permissions/" + id
+		body := []byte(`{"decision":"deny"}`)
+		if decision == "allow" {
+			if c, _ := uiDo(t, "PUT", url, []byte(`{"decision":"allow","pin":"000000"}`), nil); c != 403 {
+				t.Fatalf("mauvais PIN: %d", c)
+			}
+			body = []byte(`{"decision":"allow","pin":"` + testPIN + `"}`)
+		}
+		if c, _ := uiDo(t, "PUT", url, body, map[string]string{"X-Forwarded-Proto": "https"}); c != 200 {
+			t.Fatal(c)
+		}
+		result := <-done
+		var got struct {
+			HookSpecificOutput struct {
+				HookEventName string
+				Decision      struct{ Behavior string }
+			}
+		}
+		if json.Unmarshal([]byte(result), &got) != nil || got.HookSpecificOutput.HookEventName != "PermissionRequest" || got.HookSpecificOutput.Decision.Behavior != decision {
+			t.Fatalf("sortie: %q", result)
+		}
+		t.Logf("Codex reçoit %s", decision)
+	}
+}

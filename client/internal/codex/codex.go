@@ -1,0 +1,101 @@
+// Package codex adapte les hooks Codex CLI au protocole de projview.
+// Aucune transcription, réponse d'outil ou donnée MCP brute n'est copiée.
+package codex
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"unicode"
+
+	"github.com/kylian69/projview/client/internal/hook"
+	"github.com/kylian69/projview/client/internal/permission"
+	"github.com/kylian69/projview/internal/hookdata"
+	"github.com/kylian69/projview/internal/redact"
+)
+
+var validID = regexp.MustCompile("^[a-zA-Z0-9_-]{1,122}$")
+
+// Run envoie d'abord l'événement pour que la session existe avant la demande.
+// La permission ne transite jamais par la file de rejeu.
+func Run(in io.Reader, out io.Writer, o hook.Options, remote bool) {
+	defer func() { _ = recover() }()
+	if os.Getenv("PROJVIEW_DISABLE") == "1" {
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(in, hook.MaxInput+1))
+	if err != nil || len(raw) > hook.MaxInput {
+		return
+	}
+	var src map[string]any
+	if json.Unmarshal(raw, &src) != nil {
+		return
+	}
+	id, cwd := hookdata.Str(src, "session_id"), hookdata.Str(src, "cwd")
+	if !validID.MatchString(id) || !filepath.IsAbs(cwd) || o.Cfg.Excluded(cwd) {
+		return
+	}
+	if root, err := filepath.EvalSymlinks(cwd); err == nil && o.Cfg.Excluded(root) {
+		return
+	}
+	name := hookdata.Str(src, "hook_event_name")
+	dst := map[string]any{"hook_event_name": name, "cwd": cwd, "session_id": "codex-" + id}
+	for _, k := range []string{"model", "permission_mode", "turn_id"} {
+		if v := hookdata.Str(src, k); v != "" {
+			dst[k] = v
+		}
+	}
+	ask := false
+	switch name {
+	case "SessionStart":
+		dst["source"] = hookdata.Str(src, "source")
+	case "UserPromptSubmit":
+		dst["prompt"] = hookdata.Str(src, "prompt")
+	case "PreToolUse", "PostToolUse", "PermissionRequest":
+		tool := hookdata.Str(src, "tool_name")
+		if tool == "" {
+			return
+		}
+		dst["tool_name"] = tool
+		input, _ := src["tool_input"].(map[string]any)
+		if tool == "Bash" {
+			cmd := hookdata.Str(input, "command")
+			dst["tool_input"] = map[string]string{"command": cmd}
+			ask = remote && name == "PermissionRequest" && len(cwd) <= 1024 && redact.String(cwd) == cwd && reviewable(cmd, input)
+		}
+	case "Interrupt":
+		dst["hook_event_name"] = "Stop"
+	case "SessionEnd":
+		o.Snapshots = nil
+		dst["reason"] = hookdata.Str(src, "reason")
+	case "Stop", "PreCompact", "PostCompact", "SubagentStart", "SubagentStop":
+	default:
+		return
+	}
+	data, err := json.Marshal(dst)
+	if err != nil {
+		return
+	}
+	hook.Run(bytes.NewReader(data), o)
+	if ask {
+		permission.Run(bytes.NewReader(data), permission.Options{Hook: o, Stdout: out})
+	}
+}
+
+// Seule une commande intégralement affichable peut être validée à distance.
+// Une nouvelle forme de demande reste locale jusqu'à vérification du contrat.
+func reviewable(cmd string, input map[string]any) bool {
+	if strings.TrimSpace(cmd) == "" || len(cmd) > hookdata.MaxString || redact.String(cmd) != cmd || strings.Contains(cmd, redact.Mask) {
+		return false
+	}
+	for k := range input {
+		if k != "command" && k != "description" {
+			return false
+		}
+	}
+	return !strings.ContainsFunc(cmd, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' || unicode.Is(unicode.Cf, r) })
+}

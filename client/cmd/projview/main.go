@@ -38,6 +38,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kylian69/projview/client/internal/codex"
 	"github.com/kylian69/projview/client/internal/config"
 	"github.com/kylian69/projview/client/internal/hook"
 	"github.com/kylian69/projview/client/internal/permission"
@@ -54,6 +55,7 @@ var version = "dev"
 const usage = `usage :
   projview [--dry-run] [--no-history] [DOSSIER]
   projview analyse [--dry-run] [--model M] [--budget USD] [DOSSIER]
+  projview install|uninstall --codex [--dry-run] [--permissions] (Linux)
   projview hook                    (appelé par Claude Code)
   projview resume-wait             (appelé par Claude Code après une limite d'usage)
   projview permission              (appelé par Claude Code pour une demande d'autorisation, D36)
@@ -68,6 +70,9 @@ func main() {
 		os.Exit(runProject(nil))
 	}
 	switch os.Args[1] {
+	case "codex-hook":
+		runCodexHook(os.Args[2:])
+		return
 	case "hook":
 		runHook()
 		os.Exit(0)
@@ -110,6 +115,16 @@ func options(cfg config.Config) hook.Options {
 		Queue: queue.New(filepath.Join(cacheDir(), "queue")),
 		Log:   &hook.Logger{Path: filepath.Join(cacheDir(), "hook.log")},
 	}
+}
+
+func runCodexHook(args []string) {
+	defer func() { _ = recover() }()
+	if os.Getenv("PROJVIEW_DISABLE") == "1" {
+		return
+	}
+	o := options(config.Load())
+	o.Snapshots = &hook.Snapshots{Dir: filepath.Join(cacheDir(), "snapshots")}
+	codex.Run(os.Stdin, os.Stdout, o, len(args) == 1 && args[0] == "--permissions")
 }
 
 func runHook() {
@@ -207,7 +222,8 @@ func runSettings(args []string, install bool) int {
 	dryRun := fs.Bool("dry-run", false, "afficher le différentiel sans rien écrire")
 	yes := fs.Bool("yes", false, "écrire sans demander (après relecture du différentiel)")
 	exeFlag := fs.String("exe", "", "chemin du binaire projview à utiliser dans les hooks")
-	path := fs.String("settings", settingsPath(), "fichier settings.json de Claude Code")
+	isCodex := fs.Bool("codex", false, "hooks de Codex CLI sous Linux")
+	path := fs.String("settings", "", "fichier settings.json de Claude Code ou hooks.json de Codex")
 	noStatus, noResume, perms, noPerms := false, false, false, false
 	if install {
 		fs.BoolVar(&noStatus, "no-statusline", false, "ne pas installer la barre d'état projview")
@@ -217,6 +233,25 @@ func runSettings(args []string, install bool) int {
 	}
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if *isCodex {
+		if runtime.GOOS != "linux" || noResume || noStatus || (perms && noPerms) {
+			fmt.Fprintln(os.Stderr, "options incompatibles avec --codex")
+			return 2
+		}
+		if *path == "" {
+			dir := os.Getenv("CODEX_HOME")
+			if dir == "" {
+				home, err := os.UserHomeDir()
+				if err != nil {
+					return 1
+				}
+				dir = filepath.Join(home, ".codex")
+			}
+			*path = filepath.Join(dir, "hooks.json")
+		}
+	} else if *path == "" {
+		*path = settingsPath()
 	}
 	exe := *exeFlag
 	if exe == "" && install {
@@ -236,9 +271,14 @@ func runSettings(args []string, install bool) int {
 		fmt.Fprintln(os.Stderr, "erreur :", err)
 		return 1
 	}
-	updated, err := settings.Merge(original, exe, install, shellOptions(settings.Options{StatusLine: !noStatus, NoResume: noResume,
-		// Déjà installée : gardée par une simple réinstallation.
-		Permissions: !noPerms && (perms || settings.HasPermissionHook(original))}))
+	var updated []byte
+	if *isCodex {
+		updated, err = settings.MergeCodex(original, exe, install, perms)
+	} else {
+		updated, err = settings.Merge(original, exe, install, shellOptions(settings.Options{StatusLine: !noStatus, NoResume: noResume,
+			// Déjà installée : gardée par une simple réinstallation.
+			Permissions: !noPerms && (perms || settings.HasPermissionHook(original))}))
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "erreur :", err)
 		return 1
