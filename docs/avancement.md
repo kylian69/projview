@@ -143,7 +143,7 @@ Détail des tâches : `docs/revue-2026-12-16.md`.
 - [x] En-têtes de sécurité HTTP et cache de l'interface — 16/12/2026
 - [x] Déploiement par image épinglée (`server/deploy.sh`) — 16/12/2026
 - [x] Correctifs de l'interface et tests manquants — 16/12/2026
-- [ ] Déployé : PIN créé, `deploy.sh` lancé sur la VM 104, client réinstallé sur la .27
+- [x] Déployé : PIN créé, `deploy.sh` lancé sur la VM 104, client réinstallé sur la .27 — 16/12/2026 (`sha-d65f69c`, schéma 13)
 - [ ] Documentation de la restauration depuis le PBS, essai de restauration, agent invité QEMU vérifié
 - [ ] Fini quand : les formats listés dans la revue sont masqués, y compris dans l'historique déjà en base
 - [ ] Fini quand : une autorisation sans PIN ou avec un mauvais PIN est refusée
