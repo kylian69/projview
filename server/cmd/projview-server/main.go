@@ -3,6 +3,7 @@
 //	projview-server [serve]     démarre le serveur
 //	projview-server healthcheck interroge /api/health en local (healthcheck Docker)
 //	projview-server pin-hash    lit le PIN deux fois sur stdin, affiche son empreinte (D40)
+//	projview-server backup SRC DST  copie cohérente de la base (VACUUM INTO), sans migration
 //	projview-server version     affiche la version
 package main
 
@@ -49,10 +50,19 @@ func main() {
 		os.Exit(healthcheck())
 	case "pin-hash":
 		os.Exit(pinHash(os.Stdin, os.Stdout, os.Stderr))
+	case "backup":
+		if len(os.Args) != 4 {
+			fmt.Fprintln(os.Stderr, "usage : projview-server backup <base> <copie>")
+			os.Exit(2)
+		}
+		if err := store.Backup(context.Background(), os.Args[2], os.Args[3]); err != nil {
+			fmt.Fprintln(os.Stderr, "sauvegarde :", err)
+			os.Exit(1)
+		}
 	case "version", "--version", "-v":
 		fmt.Println(version)
 	default:
-		fmt.Fprintf(os.Stderr, "commande inconnue : %s (serve, healthcheck, pin-hash, version)\n", cmd)
+		fmt.Fprintf(os.Stderr, "commande inconnue : %s (serve, healthcheck, pin-hash, backup, version)\n", cmd)
 		os.Exit(2)
 	}
 }

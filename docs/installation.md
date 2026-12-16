@@ -15,9 +15,13 @@ L'image est construite par la CI et publiée sur `ghcr.io/kylian69/projview-serv
 ```sh
 mkdir -p ~/projview && cd ~/projview
 curl -fsSLO https://raw.githubusercontent.com/kylian69/projview/main/server/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/kylian69/projview/main/server/deploy.sh
+chmod +x deploy.sh
 curl -fsSL -o .env https://raw.githubusercontent.com/kylian69/projview/main/.env.example
 chmod 600 .env
 ```
+
+Dans `.env`, `PROJVIEW_IMAGE_TAG` désigne l'image en service (`sha-` suivi des 7 premiers caractères du commit, publié par la CI) ; `deploy.sh` le tient à jour.
 
 Remplir `.env` avec les jetons stockés dans Vault (`secret/projview/server`), depuis une machine qui a le client `vault` :
 
@@ -38,7 +42,7 @@ umask 077
 printf 'TUNNEL_TOKEN=%s\n' "$(vault kv get -field=tunnel_token secret/projview/server)" > tunnel.env
 ```
 
-Puis :
+Puis, au premier déploiement seulement (ensuite, voir « Mise à jour et retour arrière ») :
 
 ```sh
 docker compose pull
@@ -58,7 +62,7 @@ set -a; . ~/.config/projview/env; set +a
 cd ~/projview   # clone du dépôt sur la .27, pour les fichiers d'exemple
 
 curl -s "$PROJVIEW_URL/api/health"
-# {"db":"ok","schema":7,"status":"ok","version":"…"}
+# {"db":"ok","schema":13,"status":"ok","version":"…"}
 
 curl -s -o /dev/null -w '%{http_code}\n' -X POST -d @tests/fixtures/hooks/pre_tool_use.json "$PROJVIEW_URL/api/events"
 # 401
@@ -72,21 +76,43 @@ curl -s -H "Authorization: Bearer <read_token>" "$PROJVIEW_URL/api/events?limit=
 
 ### Mise à jour et retour arrière
 
+On ne déploie que des commits de `main`, avec `deploy.sh`, dans `~/projview` sur la VM 104 (récupérer d'abord la dernière version du script et du compose si elles ont changé) :
+
 ```sh
-cd ~/projview
-docker compose pull && docker compose up -d
+./deploy.sh sha-1234567     # image publiée par la CI pour ce commit
+./deploy.sh --rollback      # retour à l'image d'avant le dernier déploiement (un second appel revient en avant)
 ```
 
-Pour revenir à une version précise, remplacer `:main` par `:sha-<7 caractères>` dans `docker-compose.yml`.
+Le script :
+
+1. télécharge l'image ;
+2. copie la base par `projview-server backup` (copie cohérente, `VACUUM INTO`), dans `sauvegardes/` (les 5 dernières, droits 600) ;
+3. lance la nouvelle image sur une copie de cette copie, dans un conteneur jetable en lecture seule comme la production, sans alerte Discord : les migrations y tournent dans les mêmes conditions (incident du 16/12/2026) ;
+4. si l'essai répond à `/api/health` en 60 s, écrit le tag dans `.env`, relance le service et attend sa réponse (90 s) ;
+5. si l'essai échoue, la production n'est pas touchée ; si la production ne répond pas, l'image précédente est remise en service.
+
+Au premier passage, s'il n'y a pas encore de `PROJVIEW_IMAGE_TAG` dans `.env` (compose sur `:main`), l'image en cours reçoit un tag local `avant-AAAAMMJJ-HHMMSS` pour pouvoir y revenir.
+
+Une migration ne revient pas en arrière : l'image précédente redémarre sur la base migrée (les migrations ne font qu'ajouter). Pour retrouver la base d'avant, arrêter le service et remettre la copie de `sauvegardes/` dans le volume.
 
 ### Sauvegarde
 
+La VM 104 est sauvegardée chaque jour sur le Proxmox Backup Server : c'est la sauvegarde de projview. La base SQLite en mode WAL se relève d'un instantané de VM comme d'une coupure de courant. Pour restaurer la seule base : restauration de fichier du volume `projview_projview-data` (`/var/lib/docker/volumes/projview_projview-data/_data/projview.db`, avec `projview.db-wal` s'il existe), service arrêté, puis vérification :
+
 ```sh
-docker run --rm -v projview_projview-data:/data -v "$PWD":/backup alpine \
-  sh -c 'cp /data/projview.db /backup/projview-$(date +%F).db'
+docker compose stop projview
+# … remettre projview.db (et projview.db-wal) dans le volume, propriétaire 65532 …
+docker run --rm -v projview_projview-data:/data alpine sh -c 'apk add -q sqlite && sqlite3 /data/projview.db "PRAGMA integrity_check"'
+docker compose start projview
 ```
 
-(Copie à chaud acceptable pour l'instant ; une sauvegarde cohérente avec `VACUUM INTO` arrivera avec la rétention.)
+Copie ponctuelle cohérente, sans arrêter le service (ne pas copier `projview.db` avec `cp` : les dernières écritures sont dans `projview.db-wal`) :
+
+```sh
+mkdir -p copie && chmod 777 copie
+docker run --rm -v projview_projview-data:/data -v "$PWD/copie":/copie \
+  ghcr.io/kylian69/projview-server:"$(sed -n 's/^PROJVIEW_IMAGE_TAG=//p' .env)" backup /data/projview.db /copie/projview-$(date +%F).db
+```
 
 ## Interface
 

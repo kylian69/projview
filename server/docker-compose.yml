@@ -6,7 +6,9 @@ name: projview
 
 services:
   projview:
-    image: ghcr.io/kylian69/projview-server:main
+    # Image épinglée (revue du 16/12/2026) : tag sha-xxxxxxx écrit dans .env par
+    # deploy.sh, qui essaie l'image sur une copie de la base avant de la mettre en service.
+    image: ghcr.io/kylian69/projview-server:${PROJVIEW_IMAGE_TAG:?PROJVIEW_IMAGE_TAG absent de .env, voir deploy.sh}
     container_name: projview
     restart: unless-stopped
     env_file: .env
