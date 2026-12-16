@@ -75,6 +75,9 @@ func serve() error {
 	if err != nil {
 		return err
 	}
+	// Les heures des messages Discord (reprise, blocage du PIN) suivent
+	// PROJVIEW_TZ : l'image n'a pas de fuseau, time.Local y serait UTC.
+	time.Local = cfg.Location
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
