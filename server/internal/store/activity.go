@@ -143,6 +143,7 @@ func recordStateChange(ctx context.Context, q querier, sessionID, prevState, pre
 var backfills = map[int]func(context.Context, *sql.Tx, *time.Location) error{
 	10: backfillStats,
 	11: backfillHistory,
+	12: backfillRedact,
 }
 
 // backfillStats rejoue les événements déjà reçus (depuis la dernière purge)

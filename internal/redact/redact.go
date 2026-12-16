@@ -21,9 +21,11 @@ type rule struct {
 }
 
 // Noms de clés qui désignent un secret : token, secret, password, passwd,
-// api_key, apikey, access_key, private_key, client_secret, credential(s).
-// PWD (dossier courant) et author ne sont volontairement pas couverts.
-const secretName = `(?:[A-Za-z0-9_.-]*(?:token|secret|passw(?:or)?d|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)[A-Za-z0-9_.-]*)` //nolint:gosec // motif de détection, pas un secret
+// api_key, apikey, access_key, private_key, client_secret, credential(s), et
+// pass ou pwd en fin de nom après un séparateur (DB_PASS, MYSQL_PWD).
+// PWD seul (dossier courant), OLDPWD, bypass, compass et author ne sont
+// volontairement pas couverts.
+const secretName = `(?:[A-Za-z0-9_.-]*(?:token|secret|passw(?:or)?d|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)[A-Za-z0-9_.-]*|[A-Za-z0-9.-]*[A-Za-z0-9][_.-](?:pass|pwd))` //nolint:gosec // motif de détection, pas un secret
 
 var rules = []rule{
 	// Blocs de clé privée PEM (RSA, EC, OPENSSH, PGP…), sur plusieurs lignes.
@@ -44,6 +46,21 @@ var rules = []rule{
 	{regexp.MustCompile(`\bhv[sbr]\.[A-Za-z0-9_-]{20,}\b`), Mask},
 	{regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}\b`), Mask},
 	{regexp.MustCompile(`https://discord(?:app)?\.com/api/webhooks/\d+/[A-Za-z0-9_-]+`), "https://discord.com/api/webhooks/" + Mask},
+	{regexp.MustCompile(`https://hooks\.slack\.com/services/[A-Za-z0-9/_-]+`), "https://hooks.slack.com/services/" + Mask},
+	// JWT (en-tête et charge utile commencent par « {" », soit eyJ en base64).
+	{regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`), Mask},
+	// Stripe, npm, PyPI.
+	{regexp.MustCompile(`\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b`), Mask},
+	{regexp.MustCompile(`\bwhsec_[A-Za-z0-9]{24,}\b`), Mask},
+	{regexp.MustCompile(`\bnpm_[A-Za-z0-9]{36}\b`), Mask},
+	{regexp.MustCompile(`\bpypi-AgE[A-Za-z0-9_-]{50,}`), Mask},
+	// Option suivie d'une espace puis de la valeur : --password valeur,
+	// --token "valeur". --password-file /chemin ne correspond pas.
+	{regexp.MustCompile(`(?i)(?P<pre>(?:^|[\s"'])--(?:password|passwd|pass|token|auth-token|secret|client-secret|api-key|apikey|api_key|access-key)\s+)(?:"[^"\n]*"|'[^'\n]*'|[^\s"'-][^\s"']*)`), "${pre}" + Mask},
+	// Mot de passe collé à -p pour les clients MySQL (-pS3cret ; -P est le port).
+	{regexp.MustCompile(`(?P<pre>\b(?:mysql|mariadb|mysqldump|mysqladmin)\b[^\n|;&]*?\s-p)[^\s"'|;&]+`), "${pre}" + Mask},
+	// curl -u utilisateur:motdepasse.
+	{regexp.MustCompile(`(?P<pre>\bcurl\b[^\n|;&]*?\s(?:-u|--user)\s*["']?[^\s:"']+:)[^\s"'|;&]+`), "${pre}" + Mask},
 }
 
 // Affectations nom=valeur ou nom: valeur dont le nom désigne un secret

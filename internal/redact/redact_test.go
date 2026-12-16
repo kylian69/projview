@@ -38,6 +38,23 @@ func TestStringMasque(t *testing.T) {
 		{"discord webhook", "https://discord.com/api/webhooks/123456/abcDEF_ghi-jkl", "abcDEF_ghi-jkl", "discord.com/api/webhooks/"},
 		{"clé privée", "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAA\n-----END OPENSSH PRIVATE KEY-----", "b3BlbnNzaC1rZXktdjEAAAA", ""},
 		{"clé privée tronquée", "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA", "MIIEpAIBAAKCAQEA", ""},
+		// Revue du 16/12/2026.
+		{"suffixe _PASS", "DB_PASS=hunter2xyz", "hunter2xyz", "DB_PASS="},
+		{"suffixe _PWD", "MYSQL_PWD=abc123x mysql", "abc123x", "MYSQL_PWD="},
+		{"suffixe .pass yaml", "smtp.pass: s3cretvalue", "s3cretvalue", "smtp.pass:"},
+		{"option avec espace", "cmd --password s3cretvalue -v", "s3cretvalue", "--password"},
+		{"option token avec espace", "deploy --token abcdefabcdef123", "abcdefabcdef123", "--token"},
+		{"option entre guillemets", `cli --api-key "abc def 123"`, "abc def 123", "--api-key"},
+		{"mysql -p collé", "mysql -uroot -pS3cretPass base", "S3cretPass", "mysql -uroot -p"},
+		{"mysqldump -p collé", "mysqldump -h db -pS3cretPass base | gzip", "S3cretPass", "| gzip"},
+		{"curl -u", "curl -u admin:S3cretXYZ https://x", "S3cretXYZ", "curl -u admin:"},
+		{"curl --user", "curl --user 'admin:S3cretXYZ' https://x", "S3cretXYZ", "admin:"},
+		{"jwt", "jeton " + "eyJ" + fake("", 20) + ".eyJ" + fake("", 30) + "." + fake("", 40), fake("", 40), "jeton"},
+		{"stripe", "clé " + fake("sk_live_", 30), fake("sk_live_", 30), "clé"},
+		{"stripe restreinte", fake("rk_test_", 30), fake("rk_test_", 30), ""},
+		{"npm", "//registry.npmjs.org/:_authToken " + "npm_" + fake("", 36), "npm_" + fake("", 36), "registry"},
+		{"pypi", "pypi-AgE" + fake("", 60), "pypi-AgE" + fake("", 60), ""},
+		{"slack webhook", "https://hooks.slack.com/services/T000/B000/" + fake("", 24), fake("", 24), "hooks.slack.com/services/"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -68,6 +85,16 @@ func TestStringFauxPositifs(t *testing.T) {
 		"https://github.com/kylian69/projview",
 		"sk-short",
 		"tokenizer := New()",
+		// Revue du 16/12/2026 : à ne pas masquer.
+		"OLDPWD=/home/homelab",
+		"compass=north",
+		"bypass=true",
+		"cmd --password-file /run/secrets/db",
+		"claude -p --max-tokens 100",
+		"mysql -u root -p base",
+		"mysql -P 3306 -h db",
+		"curl -u admin https://x",
+		"DB_PASS_FILE=/run/secrets/db",
 	}
 	for _, in := range cases {
 		if got := String(in); got != in {
@@ -77,7 +104,7 @@ func TestStringFauxPositifs(t *testing.T) {
 }
 
 func TestStringIdempotent(t *testing.T) {
-	in := "API_KEY=abcdef123 et Authorization: Bearer xyz12345678"
+	in := "API_KEY=abcdef123 et Authorization: Bearer xyz12345678 ; mysql -pS3cret ; curl -u a:b1c2 x ; --token abc123 ; DB_PASS=zzz999"
 	once := String(in)
 	if twice := String(once); twice != once {
 		t.Errorf("non idempotent :\n%q\n%q", once, twice)
