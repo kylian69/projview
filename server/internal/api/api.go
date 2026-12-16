@@ -128,10 +128,11 @@ func (s *Server) Handler() http.Handler {
 				writeError(w, http.StatusMethodNotAllowed, "méthode non autorisée")
 				return
 			}
+			w.Header().Set("Cache-Control", uiCacheControl(r.URL.Path))
 			files.ServeHTTP(w, r)
 		})
 	}
-	return s.logRequests(mux)
+	return s.logRequests(securityHeaders(mux))
 }
 
 // requireToken vérifie l'en-tête « Authorization: Bearer <jeton> » en temps constant.
