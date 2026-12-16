@@ -55,7 +55,10 @@ func (s *Store) Location() *time.Location { return s.loc }
 // Open ouvre (ou crée) la base au chemin donné et applique les migrations.
 func Open(ctx context.Context, path string, opts ...Option) (*Store, error) {
 	q := url.Values{}
-	for _, p := range []string{"journal_mode(WAL)", "foreign_keys(1)", "busy_timeout(5000)", "synchronous(NORMAL)"} {
+	// temp_store(MEMORY) : tris et tables temporaires en mémoire. Le
+	// conteneur est en lecture seule (sans /tmp accessible) : un fichier
+	// temporaire y fait échouer la requête (SQLITE_IOERR_GETTEMPPATH, 6410).
+	for _, p := range []string{"journal_mode(WAL)", "foreign_keys(1)", "busy_timeout(5000)", "synchronous(NORMAL)", "temp_store(MEMORY)"} {
 		q.Add("_pragma", p)
 	}
 	db, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
