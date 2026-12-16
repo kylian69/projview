@@ -440,10 +440,13 @@ func TestWaitWrites(t *testing.T) {
 	if d := time.Since(start); d > 300*time.Millisecond {
 		t.Fatalf("max non respecté : %v", d)
 	}
-	// Fichier absent : retour immédiat.
+	// Fichier absent : retour immédiat (bien avant le délai d'une seconde).
+	// Le dossier temporaire est créé avant la mesure : sous Windows, sa
+	// création peut prendre plusieurs dizaines de millisecondes.
+	absent := filepath.Join(t.TempDir(), "absent")
 	start = time.Now()
-	WaitWrites(filepath.Join(t.TempDir(), "absent"), time.Second, time.Second)
-	if d := time.Since(start); d > 50*time.Millisecond {
+	WaitWrites(absent, time.Second, time.Second)
+	if d := time.Since(start); d > 200*time.Millisecond {
 		t.Fatalf("fichier absent : %v", d)
 	}
 }
