@@ -133,3 +133,19 @@ Le 14/12/2026 : essai préalable concluant (la boîte normale reste affichée pe
 - [x] Index durable en texte intégral — 16/12/2026, D39
 - [x] Page « Historique » (journal et recherche) — 16/12/2026
 - [x] Recherche essayée par Kylian sur le téléphone — 16/12/2026
+
+## Phase 9 — Correctifs de la revue du 16/12/2026
+
+Détail des tâches : `docs/revue-2026-12-16.md`.
+
+- [x] Masquage complété et remasquage des données en base — 16/12/2026
+- [x] PIN pour autoriser, connexion révocable — 16/12/2026, D40
+- [x] En-têtes de sécurité HTTP et cache de l'interface — 16/12/2026
+- [x] Déploiement par image épinglée (`server/deploy.sh`) — 16/12/2026
+- [x] Correctifs de l'interface et tests manquants — 16/12/2026
+- [ ] Déployé : PIN créé, `deploy.sh` lancé sur la VM 104, client réinstallé sur la .27
+- [ ] Documentation de la restauration depuis le PBS, essai de restauration, agent invité QEMU vérifié
+- [ ] Fini quand : les formats listés dans la revue sont masqués, y compris dans l'historique déjà en base
+- [ ] Fini quand : une autorisation sans PIN ou avec un mauvais PIN est refusée
+- [ ] Fini quand : aucune violation CSP sur les pages
+- [ ] Fini quand : un déploiement avec une migration qui échoue revient seul à l'image précédente

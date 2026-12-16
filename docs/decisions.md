@@ -305,3 +305,17 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Vérifications du 16/12/2026, sur une copie de la base de production : migration en 0,4 s, 1 484 éléments (1 332 commandes, 94 prompts, 53 fichiers, 5 titres). Recherches en 1 à 2 ms : « deployer » trouve « Déployer », « stats.js » le fichier `web/src/lib/stats.js`, « docker compose pull » la session des déploiements.
 - Incident du 16/12/2026 au premier déploiement : la reprise de la migration 11 a échoué en production avec `disk I/O error (6410)`, soit `SQLITE_IOERR_GETTEMPPATH`. Le conteneur est en lecture seule (`read_only: true`) et SQLite n'y trouve aucun dossier temporaire pour son tri. La migration est transactionnelle : la base est restée au schéma 10. Le serveur a redémarré en boucle environ 3 min, puis l'image précédente (`sha-07beeef`) a été remise ; les clients ont renvoyé leur file d'attente. Correction : la base est ouverte avec `temp_store(MEMORY)`. Les essais locaux ne pouvaient pas le voir (`/tmp` y est accessible). Désormais, une migration qui reprend des données est d'abord essayée sur la VM 104, dans un conteneur jetable en lecture seule, sur une copie de la base.
 - Raisons : FTS5 est déjà dans le pilote SQLite, l'index reste petit (le texte est borné et dédoublonné), et le masquage fait à l'ingestion vaut aussi pour l'historique.
+
+### D40 — PIN pour autoriser depuis l'interface, connexion révocable
+
+- Date : 16/12/2026 (revue du 16/12/2026, `docs/revue-2026-12-16.md`, C2). Complète D36 et D16.
+- Contexte : le jeton de lecture suffisait pour autoriser une commande depuis projview. Le cookie de connexion valait 90 jours, était le même pour tous les navigateurs et « Déconnexion » ne le révoquait pas. Sur le réseau local (port 8090), Cloudflare Access n'est pas devant.
+- Décision :
+  - un PIN de 6 chiffres est exigé pour autoriser depuis l'interface. Refuser n'en demande pas ;
+  - le serveur ne garde que l'empreinte du PIN : PBKDF2-SHA256 de la bibliothèque standard, 600 000 tours, sel aléatoire, au format `pbkdf2-sha256$tours$sel$empreinte`. Elle est produite par `projview-server pin-hash`, rangée dans Vault (`secret/projview/server`, clé `permission_pin_hash`) puis dans le `.env` du serveur (`PROJVIEW_PERMISSION_PIN_HASH`, entre apostrophes) ;
+  - sans empreinte configurée, le serveur refuse toute autorisation depuis l'interface ;
+  - après 5 erreurs d'affilée, les autorisations sont bloquées 15 min et une alerte part sur Discord. Un succès remet le compteur à zéro. Le compteur est en mémoire : un redémarrage du serveur le remet à zéro ;
+  - le PIN voyage dans le corps de `PUT /api/permissions/{id}`, jamais dans une URL ni dans un journal ;
+  - connexion révocable : chaque connexion reçoit un identifiant aléatoire gardé dans la table `ui_sessions` (migration 0013). Le cookie porte cet identifiant et sa signature HMAC par le jeton de lecture. « Déconnexion » supprime la ligne. Changer le jeton de lecture invalide toujours tous les cookies. Une connexion sans visite depuis 90 jours est purgée ;
+  - l'ancien cookie fixe n'est plus accepté : il faut se reconnecter une fois sur chaque appareil.
+- Raisons : autoriser une commande est la seule action de l'interface qui agit sur une machine. Un PIN de 6 chiffres se retrouve vite à partir de son empreinte, donc l'empreinte reste un secret et c'est le blocage, en ligne, qui protège vraiment. Une notification push ne pourra pas demander le PIN : elle ouvrira la page de la demande.

@@ -244,6 +244,29 @@ Ajoutée le 15/12/2026 à la demande de Kylian.
 
 Fini quand : une recherche par mot d'un prompt, par nom de fichier et par commande retrouve la bonne session, essayée par Kylian sur le téléphone.
 
+### Phase 9 — Correctifs de la revue du 16/12/2026
+
+Ajoutée le 16/12/2026 à la demande de Kylian. Détail : `docs/revue-2026-12-16.md`.
+
+- Masquage complété (mots de passe, options de ligne de commande, JWT, préfixes de jetons), avec remasquage des données en base.
+- Code PIN pour autoriser depuis projview, cookie de connexion révocable.
+- En-têtes de sécurité HTTP et cache des fichiers de l'interface.
+- Déploiement par image épinglée, migration essayée sur une copie avant la mise en service, retour arrière automatique.
+- Correctifs de l'interface, documentation de la restauration depuis le PBS, tests manquants.
+
+Fini quand : les formats listés dans la revue sont masqués, y compris dans l'historique déjà en base ; une autorisation sans PIN ou avec un mauvais PIN est refusée ; aucune violation CSP sur les pages ; un déploiement avec une migration qui échoue revient seul à l'image précédente.
+
+### Phase 10 — Application installable et confort
+
+Ajoutée le 16/12/2026 à la demande de Kylian. Détail : `docs/revue-2026-12-16.md`.
+
+- projview installable sur le téléphone, notifications push (attente d'action, fin de tour, limite).
+- Fichiers modifiés par session, commits rattachés aux sessions.
+- Résumé quotidien sur Discord.
+- Page Projet sur deux colonnes au bureau, fil d'événements plus compact.
+
+Fini quand : une demande d'autorisation fait vibrer l'iPhone verrouillé et ouvre la demande ; le résumé du matin arrive sur Discord ; une session affiche ses fichiers et ses commits.
+
 ## 5. Décisions
 
 Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisions.md`.
@@ -289,6 +312,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D37 | Format des transcriptions | le client compte les lignes qu'il ne comprend pas ; alerte une fois par version de Claude Code, et pour une session sans consommation après 3 fins de tour |
 | D38 | Statistiques | durées d'état (`state_spans`) et compteurs par jour (`daily_counts`) remplis à l'ingestion et jamais purgés ; agrégats calculés à la demande par `GET /api/stats`, jours dans le fuseau `PROJVIEW_TZ` |
 | D39 | Historique | `history_items` et index FTS5 (accents indifférents) remplis à l'ingestion, gardés après la purge des événements ; `GET /api/history`, syntaxe de recherche neutralisée, extraits sans HTML |
+| D40 | PIN et connexion révocable | PIN de 6 chiffres exigé pour autoriser depuis l'interface (empreinte PBKDF2 dans Vault et `.env`, blocage 15 min après 5 erreurs, refus sans PIN) ; connexion de l'interface révocable (`ui_sessions`), l'ancien cookie fixe n'est plus accepté |
 
 ## 6. Risques
 
