@@ -105,8 +105,8 @@ describe('projets', () => {
     const tl = prepareTimeline(
       {
         commits: [
-          { hash: 'b', ts: iso(30), subject: 'deux' },
-          { hash: 'a', ts: iso(90), subject: 'un', files: 3 },
+          { hash: 'b', ts: iso(30), subject: 'deux', session_id: 'inconnue' },
+          { hash: 'a', ts: iso(90), subject: 'un', files: 3, session_id: 's2' },
           { hash: 'x', ts: 'pas une date', subject: '?' },
         ],
         sessions: [
@@ -127,6 +127,8 @@ describe('projets', () => {
     expect(tl.sessions[1].end - tl.sessions[1].start).toBe(60_000);
     expect(tl.sessions[2]).toMatchObject({ open: true, end: NOW });
     expect(tl.rows).toBe(2);
+    // Lien du commit « a » vers la rangée de s2 ; « b » pointe une session absente de la frise.
+    expect(tl.links).toEqual([{ t: NOW - 90 * 60000, row: 1 }]);
     expect(tl.min).toBe(NOW - 120 * 60000);
     expect(tl.max).toBe(NOW);
 

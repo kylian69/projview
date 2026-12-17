@@ -51,9 +51,10 @@
   function tip(p) {
     if (p.seriesName === 'Commits') {
       const c = tl.commits[p.dataIndex];
+      const s = c.session ? tl.sessions.find((x) => x.id === c.session) : null;
       return `<span class="mono">${escapeHtml(c.hash)}</span> · ${when(c.t)}<br><b>${escapeHtml(c.subject)}</b>${
         c.files ? `<br>${c.files} fichier${c.files > 1 ? 's' : ''}` : ''
-      }`;
+      }${s ? `<br>Session : ${escapeHtml(s.title || '(sans titre)')}` : ''}`;
     }
     const s = tl.sessions[p.dataIndex];
     const meta = [s.machine, modelName(s.model), s.cost ? formatCost(s.cost) : ''];
@@ -108,6 +109,28 @@
           axisLabel: { ...common.axisLabel, color: css('--text') },
         },
         series: [
+          {
+            // Trait entre un commit et la session pendant laquelle il a été fait (F4).
+            name: 'Liens',
+            type: 'custom',
+            silent: true,
+            z: 1,
+            data: tl.links.map((l) => [l.t, l.row]),
+            encode: { x: 0 },
+            /** @param {any} _ @param {any} api */
+            renderItem: (_, api) => {
+              const c = api.coord([api.value(0), 0]);
+              const a = api.coord([api.value(0), 1]);
+              const band = api.size([0, 1])[1] * 0.72;
+              const h = Math.max(6, band / nRows - 2);
+              const top = a[1] - band / 2 + api.value(1) * (band / nRows);
+              return {
+                type: 'line',
+                shape: { x1: c[0], y1: c[1], x2: a[0], y2: top + h / 2 },
+                style: { stroke: s2, lineWidth: 1, opacity: 0.55, lineDash: [3, 3] },
+              };
+            },
+          },
           {
             name: 'Commits',
             type: 'scatter',
@@ -179,7 +202,8 @@
 {:else}
   <p class="legend small muted">
     <span class="dot"></span> commits ({tl.commits.length}) · <span class="seg"></span> sessions ({tl
-      .sessions.length}), du début à la fin ; toucher une session l'ouvre. Pincer pour zoomer.
+      .sessions.length}), du début à la fin ; un pointillé relie un commit à sa session ; toucher
+    une session l'ouvre. Pincer pour zoomer.
   </p>
   <div class="chart" style:height="{110 + tl.rows * 22}px" bind:this={el}></div>
   <details>

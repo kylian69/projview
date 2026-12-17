@@ -154,6 +154,8 @@ Une session arrêtée par une limite d'usage passe « en pause », avec l'heure 
 | `GET /api/sessions` | lecture | sessions ouvertes, épinglées et fermées depuis 24 h, compteur `todo` |
 | `GET /api/sessions/{id}` | lecture | une session et les tâches de l'agent |
 | `GET /api/sessions/{id}/events?before=ID&limit=N` | lecture | fil d'événements, du plus récent au plus ancien |
+| `GET /api/sessions/{id}/files` | lecture | `{"files":[{"path","count","last_at","url"}]}` : fichiers modifiés par la session (outils d'édition de Claude Code), lien GitHub quand le dépôt y est |
+| `GET /api/sessions/{id}/commits` | lecture | `{"commits":[…]}` : commits faits pendant la session (même machine, même dépôt de travail, de 1 min avant le début à 2 min après le dernier événement) |
 | `GET /api/sessions/{id}/usage` | lecture | courbe de consommation (un point par message API, 5 000 au plus, cumuls exacts) et compactions |
 | `PUT /api/sessions/{id}/pin`, `DELETE …/pin` | lecture + `X-Projview: 1` | épingle ou désépingle une session (D29) ; 403 sans l'en-tête ou depuis une autre origine |
 | `PUT /api/sessions/{id}/autoresume`, `DELETE …/autoresume` | lecture + `X-Projview: 1` | rétablit ou annule la reprise automatique d'une session en pause (D32) |

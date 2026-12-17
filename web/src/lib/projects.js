@@ -143,7 +143,13 @@ const MIN_SESSION_MS = 60_000;
  */
 export function prepareTimeline(t, now) {
   const commits = (t?.commits ?? [])
-    .map((c) => ({ t: Date.parse(c.ts), hash: c.hash, subject: c.subject, files: c.files ?? 0 }))
+    .map((c) => ({
+      t: Date.parse(c.ts),
+      hash: c.hash,
+      subject: c.subject,
+      files: c.files ?? 0,
+      session: c.session_id ?? '',
+    }))
     .filter((c) => !Number.isNaN(c.t))
     .sort((a, b) => a.t - b.t);
   const sessions = (t?.sessions ?? [])
@@ -169,10 +175,16 @@ export function prepareTimeline(t, now) {
     .filter((s) => !Number.isNaN(s.start))
     .sort((a, b) => a.start - b.start);
   const rows = packRows(sessions);
+  // Commit relié à sa session (F4) : rangée de la session sur la frise.
+  /** @type {Map<string, number>} */
+  const rowOf = new Map(sessions.map((s) => [s.id, s.row]));
+  const links = commits
+    .filter((c) => c.session && rowOf.has(c.session))
+    .map((c) => ({ t: c.t, row: /** @type {number} */ (rowOf.get(c.session)) }));
   const times = [...commits.map((c) => c.t), ...sessions.flatMap((s) => [s.start, s.end])];
   const min = times.length ? Math.min(...times) : now;
   const max = times.length ? Math.max(...times) : now;
-  return { commits, sessions, rows, min, max };
+  return { commits, sessions, rows, min, max, links };
 }
 
 /** Nombre maximal de rangées pour les sessions qui se chevauchent. */

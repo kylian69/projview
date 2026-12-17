@@ -167,3 +167,17 @@ func TestPushDisabled(t *testing.T) {
 		t.Fatalf("abonnement sans clé VAPID : %d", code)
 	}
 }
+
+func TestSessionWorkRoutes(t *testing.T) {
+	ts := newTestServer(t)
+	postAt(t, ts.URL, "s1", "SessionStart", time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC))
+	for _, p := range []string{"/files", "/commits"} {
+		code, m := uiJSON(t, "GET", ts.URL+"/api/sessions/s1"+p, nil, false)
+		if code != 200 || m[p[1:]] == nil {
+			t.Fatalf("%s : %d %v", p, code, m)
+		}
+		if code, _ := uiJSON(t, "GET", ts.URL+"/api/sessions/inconnue"+p, nil, false); code != 404 {
+			t.Fatalf("%s inconnue : %d", p, code)
+		}
+	}
+}

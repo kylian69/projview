@@ -170,6 +170,11 @@ func (s *Store) IngestSnapshot(ctx context.Context, n NewSnapshot) (int64, error
 			return 0, fmt.Errorf("worktree : %w", err)
 		}
 	}
+	// En dernier : toutes les racines (worktrees compris) sont connues, la
+	// racine la plus longue de chaque session est donc juste.
+	if err := attachCommits(ctx, tx, pid, n.Machine, sn.Root, sn.Commits); err != nil {
+		return 0, fmt.Errorf("commits des sessions : %w", err)
+	}
 	return pid, tx.Commit()
 }
 
@@ -358,6 +363,10 @@ type CommitView struct {
 	TS      string `json:"ts"`
 	Subject string `json:"subject"`
 	Files   int    `json:"files,omitempty"`
+	// SessionID est la session pendant laquelle le commit a été fait (F4).
+	SessionID string `json:"session_id,omitempty"`
+	// URL du commit sur GitHub, quand le dépôt y est (page Session).
+	URL string `json:"url,omitempty"`
 }
 
 // ActiveWithin : une session non fermée sans événement depuis plus longtemps
@@ -528,15 +537,15 @@ func (s *Store) ProjectTimeline(ctx context.Context, id int64) (Timeline, error)
 		}
 		return t, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT hash, ts, subject, files FROM (
-		SELECT hash, ts, subject, files, id FROM commits WHERE project_id = ? ORDER BY ts DESC, id DESC LIMIT ?)
+	rows, err := s.db.QueryContext(ctx, `SELECT hash, ts, subject, files, COALESCE(session_id, '') FROM (
+		SELECT hash, ts, subject, files, session_id, id FROM commits WHERE project_id = ? ORDER BY ts DESC, id DESC LIMIT ?)
 		ORDER BY ts, id`, id, TimelineCommits)
 	if err != nil {
 		return t, err
 	}
 	for rows.Next() {
 		var c CommitView
-		if err := rows.Scan(&c.Hash, &c.TS, &c.Subject, &c.Files); err != nil {
+		if err := rows.Scan(&c.Hash, &c.TS, &c.Subject, &c.Files, &c.SessionID); err != nil {
 			_ = rows.Close()
 			return t, err
 		}

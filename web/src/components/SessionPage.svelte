@@ -3,6 +3,7 @@
   import PauseBox from './PauseBox.svelte';
   import PermissionBox from './PermissionBox.svelte';
   import PinButton from './PinButton.svelte';
+  import SessionWork from './SessionWork.svelte';
   import { onMount } from 'svelte';
   import StateBadge from './StateBadge.svelte';
   import ContextGauge from './ContextGauge.svelte';
@@ -240,6 +241,8 @@
       </ul>
     {/if}
   </section>
+
+  <SessionWork {id} {session} />
 
   <section class="card">
     <h3>
