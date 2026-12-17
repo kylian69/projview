@@ -198,9 +198,9 @@ Détail : `PLAN.md` et `docs/revue-2026-12-16.md` (F1 à F5). Code terminé le 1
 - [x] Résumé quotidien sur Discord (`PROJVIEW_DIGEST_AT`)
 - [x] Page Projet sur deux colonnes, fil d'événements compact, branche des worktrees ; ECharts gardé (1,4 s en 4G correcte, 4,2 s en 4G lente sur le serveur local non compressé)
 - [x] Déployé — 17/12/2026 : `sha-02d668f`, schéma 16 (migrations 0014 à 0016 essayées d'abord sur une copie dans un conteneur en lecture seule : 104 commits sur 298 rattachés à une session, routes fichiers, commits et push vérifiées) ; clé VAPID dans Vault (`vapid_private_key`), `.env` : `PROJVIEW_PUBLIC_URL` en `https://projview.lumero.fr`, `PROJVIEW_DIGEST_AT=08:30` ; démarrage avec `push=true` et `resume_quotidien=08:30`
-- [ ] Fini quand : iPhone verrouillé qui vibre pour une demande Claude Code puis Codex, sans commande affichée, demande ouverte, PIN demandé (**Kylian**)
-- [ ] Fini quand : plein écran, badge juste, réglages par appareil respectés, une seule notification par attente (**Kylian**)
-- [ ] Fini quand : résumé du matin sur Discord, fichiers et commits d'une session
+- [x] Fini quand : iPhone verrouillé qui vibre pour une demande Claude Code puis Codex, sans commande affichée, demande ouverte, PIN demandé (**Kylian**) — 17/12/2026, constaté par Kylian, avec la notification d'essai
+- [ ] Fini quand : plein écran, badge juste, réglages par appareil respectés, une seule notification par attente (**Kylian**) — 17/12/2026 : installation en plein écran, réglages par appareil (texte neutre, heures de silence, types) et notification unique constatés ; reste le badge
+- [ ] Fini quand : résumé du matin sur Discord, fichiers et commits d'une session — 17/12/2026 : fichiers et commits d'une session, page Projet sur deux colonnes constatés par Kylian ; reste le résumé du 18/12 à 08:30
 
 ## Phase 11 — Application compagnon iOS native gratuite (D42)
 
