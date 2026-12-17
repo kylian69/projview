@@ -15,7 +15,7 @@ Sur la VM 104, Docker est installé dans `/home/docker-data` et non dans `/var/l
 
 | Sauvegarde | Contenu | Fréquence et durée | Cohérence |
 | --- | --- | --- | --- |
-| Proxmox Backup Server | la VM 104 entière | chaque nuit à 02:00 ; 7 jours, 4 semaines, 3 mois ; magasin chiffré, vérifié chaque jour | **sans agent QEMU** (état au 17/12/2026) : comme après une coupure de courant. SQLite en mode WAL s'en relève et ne perd que les dernières secondes |
+| Proxmox Backup Server | la VM 104 entière | chaque nuit à 02:00 ; 7 jours, 4 semaines, 3 mois ; magasin chiffré, vérifié chaque jour | avec l'agent QEMU depuis le 17/12/2026 : système de fichiers gelé pendant la prise. Sans lui, comme après une coupure de courant : SQLite en mode WAL s'en relève et ne perd que les dernières secondes |
 | `/root/projview/sauvegardes/` | la base seule, avant chaque `deploy.sh` | les 5 dernières, droits 600 | copie cohérente (`VACUUM INTO`) |
 
 Une sauvegarde PBS contient aussi tous les autres services de la VM 104 : lume, pfm, obsidian, termix, etc.
@@ -88,6 +88,8 @@ rm -rf restauration
 
 ## Essai de restauration (à faire une fois, puis après tout changement du PBS)
 
+Fait le 17/12/2026 par restauration de fichiers (méthode B), faute de place sur pve3 pour une VM d'essai : `projview.db` et `projview.db-wal` téléchargés depuis la sauvegarde de la nuit, puis vérifiés sur une copie (`integrity_check`, schéma, dernier événement, comparaison avec la production). C'est l'essai le plus simple ; la VM d'essai ci-dessous ne sert que si l'on veut aussi vérifier le démarrage de la VM.
+
 But : prouver qu'une sauvegarde de la nuit redonne une base saine, sans toucher à la production.
 
 1. Restaurer la dernière sauvegarde de la VM 104 sous un nouveau numéro, sur pve3, **sans la démarrer**.
@@ -112,9 +114,9 @@ docker run --rm -v projview_projview-data:/data alpine sh -c \
 
 ## Agent invité QEMU
 
-État au 17/12/2026 : le paquet `qemu-guest-agent` n'est pas installé sur la VM 104, et l'option n'est pas activée dans Proxmox (pas de port `virtio`). Les sauvegardes sont donc prises sans gel du système de fichiers.
+Installé et activé le 17/12/2026. La procédure ci-dessous sert pour une autre VM ou après une réinstallation. Tous les services de la VM sont coupés pendant l'arrêt et le démarrage.
 
-Pour l'activer, à faire par Kylian. Tous les services de la VM 104 sont coupés pendant l'arrêt et le démarrage.
+`apt` a besoin de créer des fichiers dans `/var` (2,4 Go, 162 000 inodes). Le 17/12/2026, k3s les avait tous pris (un pod en boucle de redémarrage) ; il est maintenant arrêté et désactivé sur la VM 104. Vérifier avec `df -i /var`.
 
 1. Sur la VM 104 : `apt install qemu-guest-agent`.
 2. Dans Proxmox, ouvrir VM 104 → Options → « QEMU Guest Agent » → activé. Le gel du système de fichiers pendant la sauvegarde est inclus.
