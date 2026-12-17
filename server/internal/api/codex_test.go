@@ -32,10 +32,24 @@ func TestCodexMobile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	start := func() <-chan string {
+	dir := filepath.Join(home, ".codex", "sessions")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	trace := filepath.Join(dir, "rollout-test-demo-01.jsonl")
+	const meta = `{"type":"session_meta","payload":{"id":"demo-01","source":"vscode","thread_source":"agent_created_thread"}}` + "\n"
+	const event = `{"type":"event_msg","payload":{"type":"task_started","turn_id":"tour-1","turn_attribution":{"turn_id":"tour-1","root_turn_id":"tour-1","turn_trigger":"%s"}}}` + "\n"
+	setTrigger := func(trigger string) {
+		t.Helper()
+		if err := os.WriteFile(trace, []byte(meta+fmt.Sprintf(event, trigger)), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data = []byte(strings.Replace(string(data), "/home/dev/.codex/exemple.jsonl", trace, 1))
+	start := func(mode string) <-chan string {
 		ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 		cmd := exec.CommandContext(ctx, exe, "codex-hook", "--permissions")
-		cmd.Env = []string{"HOME=" + home, "PROJVIEW_MACHINE=vm", "PROJVIEW_PERMISSIONS=1", "PROJVIEW_CODEX_TERMINAL=1", "PROJVIEW_URL=" + ts.URL, "PROJVIEW_TOKEN=" + writeTok}
+		cmd.Env = []string{"HOME=" + home, "PROJVIEW_MACHINE=vm", "PROJVIEW_PERMISSIONS=1", mode, "PROJVIEW_URL=" + ts.URL, "PROJVIEW_TOKEN=" + writeTok}
 		cmd.Stdin = strings.NewReader(string(data))
 		done := make(chan string, 1)
 		go func() {
@@ -49,14 +63,31 @@ func TestCodexMobile(t *testing.T) {
 		}()
 		return done
 	}
-	if result := <-start(); result != "" {
+	if result := <-start("PROJVIEW_CODEX_TERMINAL=1"); result != "" {
 		t.Fatalf("désactivé: %q", result)
 	}
 	if c, _ := uiDo(t, "PUT", path, nil, nil); c != 200 {
 		t.Fatal(c)
 	}
-	for _, decision := range []string{"allow", "deny"} {
-		done := start()
+	const shared = "PROJVIEW_CODEX_SHARED=1"
+	setTrigger("remote_ios")
+	if result := <-start("PROJVIEW_CODEX_SHARED=0"); result != "" {
+		t.Fatalf("partage désactivé : %q", result)
+	}
+	setTrigger("exec")
+	if result := <-start(shared); result != "" {
+		t.Fatalf("reprise non interactive : %q", result)
+	}
+	for _, tc := range []struct{ mode, trigger, decision string }{
+		{"PROJVIEW_CODEX_TERMINAL=1", "user", "allow"},
+		{"PROJVIEW_CODEX_TERMINAL=1", "user", "deny"},
+		{shared, "remote_ios", "allow"},
+		{shared, "composer", "deny"},
+		{shared, "remote_web", "allow"},
+	} {
+		decision := tc.decision
+		setTrigger(tc.trigger)
+		done := start(tc.mode)
 		var id string
 		for limit := time.Now().Add(5 * time.Second); time.Now().Before(limit); {
 			_, resp := do(t, "GET", ts.URL+"/api/permissions", readTok, nil)

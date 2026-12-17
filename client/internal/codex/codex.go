@@ -22,8 +22,6 @@ import (
 var validID = regexp.MustCompile("^[a-zA-Z0-9_-]{1,122}$")
 
 // TerminalEnv est posée par `projview codex` pour son seul processus Codex.
-// Les hooks hérités du serveur Codex partagé (fils de l'app ChatGPT, codex
-// exec) ne l'ont pas : leurs demandes restent à Codex, sans attente de 10 min.
 const TerminalEnv = "PROJVIEW_CODEX_TERMINAL"
 
 // Run envoie d'abord l'événement pour que la session existe avant la demande.
@@ -59,7 +57,7 @@ func Run(in io.Reader, out io.Writer, o hook.Options, remote bool) {
 	if getenv == nil {
 		getenv = os.Getenv
 	}
-	remote = remote && getenv(TerminalEnv) == "1"
+	terminal := getenv(TerminalEnv) == "1"
 	ask := false
 	switch name {
 	case "SessionStart":
@@ -91,9 +89,20 @@ func Run(in io.Reader, out io.Writer, o hook.Options, remote bool) {
 	if err != nil {
 		return
 	}
+	shared := ask && !terminal && o.Cfg.CodexShared && o.Cfg.Permissions
+	var path string
+	if o.Transcripts != nil || shared {
+		path = rollout(hookdata.Str(src, "transcript_path"), id)
+		if path != "" && o.Cfg.Excluded(path) {
+			path = ""
+		}
+	}
+	if ask && !terminal {
+		ask = shared && interactiveTurn(path, id, src)
+	}
 	if o.Transcripts != nil {
-		o.LocalTranscript = rollout(hookdata.Str(src, "transcript_path"), id)
-		if o.LocalTranscript == "" || o.Cfg.Excluded(o.LocalTranscript) {
+		o.LocalTranscript = path
+		if path == "" {
 			o.Transcripts = nil
 		}
 		o.SettleQuiet, o.SettleMax = 100*time.Millisecond, 400*time.Millisecond

@@ -35,6 +35,8 @@ type Config struct {
 	// Permissions : « projview permission » transmet les demandes
 	// d'autorisation à l'interface (PROJVIEW_PERMISSIONS=1, D36).
 	Permissions bool
+	// CodexShared active les demandes des tours interactifs du serveur partagé.
+	CodexShared bool
 }
 
 // Load lit la configuration. Une erreur de lecture d'un fichier n'est pas
@@ -79,6 +81,7 @@ func Load() Config {
 	case "1", "true", "oui", "yes", "on":
 		c.Permissions = true
 	}
+	c.CodexShared = get("PROJVIEW_CODEX_SHARED") == "1"
 	c.AnalyseModel = get("PROJVIEW_ANALYSE_MODEL")
 	if v, err := strconv.ParseFloat(strings.ReplaceAll(get("PROJVIEW_ANALYSE_BUDGET"), ",", "."), 64); err == nil && v > 0 && v <= 50 {
 		c.AnalyseBudget = v

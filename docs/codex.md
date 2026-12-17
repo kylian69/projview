@@ -82,12 +82,34 @@ la demande courante. Une demande remplacée nécessite une nouvelle sélection.
 Les commandes trop longues, à caractères de contrôle ambigus ou modifiées par
 le masquage, les demandes MCP et les modifications par patch restent locales.
 
-Seules les sessions lancées par `projview codex` proposent leurs demandes au
-téléphone : le lanceur pose `PROJVIEW_CODEX_TERMINAL=1`, que les hooks de ce
-terminal héritent. Les fils du serveur Codex partagé (app ChatGPT sur iPhone ou
-Desktop, `codex` seul, `codex exec`) n'ont pas cette variable : ils restent
-suivis dans projview, mais leurs demandes vont directement à Codex, sans
-l'attente de 10 minutes (D41).
+Par défaut, seul le lanceur `projview codex` propose ces demandes au
+téléphone (D41). Il pose `PROJVIEW_CODEX_TERMINAL=1` pour son processus.
+Ne pas exporter cette variable globalement.
+
+#### Option pour les fils partagés (phase 9 ter)
+
+Après installation du client mis à jour, ajouter `PROJVIEW_CODEX_SHARED=1`
+dans le fichier privé `~/.config/projview/env` de la machine. Les deux
+interrupteurs existants (machine et projet), le groupe approuvé
+`PermissionRequest` avec `--permissions` et le PIN restent nécessaires.
+Le client relit le réglage à chaque appel. Retirer la ligne ou passer à
+`0` désactive le partage pour les prochaines demandes sans modifier les
+hooks, Claude Code ou le lanceur dédié.
+
+Sur Codex CLI 0.178.0, le client vérifie localement l'identifiant du fil
+et le tour racine correspondant au `turn_id` du hook. Le fil peut changer
+d'appareil. Son origine seule ne suffit pas pour distinguer une reprise
+par `codex exec`. Les marqueurs observés sont `composer`, `remote_ios`
+et `user` (terminal). Les variantes `remote_web` et `remote_desktop`
+sont des hypothèses à valider sur appareil. Le champ `turn_trigger`
+est déclaratif et ne remplace ni les contrôles d'accès ni le PIN.
+
+Le client examine l'en-tête (256 Kio maximum) et cherche le début du tour
+dans les 4 derniers Mio de la trace validée. Ces métadonnées restent locales.
+Une trace absente, exclue, incomplète ou de format inconnu, un sous-agent,
+un tour `exec` ou un déclencheur inconnu laissent la décision à Codex.
+Le format des traces peut évoluer. Un client qui ne déclenche pas
+`PermissionRequest` ne peut pas être piloté par ce mécanisme.
 
 Le hook PermissionRequest de Codex s'exécute avant la confirmation interactive.
 Il attend la réponse jusqu'à 600 secondes. Si la demande est désactivée, si
@@ -122,5 +144,14 @@ sessions Codex :
    `/exit` et contrôler la fermeture. Sur la VM .27, deux réponses simulées de
    120 tokens en entrée dont 40 en cache et de 20 en sortie ont produit deux
    mesures, 280 tokens au total et un seul événement SessionEnd.
+5. Sur une machine de recette avec le partage activé, répéter les étapes 2
+   et 3 depuis le terminal classique, Desktop, iPhone et Web, sur un fil neuf
+   puis repris depuis un autre appareil. Vérifier la commande et son résultat,
+   une seule décision par demande et le retour natif après expiration.
+   Distinguer une validation automatique Codex d'une décision Projview.
+6. Vérifier aussi le retour natif si le réglage est coupé ou si le serveur
+   est inaccessible à la création. Vérifier qu'une exécution non interactive
+   (`codex exec`, y compris une reprise) ne crée aucune demande mobile et
+   ne subit pas l'attente de 10 minutes. Ne pas utiliser de secrets pour ces essais.
 
 Référence : [Hooks Codex et PermissionRequest](https://developers.openai.com/codex/hooks/).
