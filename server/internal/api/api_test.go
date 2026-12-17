@@ -54,7 +54,9 @@ func newTestServerWith(t *testing.T, change func(*Server)) *httptest.Server {
 	t.Cleanup(func() { _ = st.Close() })
 	s := &Server{
 		Store: st, WriteToken: writeTok, ReadToken: readTok, Version: "test",
-		UI:  fstest.MapFS{"index.html": {Data: []byte("<h1>projview</h1>")}},
+		UI: fstest.MapFS{"index.html": {Data: []byte("<h1>projview</h1>")},
+			"manifest.webmanifest": {Data: []byte(`{"name":"projview"}`)},
+			"sw.js":                {Data: []byte("self.addEventListener('push', () => {});")}},
 		Log: discardLogger(),
 		Now: func() time.Time { return time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC) },
 		PIN: newTestPIN(t),

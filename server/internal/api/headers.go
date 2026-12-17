@@ -8,10 +8,12 @@ import (
 // contentSecurityPolicy limite la page à ses propres fichiers (revue du
 // 16/12/2026). Les styles en ligne restent permis : attributs style de Svelte
 // et d'ECharts. blob: sert aux sons, fabriqués en WAV dans la page (D30).
+// worker-src et manifest-src : service worker des notifications et manifeste
+// de l'application installable (phase 10, D42).
 // frame-ancestors 'none' empêche d'insérer projview dans une autre page, et
 // donc d'y piéger un clic sur « Autoriser ».
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-	"img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; " +
+	"img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; " +
 	"base-uri 'none'; form-action 'self'; object-src 'none'"
 
 // securityHeaders ajoute les en-têtes de sécurité à toutes les réponses.

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Icône projview : trois sessions, aux couleurs des états (travaille, attend, tour terminé).
+       Fond plein bord à bord : iOS et Android arrondissent eux-mêmes ; le dessin tient
+       dans le cercle central de 80 % (zone sûre des icônes « maskable »). -->
+  <rect width="512" height="512" fill="#111317"/>
+  <g stroke-linecap="round" stroke-width="44">
+    <line x1="188" y1="166" x2="356" y2="166" stroke="#338ced"/>
+    <line x1="188" y1="256" x2="316" y2="256" stroke="#f59e0b"/>
+    <line x1="188" y1="346" x2="376" y2="346" stroke="#1f8a4c"/>
+  </g>
+  <g>
+    <circle cx="136" cy="166" r="26" fill="#338ced"/>
+    <circle cx="136" cy="256" r="26" fill="#f59e0b"/>
+    <circle cx="136" cy="346" r="26" fill="#1f8a4c"/>
+  </g>
+</svg>

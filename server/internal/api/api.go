@@ -133,6 +133,10 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 			w.Header().Set("Cache-Control", uiCacheControl(r.URL.Path))
+			if strings.HasSuffix(r.URL.Path, ".webmanifest") {
+				// Absent de la table de types de Go (et de l'image distroless).
+				w.Header().Set("Content-Type", "application/manifest+json")
+			}
 			files.ServeHTTP(w, r)
 		})
 	}
