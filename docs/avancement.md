@@ -181,3 +181,8 @@ Détail : `docs/codex.md`.
 - [x] Fini quand : fil en revue automatique sans carte ni attente — 17/12/2026 : fil Desktop en `auto_review`, revue de Codex lancée, dossier créé en 8 s ; ni demande, ni attente, ni alerte dans projview (après `54fb2e7` ; avant, une alerte Discord partait)
 - [x] Option coupée ou serveur injoignable : retour immédiat à Codex — 17/12/2026 : binaire installé sur une vraie trace interactive, faux serveur local ; avec `PROJVIEW_CODEX_SHARED=0`, aucune demande (27 ms) ; avec `1`, demande tentée puis refusée par le serveur, aucune décision (28 ms)
 - [x] Fini quand : sans réponse, retour à Codex après 10 min — 17/12/2026 : fil Desktop (`~/test-9ter-d`), attente du hook close par le serveur à 18:45:40, 10 min pile après la demande ; la question réapparaît dans Codex Desktop (« Refuser » / « Autoriser une fois »), constaté par Kylian
+
+## Améliorations hors phase
+
+- [x] Curseur placé dans le champ du PIN au tap sur « Autoriser », et replacé après un PIN refusé (demande de Kylian) : essai au format téléphone sur un serveur local (focus sur le champ numérique, mauvais PIN puis bon PIN, décision `allow` reçue par le hook), 88 tests web, CI verte ; déployé `sha-33f0d31` — 17/12/2026
+- [ ] Vérifier sur l'iPhone que le clavier numérique s'ouvre seul (**Kylian**)
