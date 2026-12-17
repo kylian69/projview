@@ -156,7 +156,8 @@ Détail : `docs/codex.md`.
 
 - [x] Intégration codée par Codex (`f63ea40`, `d06964d`), relue, `make check` et `make build` verts, fusionnée — 17/12/2026
 - [x] Autorisations à distance réservées aux terminaux `projview codex` — 17/12/2026
-- [ ] Déployé : serveur sur la VM 104, client sur la .27, hooks Codex installés et approuvés dans `/hooks` (**Kylian**)
+- [x] Déployé : serveur sur la VM 104 (`sha-565ed5f`, schéma 13), client sur la .27, `~/.codex/hooks.json` écrit avec `--permissions` — 17/12/2026
+- [ ] Hooks projview approuvés dans `/hooks` d'une session Codex (**Kylian**)
 - [ ] Fini quand : sessions Codex et Claude Code simultanées et distinctes, vues du téléphone en 4G (**Kylian**)
 - [ ] Fini quand : refus, autorisation avec PIN et retour au terminal après 10 min sur Codex, alerte Discord (**Kylian**)
 - [ ] Fini quand : tokens cohérents après deux tours, carte fermée par `/exit` (**Kylian**)
