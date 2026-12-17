@@ -7,46 +7,59 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/kylian69/projview/internal/hookdata"
 )
 
+// Un tour peut nécessiter une alerte sans permettre de décision à distance.
+// La valeur zéro conserve le suivi et laisse la décision à Codex.
+type turnReview struct {
+	interactive bool
+	reviewer    string
+}
+
+func (r turnReview) shared() bool { return r.interactive && r.reviewer == "user" }
+func (r turnReview) automatic() bool {
+	reviewer := strings.TrimSpace(r.reviewer)
+	return reviewer != "" && reviewer != "user"
+}
+
 // La source du fil ne suffit pas : exec resume peut reprendre un fil interactif.
 // Lire seulement les métadonnées locales du fil et du tour courant. Sans preuve
 // positive, conserver la demande native. Le format des traces peut évoluer.
-func interactiveTurn(path, session string, src map[string]any) bool {
+func readTurn(path, session string, src map[string]any) turnReview {
 	turn := hookdata.Str(src, "turn_id")
-	if path == "" || !validID.MatchString(turn) || src["agent_id"] != nil || src["agent_type"] != nil {
-		return false
+	if path == "" || !validID.MatchString(turn) {
+		return turnReview{}
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return false
+		return turnReview{}
 	}
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return false
+		return turnReview{}
 	}
 	var meta struct {
 		Type    string
 		Payload struct {
-			ID, Source   string
+			ID           string
+			Source       any    // Les sous-agents utilisent un objet plutôt qu’une chaîne.
 			ThreadSource string `json:"thread_source"`
 		}
 	}
 	if json.NewDecoder(io.LimitReader(f, 256<<10)).Decode(&meta) != nil || meta.Type != "session_meta" || meta.Payload.ID != session {
-		return false
+		return turnReview{}
 	}
-	switch meta.Payload.Source {
-	case "cli", "vscode":
-	default:
-		return false
-	}
+	// Le démon partagé peut enregistrer un terminal classique sous vscode.
+	eligible := (meta.Payload.Source == "cli" || meta.Payload.Source == "vscode") &&
+		src["agent_id"] == nil && src["agent_type"] == nil
 	switch meta.Payload.ThreadSource {
 	case "", "user", "agent_created_thread":
 	default:
-		return false
+		eligible = false
 	}
 
 	// Borne le travail même sur les longs fils. Ignorer la première ligne
@@ -55,14 +68,17 @@ func interactiveTurn(path, session string, src map[string]any) bool {
 	r := bufio.NewReaderSize(io.NewSectionReader(f, start, info.Size()-start), 64<<10)
 	if start != 0 {
 		if _, err := r.ReadBytes('\n'); err != nil {
-			return false
+			return turnReview{}
 		}
 	}
-	interactive, human := false, false
+	var review turnReview
 	for {
 		line, err := r.ReadBytes('\n')
 		if err != nil {
-			return errors.Is(err, io.EOF) && len(line) == 0 && interactive && human
+			if errors.Is(err, io.EOF) && len(line) == 0 {
+				return review
+			}
+			return turnReview{}
 		}
 		if !bytes.Contains(line, []byte("task_started")) && !bytes.Contains(line, []byte("turn_context")) {
 			continue
@@ -82,14 +98,14 @@ func interactiveTurn(path, session string, src map[string]any) bool {
 			}
 		}
 		if json.Unmarshal(line, &ev) != nil {
-			return false
+			return turnReview{}
 		}
 		if ev.Payload.Turn != turn {
 			continue
 		}
 		if ev.Type == "turn_context" {
 			// Chaque contexte remplace le précédent, même sans champ de revue.
-			human = ev.Payload.Reviewer == "user"
+			review.reviewer = ev.Payload.Reviewer
 			continue
 		}
 		if ev.Type != "event_msg" || ev.Payload.Type != "task_started" {
@@ -97,18 +113,14 @@ func interactiveTurn(path, session string, src map[string]any) bool {
 		}
 		a := ev.Payload.Attribution
 		if a.Turn != turn || a.Root != turn || a.Parent != nil {
-			return false
+			eligible = false
 		}
 		switch a.Trigger {
-		case "composer", "remote_ios":
-			interactive = true
-		case "user":
-			if meta.Payload.Source != "cli" {
-				return false
-			}
-			interactive = true
+		case "composer", "remote_ios", "user":
 		default:
-			return false
+			eligible = false
 		}
+		// Même un tour non interactif peut avoir un approbateur automatique.
+		review.interactive = eligible
 	}
 }

@@ -100,7 +100,12 @@ Sur Codex CLI 0.178.0, le client vérifie localement l'identifiant du fil
 et le tour racine correspondant au `turn_id` du hook. Le fil peut changer
 d'appareil. Son origine seule ne suffit pas pour distinguer une reprise
 par `codex exec`. Les marqueurs observés sont `composer`, `remote_ios`
-et `user` (terminal). Le champ `turn_trigger` est déclaratif et ne remplace
+et `user` (terminal). Avec le démon partagé, un terminal classique peut
+porter `source: vscode` au lieu de `cli`. Les deux sources sont admises
+pour un tour racine déclenché par `user`. Les essais sur la .27 ont donné
+`exec` pour une exécution non interactive et pour la reprise d'un fil
+terminal par `codex exec resume`. Les deux restent hors du partage.
+Le champ `turn_trigger` est déclaratif et ne remplace
 ni les contrôles d'accès ni le PIN. Dans cette procédure, Desktop et Web
 désignent uniquement les fils servis par la VM .27. Un fil exécuté dans le
 Cloud ou sur une autre machine ne passe pas par les hooks de la .27.
@@ -109,10 +114,18 @@ Le client examine l'en-tête (256 Kio maximum) et cherche le début du tour
 et son dernier `turn_context` dans les 4 derniers Mio de la trace validée.
 Il retient uniquement les contextes dont `payload.turn_id` correspond au
 `turn_id` de la demande. Seul `approvals_reviewer: "user"` dans le dernier
-contexte permet le transfert. Si la revue passe à `auto_review` en cours
-de tour, Codex garde la décision sans attendre le téléphone. Il en va de
-même si le contexte ou le champ manque ou si la valeur est inconnue.
-Ces métadonnées restent locales.
+contexte permet le transfert d'une demande partagée. Ces métadonnées
+restent locales.
+
+Le suivi des alertes fonctionne même quand le partage est désactivé.
+Si le dernier contexte désigne explicitement un autre approbateur
+(par exemple `auto_review`), le client ignore cet événement
+`PermissionRequest` et sort avec le code 0 sans rendre de décision.
+La session conserve son état et cette demande ne déclenche aucune
+alerte Discord. Les autres événements restent suivis. Si le contexte ou
+le champ manque, ou si la trace est illisible, le client conserve
+l'événement et donc l'alerte éventuelle. Codex garde alors la décision
+pour les fils partagés.
 
 Une trace absente, exclue, incomplète ou de format inconnu, un sous-agent,
 un tour `exec` ou un déclencheur inconnu laissent la décision à Codex.
@@ -159,7 +172,9 @@ sessions Codex :
    puis repris depuis un autre appareil. Vérifier la commande et son résultat,
    une seule décision par demande et le retour natif après expiration.
    En revue automatique, vérifier que Codex traite la demande sans carte
-   d'autorisation mobile ni attente. Refaire le test en revue utilisateur.
+   d'autorisation mobile, changement d'état ni alerte Discord, même si la
+   revue dépasse le délai d'alerte. Répéter avec le partage désactivé.
+   En revue utilisateur, vérifier l'attente et l'alerte après le délai.
 6. Vérifier aussi le retour natif si le réglage est coupé ou si le serveur
    est inaccessible à la création. Vérifier qu'un nouveau `codex exec` ne
    crée aucune demande mobile et ne subit pas l'attente de 10 minutes.

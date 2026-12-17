@@ -89,16 +89,23 @@ func Run(in io.Reader, out io.Writer, o hook.Options, remote bool) {
 	if err != nil {
 		return
 	}
-	shared := ask && !terminal && o.Cfg.CodexShared && o.Cfg.Permissions
 	var path string
-	if o.Transcripts != nil || shared {
+	if o.Transcripts != nil || name == "PermissionRequest" {
 		path = rollout(hookdata.Str(src, "transcript_path"), id)
 		if path != "" && o.Cfg.Excluded(path) {
 			path = ""
 		}
 	}
-	if ask && !terminal {
-		ask = shared && interactiveTurn(path, id, src)
+	if name == "PermissionRequest" {
+		review := readTurn(path, id, src)
+		if review.automatic() {
+			// Même sans partage, cet événement déclencherait une fausse
+			// attente et une alerte Discord. Codex décide seul.
+			return
+		}
+		if !terminal {
+			ask = ask && o.Cfg.CodexShared && o.Cfg.Permissions && review.shared()
+		}
 	}
 	if o.Transcripts != nil {
 		o.LocalTranscript = path

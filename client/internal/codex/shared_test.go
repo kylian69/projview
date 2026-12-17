@@ -16,12 +16,17 @@ func TestToursPartages(t *testing.T) {
 	const auto = `{"type":"turn_context","payload":{"turn_id":"t","approvals_reviewer":"auto_review"}}` + "\n"
 	const missing = `{"type":"turn_context","payload":{"turn_id":"t"}}` + "\n"
 	app := fmt.Sprintf(meta, "vscode")
+	terminal := strings.Replace(app, `"source"`, `"originator":"codex_chatgpt_ios_remote","source"`, 1) + fmt.Sprintf(event, "user")
 	start := fmt.Sprintf(event, "remote_ios")
 	ios := start + human
 	for _, tt := range []struct {
 		name, data string
 		want       bool
 	}{
+		{"terminal du démon partagé", terminal + human, true},
+		{"terminal du démon en revue automatique", terminal + auto, false},
+		{"guardian", app + fmt.Sprintf(event, "guardian_review") + human, false},
+		{"création de fil", app + fmt.Sprintf(event, "app_tool_create_thread") + human, false},
 		{"ios", app + ios, true},
 		{"cli repris sur iPhone", fmt.Sprintf(meta, "cli") + ios, true},
 		{"bureau", app + fmt.Sprintf(event, "composer") + human, true},
@@ -50,10 +55,10 @@ func TestToursPartages(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tt.data), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if got := interactiveTurn(path, "abc", map[string]any{"turn_id": "t"}); got != tt.want {
+			if got := readTurn(path, "abc", map[string]any{"turn_id": "t"}).shared(); got != tt.want {
 				t.Fatalf("obtenu %v", got)
 			}
-			if interactiveTurn(path, "abc", map[string]any{"turn_id": "t", "agent_id": "x"}) {
+			if readTurn(path, "abc", map[string]any{"turn_id": "t", "agent_id": "x"}).shared() {
 				t.Fatal("sous-agent accepté")
 			}
 		})
