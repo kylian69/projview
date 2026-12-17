@@ -78,7 +78,7 @@
   });
 </script>
 
-<div class="page">
+<div class="page" class:wide={route.page === 'project'}>
   <nav>
     <a href="#/" class="brand">projview</a>
     {#if live.auth === 'ok'}
@@ -140,6 +140,12 @@
     max-width: 46rem;
     margin: 0 auto;
     padding: 0.75rem 0.85rem 3rem;
+  }
+  /* Page Projet : deux colonnes sur grand écran (phase 10, F5). */
+  @media (min-width: 1100px) {
+    .page.wide {
+      max-width: 78rem;
+    }
   }
   nav {
     display: flex;

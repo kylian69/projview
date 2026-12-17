@@ -5,6 +5,7 @@ import {
   eventLabel,
   folderName,
   modelName,
+  placeName,
   reasonLabel,
   shortId,
   stateInfo,
@@ -59,6 +60,12 @@ describe('formats', () => {
     expect(folderName('/home/dev/projview/')).toBe('projview');
     expect(folderName('C:\\Users\\dev\\site')).toBe('site');
     expect(folderName('')).toBe('(dossier inconnu)');
+  });
+  it('montre la branche d’un worktree', () => {
+    const wt = '/home/dev/p/.claude/worktrees/bridge-x';
+    expect(placeName({ cwd: wt, branch: 'phase-10', worktree: true })).toBe('phase-10');
+    expect(placeName({ cwd: wt, branch: '', worktree: true })).toBe('bridge-x');
+    expect(placeName({ cwd: '/home/dev/p', branch: 'main' })).toBe('p');
   });
   it('raccourcit identifiants et modèles', () => {
     expect(shortId('00000000-0000-4000-8000-000000000011')).toBe('00000000');

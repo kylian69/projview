@@ -118,3 +118,86 @@ const TASK_TOOLS = new Set(['TaskCreate', 'TaskUpdate', 'TodoWrite']);
 export function touchesTasks(e) {
   return TASK_EVENTS.has(e.type) || (e.type === 'PostToolUse' && TASK_TOOLS.has(e.tool));
 }
+
+/** Événements gardés par le filtre « prompts, erreurs et attentes ». */
+const ESSENTIAL = new Set([
+  'UserPromptSubmit',
+  'PermissionRequest',
+  'PermissionDenied',
+  'Notification',
+  'StopFailure',
+  'PostToolUseFailure',
+  'projview:resume',
+]);
+
+/** @param {Event} e */
+function toolUseId(e) {
+  const c = e.content;
+  return c && typeof c === 'object' && typeof c.tool_use_id === 'string' ? c.tool_use_id : '';
+}
+
+/**
+ * @typedef {{ key: number, e: Event, status?: 'ok' | 'fail' | 'running', ms?: number }} FeedRow
+ */
+
+/**
+ * Lignes du fil d'événements (phase 10, F5) : l'appel d'un outil
+ * (PreToolUse) et son résultat (PostToolUse ou PostToolUseFailure) sont
+ * fusionnés par tool_use_id en une ligne, avec la durée et l'issue.
+ * essential ne garde que les prompts, les erreurs et les attentes.
+ * @param {Event[]} feed du plus récent au plus ancien
+ * @param {boolean} [essential]
+ * @returns {FeedRow[]}
+ */
+export function feedRows(feed, essential = false) {
+  /** @type {Map<string, Event>} */
+  const results = new Map();
+  for (const e of feed) {
+    const id = toolUseId(e);
+    if (id && (e.type === 'PostToolUse' || e.type === 'PostToolUseFailure')) results.set(id, e);
+  }
+  /** @type {Set<string>} */
+  const paired = new Set();
+  /** @type {FeedRow[]} */
+  const rows = [];
+  for (const e of feed) {
+    const id = toolUseId(e);
+    if (e.type === 'PreToolUse') {
+      const done = id ? results.get(id) : undefined;
+      if (done) paired.add(id);
+      const fail = done?.type === 'PostToolUseFailure';
+      if (essential && !fail) continue;
+      /** @type {FeedRow} */
+      const row = { key: e.id, e, status: done ? (fail ? 'fail' : 'ok') : 'running' };
+      if (done) {
+        const ms = Date.parse(done.ts) - Date.parse(e.ts);
+        if (ms >= 0) row.ms = ms;
+        // Ligne placée à l'heure du résultat : le fil reste trié.
+        row.e = { ...e, ts: done.ts, summary: e.summary || done.summary };
+      }
+      rows.push(row);
+      continue;
+    }
+    if (id && (e.type === 'PostToolUse' || e.type === 'PostToolUseFailure')) continue;
+    if (essential && !ESSENTIAL.has(e.type)) continue;
+    rows.push({ key: e.id, e });
+  }
+  // Résultats dont l'appel n'est pas (encore) chargé : ligne seule.
+  for (const [id, e] of results) {
+    if (paired.has(id)) continue;
+    if (essential && e.type !== 'PostToolUseFailure') continue;
+    rows.push({ key: e.id, e, status: e.type === 'PostToolUseFailure' ? 'fail' : 'ok' });
+  }
+  return rows.sort((a, b) => b.e.ts.localeCompare(a.e.ts) || b.key - a.key);
+}
+
+/**
+ * Durée d'un outil, lisible : « 850 ms », « 12 s », « 3 min 05 ».
+ * @param {number} ms
+ */
+export function toolDuration(ms) {
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`;
+}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/kylian69/projview/internal/hookdata"
@@ -71,6 +72,13 @@ type Session struct {
 	// remis à faux à chaque nouvelle limite.
 	AutoresumeCancelled bool `json:"autoresume_cancelled,omitempty"`
 
+	// Branche de la racine connue la plus longue qui contient cwd, et
+	// Worktree vrai si cette racine est une copie secondaire du projet sur la
+	// machine (une autre racine plus courte existe) : l'interface montre alors
+	// la branche plutôt que le nom du dossier (phase 10, F5).
+	Branch   string `json:"branch,omitempty"`
+	Worktree bool   `json:"worktree,omitempty"`
+
 	// Champs calculés à la lecture (api.view).
 	ContextLimit     int64    `json:"context_limit,omitempty"`
 	ContextPct       *float64 `json:"context_pct,omitempty"`
@@ -84,14 +92,19 @@ const sessionColumns = `id, machine, os_user, cwd, model, permission_mode, claud
 	tokens_in, tokens_out, cache_read, cache_write, cost_usd, cost_unknown, messages, tool_calls,
 	status_json, context_alerted, project_id,
 	COALESCE((SELECT p.name FROM projects p WHERE p.id = sessions.project_id), ''), title, imported, pinned_at,
-	limited_until, resume_at, resumes, autoresume_cancelled`
+	limited_until, resume_at, resumes, autoresume_cancelled,
+	COALESCE((SELECT r.branch || char(31) || EXISTS(SELECT 1 FROM project_roots o
+			WHERE o.project_id = r.project_id AND o.machine = r.machine AND length(o.path) < length(r.path))
+		FROM project_roots r WHERE r.machine = sessions.machine
+			AND (sessions.cwd = r.path OR substr(sessions.cwd, 1, length(r.path) + 1) = r.path || '/')
+		ORDER BY length(r.path) DESC LIMIT 1), '')`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanSession(r scanner) (Session, error) {
 	var s Session
 	var ended sql.NullString
-	var status string
+	var status, root string
 	err := r.Scan(&s.ID, &s.Machine, &s.OSUser, &s.Cwd, &s.Model, &s.PermissionMode,
 		&s.ClaudeCodeVersion, &s.TranscriptPath, &s.State, &s.StateAt, &s.WaitingReason,
 		&s.WaitingDetail, &s.WaitingSince, &s.ErrorDetail, &s.FailureStreak, &s.CurrentTask,
@@ -99,7 +112,10 @@ func scanSession(r scanner) (Session, error) {
 		&s.ContextWindow, &s.CompactWindow, &s.ContextTokens, &s.ContextAt, &s.TokensIn, &s.TokensOut,
 		&s.CacheRead, &s.CacheWrite, &s.CostUSD, &s.CostUnknown, &s.Messages, &s.ToolCalls,
 		&status, &s.ContextAlerted, &s.ProjectID, &s.ProjectName, &s.Title, &s.Imported, &s.PinnedAt,
-		&s.LimitedUntil, &s.ResumeAt, &s.Resumes, &s.AutoresumeCancelled)
+		&s.LimitedUntil, &s.ResumeAt, &s.Resumes, &s.AutoresumeCancelled, &root)
+	if branch, flag, ok := strings.Cut(root, "\x1f"); ok {
+		s.Branch, s.Worktree = branch, flag == "1"
+	}
 	if ended.Valid {
 		s.EndedAt = &ended.String
 	}

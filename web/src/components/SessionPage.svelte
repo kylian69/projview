@@ -14,7 +14,7 @@
     effectiveState,
     eventLabel,
     eventTone,
-    folderName,
+    placeName,
     modelName,
     reasonLabel,
     shortId,
@@ -22,7 +22,7 @@
   } from '../lib/format.js';
   import { live, onLiveEvent } from '../lib/live.svelte.js';
   import { projectHref } from '../lib/router.js';
-  import { mergeEvents, oldestId, touchesTasks } from '../lib/sessions.js';
+  import { feedRows, mergeEvents, oldestId, toolDuration, touchesTasks } from '../lib/sessions.js';
   import {
     tokenTotal,
     formatCost,
@@ -41,6 +41,8 @@
   let tasks = $state([]);
   /** @type {any[]} */
   let feed = $state([]);
+  let essential = $state(false);
+  const rows = $derived(feedRows(feed, essential));
   let error = $state('');
   let more = $state(true);
   let loadingMore = $state(false);
@@ -126,7 +128,7 @@
   <header class="card head tone-{state}">
     <span class="pin-slot"><PinButton {session} onchange={(s) => (detail = s)} /></span>
     <div class="title">
-      <h2>{session.title || folderName(session.cwd)}</h2>
+      <h2>{session.title || placeName(session)}</h2>
       <span class="muted small mono">
         {isCodex(session.id) ? 'Codex · ' : ''}{shortId(session.id.replace(/^codex-/, ''))}
       </span>
@@ -163,6 +165,10 @@
       <dd>{timeAgo(session.last_event_at, now)} · {session.event_count} événements</dd>
       <dt>Dossier</dt>
       <dd class="mono">{session.cwd}</dd>
+      {#if session.branch}
+        <dt>Branche</dt>
+        <dd class="mono">{session.branch}{session.worktree ? ' (worktree)' : ''}</dd>
+      {/if}
     </dl>
   </header>
 
@@ -253,19 +259,36 @@
         title={live.connected ? 'en direct' : 'hors ligne'}
       ></span>
     </h3>
+    <label class="filter small">
+      <input type="checkbox" bind:checked={essential} />
+      Prompts, erreurs et attentes seulement
+    </label>
     <ol class="feed">
-      {#each feed as e (e.id)}
-        <li class="ev tone-{eventTone(e.type)}">
+      {#each rows as r (r.key)}
+        {@const e = r.e}
+        <li class="ev tone-{r.status === 'fail' ? 'error' : eventTone(e.type)}">
           <span class="time mono small">{clock(e.ts)}</span>
           <span class="what">
-            <strong>{eventLabel(e.type)}</strong>{#if e.tool}&nbsp;<span class="mono">
+            {#if r.status}
+              <span
+                class="res {r.status}"
+                title={r.status === 'ok' ? 'réussi' : r.status === 'fail' ? 'en échec' : 'en cours'}
+              ></span>
+            {/if}
+            <strong>{r.status ? 'Outil' : eventLabel(e.type)}</strong>{#if e.tool}&nbsp;<span
+                class="mono"
+              >
                 {e.tool}
               </span>{/if}
+            {#if r.ms !== undefined}<span class="muted small">{toolDuration(r.ms)}</span>{/if}
             {#if e.summary}<span class="summary">{e.summary}</span>{/if}
           </span>
         </li>
       {/each}
     </ol>
+    {#if essential && rows.length === 0 && feed.length > 0}
+      <p class="muted small">Rien de cet ordre parmi les événements chargés.</p>
+    {/if}
     {#if more && feed.length > 0}
       <button class="more" onclick={loadOlder} disabled={loadingMore}>Plus anciens</button>
     {/if}
@@ -378,6 +401,32 @@
   .task-in_progress {
     font-weight: 650;
     color: var(--working-fg);
+  }
+  .filter {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    min-height: 36px;
+    margin: -0.2rem 0 0.3rem;
+  }
+  .res {
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    margin-right: 0.3rem;
+    vertical-align: 0.05rem;
+    background: var(--muted);
+  }
+  .res.ok {
+    background: var(--idle-fg);
+  }
+  .res.fail {
+    background: var(--error-fg);
+  }
+  .res.running {
+    background: transparent;
+    border: 2px solid var(--working-fg);
   }
   .feed {
     list-style: none;

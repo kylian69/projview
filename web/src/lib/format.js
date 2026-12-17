@@ -62,6 +62,15 @@ export function folderName(cwd) {
   return parts[parts.length - 1] || cwd;
 }
 
+/**
+ * Où travaille une session, en bref : la branche pour un worktree (copie
+ * secondaire du projet sur la machine), sinon le nom du dossier.
+ * @param {{ cwd: string, branch?: string, worktree?: boolean }} s
+ */
+export function placeName(s) {
+  return s.worktree && s.branch ? s.branch : folderName(s.cwd);
+}
+
 /** @param {string} id */
 export function shortId(id) {
   return (id ?? '').slice(0, 8);

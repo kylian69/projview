@@ -264,118 +264,130 @@
     {/if}
   </header>
 
-  <AnalysisCard {analyses} checkedPct={snap ? pct : null} {now} />
+  <div class="duo">
+    <div class="col">
+      <AnalysisCard {analyses} checkedPct={snap ? pct : null} {now} />
 
-  {#if month}
-    <section class="card">
-      <h3>30 derniers jours</h3>
-      <dl class="month">
-        <div>
-          <dt class="small muted">Coût estimé</dt>
-          <dd>{formatCost(month.cost_usd)}</dd>
-        </div>
-        <div>
-          <dt class="small muted">Sessions</dt>
-          <dd>{month.sessions}</dd>
-        </div>
-        <div>
-          <dt class="small muted">Travail de Claude</dt>
-          <dd>{month.working_seconds > 0 ? formatDuration(month.working_seconds) : '—'}</dd>
-        </div>
-      </dl>
-      {#if !(month.working_seconds > 0) && month.sessions > 0}
-        <p class="small muted">
-          Temps non connu : il est compté depuis le début du suivi en direct, et les sessions
-          importées n'ont que leur coût.
-        </p>
+      {#if month}
+        <section class="card">
+          <h3>30 derniers jours</h3>
+          <dl class="month">
+            <div>
+              <dt class="small muted">Coût estimé</dt>
+              <dd>{formatCost(month.cost_usd)}</dd>
+            </div>
+            <div>
+              <dt class="small muted">Sessions</dt>
+              <dd>{month.sessions}</dd>
+            </div>
+            <div>
+              <dt class="small muted">Travail de Claude</dt>
+              <dd>{month.working_seconds > 0 ? formatDuration(month.working_seconds) : '—'}</dd>
+            </div>
+          </dl>
+          {#if !(month.working_seconds > 0) && month.sessions > 0}
+            <p class="small muted">
+              Temps non connu : il est compté depuis le début du suivi en direct, et les sessions
+              importées n'ont que leur coût.
+            </p>
+          {/if}
+          <p class="links small">
+            <a href={statsHref({ projet: id })}>Toutes les statistiques du projet →</a>
+            <a href={historyHref({ project: String(id) })}>Historique du projet →</a>
+          </p>
+        </section>
       {/if}
-      <p class="links small">
-        <a href={statsHref({ projet: id })}>Toutes les statistiques du projet →</a>
-        <a href={historyHref({ project: String(id) })}>Historique du projet →</a>
-      </p>
-    </section>
-  {/if}
-
-  <section class="card">
-    <h3>Frise</h3>
-    <ProjectTimeline {timeline} {now} />
-  </section>
-
-  {#if snap}
-    <section class="card">
-      <h3>Avancement</h3>
-      {#if pct === null}
-        <p class="muted small">
-          Aucune case à cocher (<code>- [ ]</code>) dans les fichiers Markdown du dépôt.
-        </p>
-      {:else}
-        <div class="progress">
-          <div class="bar big" role="presentation"><span style:width="{pct}%"></span></div>
-          <strong>{pct} %</strong>
-        </div>
-        <p class="small muted">{snap.checked} cases cochées sur {snap.total}</p>
-        {#if curve.length}<ProgressCurve points={curve} />{/if}
-        <div class="files">
-          {#each files as f (f.file)}
-            <details>
-              <summary>
-                <span class="mono">{f.file}</span>
-                <span class="muted small">{f.done}/{f.total}</span>
-              </summary>
-              {#each f.sections as s, j (j)}
-                <div class="section">
-                  <div class="sec-head small">
-                    <span>{s.title || '(sans titre)'}</span>
-                    <span class="muted">{s.done}/{s.total}</span>
-                  </div>
-                  <div class="bar"><span style:width="{(100 * s.done) / s.total}%"></span></div>
-                  {#if s.items.some((/** @type {any} */ it) => !it.done)}
-                    <ul class="items small">
-                      {#each s.items as it, k (k)}
-                        {#if !it.done}<li>☐ {it.text}</li>{/if}
-                      {/each}
-                    </ul>
-                  {/if}
-                </div>
+    </div>
+    {#if snap}
+      <div class="col">
+        <section class="card">
+          <h3>Avancement</h3>
+          {#if pct === null}
+            <p class="muted small">
+              Aucune case à cocher (<code>- [ ]</code>) dans les fichiers Markdown du dépôt.
+            </p>
+          {:else}
+            <div class="progress">
+              <div class="bar big" role="presentation"><span style:width="{pct}%"></span></div>
+              <strong>{pct} %</strong>
+            </div>
+            <p class="small muted">{snap.checked} cases cochées sur {snap.total}</p>
+            {#if curve.length}<ProgressCurve points={curve} />{/if}
+            <div class="files">
+              {#each files as f (f.file)}
+                <details>
+                  <summary>
+                    <span class="mono">{f.file}</span>
+                    <span class="muted small">{f.done}/{f.total}</span>
+                  </summary>
+                  {#each f.sections as s, j (j)}
+                    <div class="section">
+                      <div class="sec-head small">
+                        <span>{s.title || '(sans titre)'}</span>
+                        <span class="muted">{s.done}/{s.total}</span>
+                      </div>
+                      <div class="bar"><span style:width="{(100 * s.done) / s.total}%"></span></div>
+                      {#if s.items.some((/** @type {any} */ it) => !it.done)}
+                        <ul class="items small">
+                          {#each s.items as it, k (k)}
+                            {#if !it.done}<li>☐ {it.text}</li>{/if}
+                          {/each}
+                        </ul>
+                      {/if}
+                    </div>
+                  {/each}
+                </details>
               {/each}
+            </div>
+          {/if}
+        </section>
+      </div>
+    {/if}
+  </div>
+
+  <div class="duo">
+    <div class="col">
+      <section class="card">
+        <h3>Frise</h3>
+        <ProjectTimeline {timeline} {now} />
+      </section>
+    </div>
+    <div class="col">
+      {#if snap}
+        <section class="card">
+          <h3>Carte du dépôt</h3>
+          <RepoMap dirs={snap.dirs} fileCount={snap.file_count} />
+          {#if snap.partial}
+            <p class="muted small">Instantané partiel (dépôt très gros ou délai dépassé).</p>
+          {/if}
+        </section>
+
+        <section class="card">
+          <h3>TODO <span class="muted">({snap.todo_count})</span></h3>
+          {#if !snap.todo_count}
+            <p class="muted small">Aucun TODO ni FIXME dans le code suivi.</p>
+          {:else}
+            <details>
+              <summary class="small">
+                Voir {snap.todos?.length === snap.todo_count
+                  ? 'la liste'
+                  : `les ${snap.todos?.length ?? 0} premiers`}
+              </summary>
+              <ul class="todos small">
+                {#each snap.todos ?? [] as t, i (i)}
+                  <li><span class="mono muted">{t.path}:{t.line}</span> {t.text}</li>
+                {/each}
+              </ul>
             </details>
-          {/each}
-        </div>
-      {/if}
-    </section>
-
-    <section class="card">
-      <h3>Carte du dépôt</h3>
-      <RepoMap dirs={snap.dirs} fileCount={snap.file_count} />
-      {#if snap.partial}
-        <p class="muted small">Instantané partiel (dépôt très gros ou délai dépassé).</p>
-      {/if}
-    </section>
-
-    <section class="card">
-      <h3>TODO <span class="muted">({snap.todo_count})</span></h3>
-      {#if !snap.todo_count}
-        <p class="muted small">Aucun TODO ni FIXME dans le code suivi.</p>
+          {/if}
+        </section>
       {:else}
-        <details>
-          <summary class="small">
-            Voir {snap.todos?.length === snap.todo_count
-              ? 'la liste'
-              : `les ${snap.todos?.length ?? 0} premiers`}
-          </summary>
-          <ul class="todos small">
-            {#each snap.todos ?? [] as t, i (i)}
-              <li><span class="mono muted">{t.path}:{t.line}</span> {t.text}</li>
-            {/each}
-          </ul>
-        </details>
+        <p class="card muted small">
+          Pas encore d'instantané détaillé : lance <code>projview</code> dans le dossier du projet.
+        </p>
       {/if}
-    </section>
-  {:else}
-    <p class="card muted small">
-      Pas encore d'instantané détaillé : lance <code>projview</code> dans le dossier du projet.
-    </p>
-  {/if}
+    </div>
+  </div>
 
   <section class="card perms">
     <h3>Autorisations depuis projview</h3>
@@ -441,6 +453,16 @@
   }
   .card {
     margin-bottom: 0.9rem;
+  }
+  /* Grand écran : deux colonnes (analyse et chiffres à côté de l'avancement,
+     frise à côté de la carte du dépôt) ; une seule sur téléphone. */
+  @media (min-width: 1100px) {
+    .duo {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 0.9rem;
+      align-items: start;
+    }
   }
   .head {
     display: grid;

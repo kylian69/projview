@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  feedRows,
   mergeEvents,
   oldestId,
   sortSessions,
   applySession,
   splitSessions,
   todoCount,
+  toolDuration,
   touchesTasks,
   upsertSession,
 } from './sessions.js';
@@ -93,5 +95,58 @@ describe('fil des événements', () => {
     expect(touchesTasks(e(1, '', 'PostToolUse', 'TaskUpdate'))).toBe(true);
     expect(touchesTasks(e(1, '', 'PostToolUse', 'Bash'))).toBe(false);
     expect(touchesTasks(e(1, '', 'PreToolUse', 'TaskUpdate'))).toBe(false);
+  });
+});
+
+describe('feedRows', () => {
+  /** @returns {any} */
+  const ev = (id, ts, type, tool = '', tid = '', summary = '') => ({
+    id,
+    session_id: 'x',
+    type,
+    ts: `2026-12-11T11:00:${ts}Z`,
+    tool,
+    summary,
+    content: tid ? { tool_use_id: tid } : {},
+  });
+  // Du plus récent au plus ancien, comme mergeEvents.
+  const feed = [
+    ev(7, '30', 'Stop'),
+    ev(6, '20', 'PostToolUseFailure', 'Bash', 't2'),
+    ev(5, '12', 'PreToolUse', 'Bash', 't2', 'npm test'),
+    ev(4, '11', 'PreToolUse', 'Read', 't3', 'a.js'),
+    ev(3, '10', 'PostToolUse', 'Edit', 't1'),
+    ev(2, '09', 'PreToolUse', 'Edit', 't1', 'b.js'),
+    ev(1, '01', 'UserPromptSubmit'),
+  ];
+
+  it('fusionne appel et résultat par tool_use_id', () => {
+    const rows = feedRows(feed);
+    expect(rows.map((r) => r.key)).toEqual([7, 5, 4, 2, 1]);
+    const bash = rows[1];
+    expect(bash.status).toBe('fail');
+    expect(bash.ms).toBe(8000);
+    expect(bash.e.summary).toBe('npm test');
+    expect(rows[2].status).toBe('running');
+    expect(rows[3]).toMatchObject({ status: 'ok', ms: 1000 });
+  });
+
+  it('garde un résultat dont l’appel n’est pas chargé', () => {
+    const rows = feedRows(feed.slice(0, 2));
+    expect(rows.map((r) => [r.key, r.status])).toEqual([
+      [7, undefined],
+      [6, 'fail'],
+    ]);
+  });
+
+  it('filtre les prompts, erreurs et attentes', () => {
+    const rows = feedRows([...feed, ev(0, '00', 'PermissionRequest', 'Bash')], true);
+    expect(rows.map((r) => r.key)).toEqual([5, 1, 0]);
+  });
+
+  it('écrit les durées', () => {
+    expect(toolDuration(850)).toBe('850 ms');
+    expect(toolDuration(12_400)).toBe('12 s');
+    expect(toolDuration(185_000)).toBe('3 min 05');
   });
 });

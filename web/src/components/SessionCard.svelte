@@ -5,14 +5,15 @@
   import PinButton from './PinButton.svelte';
   import StateBadge from './StateBadge.svelte';
   import ContextGauge from './ContextGauge.svelte';
-  import { effectiveState, folderName, modelName, reasonLabel, timeAgo } from '../lib/format.js';
+  import { effectiveState, modelName, placeName, reasonLabel, timeAgo } from '../lib/format.js';
   import { sessionHref } from '../lib/router.js';
 
   /** @type {{ session: any, now: number }} */
   let { session, now } = $props();
   const state = $derived(effectiveState(session, now));
   const task = $derived(session.current_task || session.title || session.last_prompt);
-  const folder = $derived(folderName(session.cwd));
+  // Branche d'un worktree, sinon nom du dossier (phase 10, F5).
+  const folder = $derived(placeName(session));
   // Le nom du projet d'abord ; le dossier seulement s'il apporte quelque chose.
   const name = $derived(session.project_name || folder);
 </script>
@@ -31,7 +32,7 @@
       <strong>{name}</strong>
       {#if isCodex(session.id)}<span class="small mono">Codex</span>{/if}
       <span class="muted small">
-        {name !== folder ? folder + ' · ' : ''}{session.machine}{session.model
+        {name !== folder || session.worktree ? folder + ' · ' : ''}{session.machine}{session.model
           ? ' · ' + modelName(session.model)
           : ''}
       </span>

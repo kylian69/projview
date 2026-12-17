@@ -59,6 +59,16 @@ func TestCommitsAttachedToSessions(t *testing.T) {
 			t.Errorf("%s : %v, attendu %v", sid, hashes, want)
 		}
 	}
+	// Branche affichée par l'interface : celle de la racine la plus longue.
+	for sid, want := range map[string][2]any{"principale": {"main", false}, "worktree": {"phase-10", true}, "ailleurs": {"", false}} {
+		se, err := s.GetSession(ctx, sid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if se.Branch != want[0] || se.Worktree != want[1] {
+			t.Errorf("%s : branche %q worktree %v, attendu %v", sid, se.Branch, se.Worktree, want)
+		}
+	}
 	tl, err := s.ProjectTimeline(ctx, pid)
 	if err != nil {
 		t.Fatal(err)
