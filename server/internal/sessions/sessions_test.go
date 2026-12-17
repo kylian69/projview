@@ -273,3 +273,30 @@ func TestCodexAttenteAutorisation(t *testing.T) {
 		t.Errorf("Claude : %+v", next)
 	}
 }
+
+// Notifications push (phase 10) : fin de tour et passage en erreur.
+func TestEndedTurnAndEnteredError(t *testing.T) {
+	s := Snapshot{State: Working, StateAt: t0}
+	s, c := Apply(s, Input{Type: "Stop", TS: t0.Add(time.Second)})
+	if !c.EndedTurn || c.EnteredError || s.State != Idle {
+		t.Fatalf("Stop : %+v %+v", c, s)
+	}
+	// Stop en retard : rien.
+	if _, c := Apply(s, Input{Type: "Stop", TS: t0}); c.EndedTurn {
+		t.Fatal("Stop en retard compté")
+	}
+	s, c = Apply(s, Input{Type: "StopFailure", TS: t0.Add(2 * time.Second), Error: "server_error", Summary: "API"})
+	if !c.EnteredError || c.EndedTurn || s.State != Error {
+		t.Fatalf("StopFailure : %+v %+v", c, s)
+	}
+	// Déjà en erreur : pas de nouvel épisode.
+	if _, c := Apply(s, Input{Type: "StopFailure", TS: t0.Add(3 * time.Second), Error: "server_error"}); c.EnteredError {
+		t.Fatal("erreur comptée deux fois")
+	}
+	// Limite d'usage : pas une erreur.
+	w := Snapshot{State: Working, StateAt: t0}
+	if _, c := Apply(w, Input{Type: "StopFailure", TS: t0.Add(time.Second), Error: "rate_limit",
+		Message: "resets 1:40am (UTC)"}); c.EnteredError || !c.EnteredLimit {
+		t.Fatalf("limite : %+v", c)
+	}
+}

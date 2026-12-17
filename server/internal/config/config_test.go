@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kylian69/projview/server/internal/pin"
+	"github.com/kylian69/projview/server/internal/webpush"
 )
 
 func setTokens(t *testing.T) {
@@ -125,5 +126,30 @@ func TestPermissionPIN(t *testing.T) {
 	t.Setenv("PROJVIEW_PERMISSION_PIN_HASH", "123456")
 	if _, err := FromEnv(); err == nil || strings.Contains(err.Error(), "123456") {
 		t.Fatalf("empreinte invalide : %v", err)
+	}
+}
+
+func TestVAPID(t *testing.T) {
+	setTokens(t)
+	priv, pub, err := webpush.GenerateKeys()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PROJVIEW_PUBLIC_URL", "https://projview.example")
+	t.Setenv("PROJVIEW_VAPID_PRIVATE_KEY", priv)
+	c, err := FromEnv()
+	if err != nil || c.VAPID == nil || c.VAPID.PublicKey() != pub || c.VAPID.Subject != "https://projview.example" {
+		t.Fatalf("VAPID : %+v %v", c.VAPID, err)
+	}
+	// Clé invalide : refusée, sans être recopiée dans l'erreur.
+	t.Setenv("PROJVIEW_VAPID_PRIVATE_KEY", "clé-secrète-invalide")
+	if _, err := FromEnv(); err == nil || strings.Contains(err.Error(), "clé-secrète") {
+		t.Fatalf("clé invalide : %v", err)
+	}
+	// Sans sujet ni adresse publique : refusée.
+	t.Setenv("PROJVIEW_VAPID_PRIVATE_KEY", priv)
+	t.Setenv("PROJVIEW_PUBLIC_URL", "")
+	if _, err := FromEnv(); err == nil {
+		t.Fatal("clé sans sujet acceptée")
 	}
 }

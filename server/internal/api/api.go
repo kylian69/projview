@@ -110,6 +110,12 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("PUT /api/permissions/{id}", s.requireUIWrite(http.HandlerFunc(s.answerPermission)))
 	mux.Handle("PUT /api/projects/{id}/remote-permissions", s.requireUIWrite(http.HandlerFunc(s.setRemotePermissions)))
 	mux.Handle("DELETE /api/projects/{id}/remote-permissions", s.requireUIWrite(http.HandlerFunc(s.setRemotePermissions)))
+	mux.Handle("GET /api/push", read(s.pushInfo))
+	mux.Handle("POST /api/push/subscriptions", s.requireUIWrite(http.HandlerFunc(s.pushSubscribe)))
+	mux.Handle("PUT /api/push/subscriptions/{id}", s.requireUIWrite(http.HandlerFunc(s.pushUpdate)))
+	mux.Handle("DELETE /api/push/subscriptions/{id}", s.requireUIWrite(http.HandlerFunc(s.pushDelete)))
+	mux.Handle("POST /api/push/subscriptions/{id}/test", s.requireUIWrite(http.HandlerFunc(s.pushTest)))
+	mux.Handle("GET /api/badge", read(s.badge))
 	mux.Handle("GET /api/stats", read(s.getStats))
 	mux.Handle("GET /api/history", read(s.getHistory))
 	mux.Handle("GET /api/stream", read(s.stream))
@@ -257,6 +263,16 @@ func (s *Server) ingest(ctx context.Context, env hookdata.Envelope) (store.Inges
 	}
 	if res.Change.Resumed {
 		s.Alerts.NotifyResume(res.Session, alerts.ResumeFired)
+	}
+	// Notifications push seules (phase 10) : Discord ne les signale pas.
+	if res.Change.EndedTurn {
+		s.Alerts.NotifyPush(res.Session, store.PushTurn)
+	}
+	if res.Change.EnteredError {
+		s.Alerts.NotifyPush(res.Session, store.PushError)
+	}
+	if res.Change.EnteredLimit {
+		s.Alerts.NotifyPush(res.Session, store.PushLimit)
 	}
 	return res, nil
 }

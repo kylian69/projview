@@ -23,10 +23,10 @@ func TestMigrationsAppliquees(t *testing.T) {
 	s, path := openTest(t)
 	ctx := context.Background()
 	v, err := s.SchemaVersion(ctx)
-	if err != nil || v != 13 {
-		t.Fatalf("version = %d, %v ; attendu 13", v, err)
+	if err != nil || v != 14 {
+		t.Fatalf("version = %d, %v ; attendu 14", v, err)
 	}
-	for _, table := range []string{"projects", "project_roots", "snapshots", "sessions", "events", "tasks", "usage", "analyses", "alerts", "compactions", "commits", "permission_requests", "transcript_health", "state_spans", "daily_counts", "history_items", "history_fts"} {
+	for _, table := range []string{"projects", "project_roots", "snapshots", "sessions", "events", "tasks", "usage", "analyses", "alerts", "compactions", "commits", "permission_requests", "transcript_health", "state_spans", "daily_counts", "history_items", "history_fts", "push_subscriptions", "push_deliveries"} {
 		var n int
 		if err := s.db.QueryRowContext(ctx,
 			"SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&n); err != nil || n != 1 {
@@ -54,7 +54,7 @@ func TestMigrationsAppliquees(t *testing.T) {
 	}
 	defer func() { _ = s2.Close() }()
 	var n int
-	if err := s2.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations").Scan(&n); err != nil || n != 13 {
+	if err := s2.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations").Scan(&n); err != nil || n != 14 {
 		t.Errorf("schema_migrations = %d lignes, %v", n, err)
 	}
 }

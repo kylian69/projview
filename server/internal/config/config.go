@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/kylian69/projview/server/internal/pin"
+	"github.com/kylian69/projview/server/internal/webpush"
 )
 
 // Config du serveur.
@@ -36,13 +37,17 @@ type Config struct {
 	// PermissionPIN vérifie le PIN des autorisations depuis l'interface (D40) ;
 	// nil : aucune autorisation n'est accordée depuis l'interface.
 	PermissionPIN *pin.Checker
+
+	// VAPID signe les notifications Web Push (phase 10, D42) ; nil : push désactivé.
+	VAPID *webpush.VAPID
 }
 
 // FromEnv lit PROJVIEW_ADDR, PROJVIEW_DB, PROJVIEW_WRITE_TOKEN, PROJVIEW_READ_TOKEN,
 // PROJVIEW_DISCORD_WEBHOOK, PROJVIEW_PUBLIC_URL, PROJVIEW_ALERT_DELAY et
 // PROJVIEW_ALERT_REASONS, PROJVIEW_CONTEXT_ALERT, PROJVIEW_PRICING_FILE et
 // PROJVIEW_EVENTS_RETENTION_DAYS, PROJVIEW_HISTORY_RETENTION_DAYS, PROJVIEW_TZ,
-// PROJVIEW_PERMISSION_PIN_HASH. Les deux jetons sont obligatoires.
+// PROJVIEW_PERMISSION_PIN_HASH, PROJVIEW_VAPID_PRIVATE_KEY et PROJVIEW_VAPID_SUBJECT.
+// Les deux jetons sont obligatoires.
 func FromEnv() (Config, error) {
 	c := Config{
 		Addr:       env("PROJVIEW_ADDR", ":8090"),
@@ -116,6 +121,19 @@ func FromEnv() (Config, error) {
 			errs = append(errs, fmt.Errorf("PROJVIEW_PERMISSION_PIN_HASH : %w (à produire avec « projview-server pin-hash »)", err))
 		}
 		c.PermissionPIN = p
+	}
+	if v := strings.TrimSpace(os.Getenv("PROJVIEW_VAPID_PRIVATE_KEY")); v != "" {
+		// Sujet VAPID : l'adresse de projview par défaut, pour ne publier
+		// aucune adresse e-mail auprès des services de push.
+		subject := env("PROJVIEW_VAPID_SUBJECT", c.PublicURL)
+		if subject == "" {
+			errs = append(errs, errors.New("PROJVIEW_VAPID_SUBJECT ou PROJVIEW_PUBLIC_URL requis avec PROJVIEW_VAPID_PRIVATE_KEY"))
+		} else if vp, err := webpush.ParseVAPID(v, subject); err != nil {
+			// Le message ne reprend pas la clé : c'est un secret.
+			errs = append(errs, fmt.Errorf("PROJVIEW_VAPID_PRIVATE_KEY : %w (à produire avec « projview-server vapid-keys »)", err))
+		} else {
+			c.VAPID = vp
+		}
 	}
 	if len(c.WriteToken) < 16 {
 		errs = append(errs, errors.New("PROJVIEW_WRITE_TOKEN absent ou trop court (16 caractères minimum)"))

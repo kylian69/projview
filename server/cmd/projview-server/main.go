@@ -3,6 +3,7 @@
 //	projview-server [serve]     démarre le serveur
 //	projview-server healthcheck interroge /api/health en local (healthcheck Docker)
 //	projview-server pin-hash    lit le PIN deux fois sur stdin, affiche son empreinte (D40)
+//	projview-server vapid-keys  fabrique les clés des notifications Web Push (phase 10)
 //	projview-server backup SRC DST  copie cohérente de la base (VACUUM INTO), sans migration
 //	projview-server version     affiche la version
 package main
@@ -30,6 +31,7 @@ import (
 	"github.com/kylian69/projview/server/internal/store"
 	"github.com/kylian69/projview/server/internal/ui"
 	"github.com/kylian69/projview/server/internal/usage"
+	"github.com/kylian69/projview/server/internal/webpush"
 )
 
 // version est fixée à la compilation : -ldflags "-X main.version=…".
@@ -50,6 +52,8 @@ func main() {
 		os.Exit(healthcheck())
 	case "pin-hash":
 		os.Exit(pinHash(os.Stdin, os.Stdout, os.Stderr))
+	case "vapid-keys":
+		os.Exit(vapidKeys(os.Stdout, os.Stderr))
 	case "backup":
 		if len(os.Args) != 4 {
 			fmt.Fprintln(os.Stderr, "usage : projview-server backup <base> <copie>")
@@ -62,7 +66,7 @@ func main() {
 	case "version", "--version", "-v":
 		fmt.Println(version)
 	default:
-		fmt.Fprintf(os.Stderr, "commande inconnue : %s (serve, healthcheck, pin-hash, backup, version)\n", cmd)
+		fmt.Fprintf(os.Stderr, "commande inconnue : %s (serve, healthcheck, pin-hash, vapid-keys, backup, version)\n", cmd)
 		os.Exit(2)
 	}
 }
@@ -91,6 +95,10 @@ func serve() error {
 		Store: st, Webhook: cfg.DiscordWebhook, PublicURL: cfg.PublicURL,
 		Delay: cfg.AlertDelay, Reasons: cfg.AlertReasons, Log: log,
 	}
+	if cfg.VAPID != nil {
+		al.Push = &alerts.Pusher{Store: st, Sender: &webpush.Sender{VAPID: cfg.VAPID},
+			PublicURL: cfg.PublicURL, Location: cfg.Location, Log: log}
+	}
 	go al.Run(ctx)
 
 	pricing, err := usage.Load(cfg.PricingFile)
@@ -101,6 +109,7 @@ func serve() error {
 		go purgeLoop(ctx, log, "événements", time.Duration(cfg.RetentionDays)*24*time.Hour, st.PurgeEvents)
 	}
 	go purgeLoop(ctx, log, "connexions de l'interface", api.CookieMaxAge, st.PurgeUISessions)
+	go purgeLoop(ctx, log, "envois push", 30*24*time.Hour, st.PurgePushDeliveries)
 	if cfg.HistoryRetentionDays > 0 {
 		go purgeLoop(ctx, log, "historique", time.Duration(cfg.HistoryRetentionDays)*24*time.Hour, st.PurgeHistory)
 	}
@@ -122,7 +131,7 @@ func serve() error {
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("démarrage", "addr", cfg.Addr, "db", cfg.DBPath, "version", version,
-			"alertes_discord", al.Enabled(), "delai_alerte", cfg.AlertDelay.String(),
+			"alertes_discord", cfg.DiscordWebhook != "", "push", cfg.VAPID != nil, "delai_alerte", cfg.AlertDelay.String(),
 			"alerte_contexte", cfg.ContextAlert, "retention_jours", cfg.RetentionDays,
 			"retention_historique_jours", cfg.HistoryRetentionDays,
 			"tarifs", cfg.PricingFile != "", "pin_autorisations", cfg.PermissionPIN != nil)
@@ -218,5 +227,18 @@ func pinHash(in io.Reader, out, errOut io.Writer) int {
 	if _, err := fmt.Fprintln(out, h); err != nil {
 		return 1
 	}
+	return 0
+}
+
+// vapidKeys affiche une paire de clés VAPID : la clé privée va dans Vault puis
+// dans le .env du serveur (PROJVIEW_VAPID_PRIVATE_KEY) ; la clé publique est
+// donnée aux navigateurs par le serveur lui-même.
+func vapidKeys(stdout, stderr io.Writer) int {
+	priv, pub, err := webpush.GenerateKeys()
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "clés VAPID :", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "PROJVIEW_VAPID_PRIVATE_KEY=%s\n# clé publique (pour information) : %s\n", priv, pub)
 	return 0
 }

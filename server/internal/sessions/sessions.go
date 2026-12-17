@@ -88,6 +88,8 @@ type Change struct {
 	EnteredLimit bool // limite d'usage atteinte
 	Planned      bool // reprise automatique prévue (projview:resume planned)
 	Resumed      bool // session réveillée (projview:resume fired)
+	EndedTurn    bool // fin de tour (Stop pris en compte), pour les notifications push
+	EnteredError bool // passage en erreur
 }
 
 // Apply calcule le nouvel état. Un événement plus ancien que l'état courant
@@ -118,6 +120,8 @@ func Apply(s Snapshot, in Input) (Snapshot, Change) {
 		EnteredLimit: next.State == Limited && prev.State != Limited,
 		Planned:      in.Type == EventResume && in.Phase == "planned",
 		Resumed:      in.Type == EventResume && in.Phase == "fired",
+		EndedTurn:    in.Type == "Stop" && next.State == Idle,
+		EnteredError: next.State == Error && prev.State != Error,
 	}
 }
 

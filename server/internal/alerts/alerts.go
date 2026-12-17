@@ -1,4 +1,5 @@
-// Package alerts envoie une alerte Discord quand une session attend une action.
+// Package alerts envoie une alerte Discord, et une notification Web Push aux
+// appareils abonnés (phase 10), quand une session attend une action.
 //
 // Une alerte part si la session attend toujours après Delay (une permission
 // accordée tout de suite ne déclenche rien), une seule fois par épisode
@@ -37,8 +38,10 @@ type Alerter struct {
 	PublicURL string
 	Delay     time.Duration
 	Reasons   map[string]bool
-	Client    *http.Client
-	Log       *slog.Logger
+	// Push envoie les notifications Web Push (nil ou sans clé : désactivé).
+	Push   *Pusher
+	Client *http.Client
+	Log    *slog.Logger
 	// MaxAttempts est le nombre d'essais d'envoi (3 par défaut).
 	MaxAttempts int
 	// backoff entre deux essais ; remplacé dans les tests.
@@ -57,6 +60,9 @@ type job struct {
 	resume string
 	// text non vide : alerte toute faite (D37), envoyée une fois par clé.
 	text, reason, key string
+	// pushOnly non vide : notification push seule (fin de tour, erreur, limite).
+	pushOnly string
+	stateAt  string
 }
 
 // Alertes de reprise automatique.
@@ -65,8 +71,22 @@ const (
 	ResumeFired   = "fired"   // reprise lancée
 )
 
-// Enabled indique si un webhook est configuré.
-func (a *Alerter) Enabled() bool { return a != nil && a.Webhook != "" }
+// Enabled indique si un canal est configuré (webhook Discord ou push).
+func (a *Alerter) Enabled() bool { return a != nil && (a.Webhook != "" || a.Push.Enabled()) }
+
+// PushEnabled indique si les notifications push sont configurées.
+func (a *Alerter) PushEnabled() bool { return a != nil && a.Push.Enabled() }
+
+// discord indique si le webhook Discord est configuré.
+func (a *Alerter) discord() bool { return a != nil && a.Webhook != "" }
+
+func (a *Alerter) enqueue(j job, id string) {
+	select {
+	case a.jobs <- j:
+	default:
+		a.Log.Warn("file d'alertes pleine, alerte abandonnée", "session", id)
+	}
+}
 
 func (a *Alerter) init() {
 	a.once.Do(func() {
@@ -136,7 +156,7 @@ func (a *Alerter) NotifyContext(s store.Session, pct float64) {
 // NotifyText envoie une alerte déjà rédigée, une seule fois par session et
 // par clé ; elle est enregistrée avec le motif donné.
 func (a *Alerter) NotifyText(sessionID, reason, key, text string) {
-	if !a.Enabled() {
+	if !a.discord() {
 		return
 	}
 	a.init()
@@ -161,6 +181,16 @@ func (a *Alerter) NotifyResume(s store.Session, kind string) {
 	}
 }
 
+// NotifyPush envoie une notification push seule pour un épisode que Discord
+// ne signale pas : fin de tour, passage en erreur, limite atteinte.
+func (a *Alerter) NotifyPush(s store.Session, kind string) {
+	if !a.PushEnabled() {
+		return
+	}
+	a.init()
+	a.enqueue(job{sessionID: s.ID, pushOnly: kind, stateAt: s.StateAt}, s.ID)
+}
+
 func (a *Alerter) handle(ctx context.Context, j job) {
 	if j.text != "" {
 		if sent, err := a.Store.AlertSent(ctx, j.sessionID, j.key); err != nil || sent {
@@ -182,7 +212,17 @@ func (a *Alerter) handle(ctx context.Context, j job) {
 		a.Log.Error("alerte : lecture de la session", "err", err)
 		return
 	}
+	if j.pushOnly != "" {
+		a.Push.Dispatch(ctx, PushNote{Kind: j.pushOnly, Session: s, Key: j.pushOnly + ":" + s.ID + ":" + j.stateAt})
+		return
+	}
 	if j.resume != "" {
+		if j.resume == ResumeFired {
+			a.Push.Dispatch(ctx, PushNote{Kind: store.PushResume, Session: s, Key: "resume:" + s.ID + ":" + s.StateAt})
+		}
+		if !a.discord() {
+			return
+		}
 		if err := a.send(ctx, ResumeMessage(s, j.resume, a.PublicURL, time.Local)); err != nil {
 			a.Log.Error("alerte Discord non envoyée", "session", s.ID, "err", err)
 			return
@@ -194,6 +234,10 @@ func (a *Alerter) handle(ctx context.Context, j job) {
 		return
 	}
 	if j.contextPct > 0 {
+		a.Push.Dispatch(ctx, PushNote{Kind: store.PushContext, Session: s, Key: "context:" + s.ID + ":" + s.ContextAt})
+		if !a.discord() {
+			return
+		}
 		if err := a.send(ctx, ContextMessage(s, j.contextPct, a.PublicURL)); err != nil {
 			a.Log.Error("alerte Discord non envoyée", "session", s.ID, "err", err)
 			return
@@ -209,14 +253,26 @@ func (a *Alerter) handle(ctx context.Context, j job) {
 	if s.State != "waiting" || s.WaitingSince != j.waitingSince {
 		return
 	}
+	permission := false
+	if s.WaitingReason == "permission" {
+		if ok, err := a.Store.HasPendingPermission(ctx, s.ID, time.Now()); err == nil && ok {
+			permission = true
+		}
+	}
+	kind := store.PushWait
+	if s.WaitingReason == "permission" {
+		kind = store.PushPermission
+	}
+	a.Push.Dispatch(ctx, PushNote{Kind: kind, Session: s, Key: "wait:" + s.ID + ":" + s.WaitingSince})
+	if !a.discord() {
+		return
+	}
 	if sent, err := a.Store.AlertSent(ctx, s.ID, s.WaitingSince); err != nil || sent {
 		return
 	}
 	msg := Message(s, a.PublicURL)
-	if s.WaitingReason == "permission" {
-		if ok, err := a.Store.HasPendingPermission(ctx, s.ID, time.Now()); err == nil && ok {
-			msg = PermissionMessage(s, a.PublicURL)
-		}
+	if permission {
+		msg = PermissionMessage(s, a.PublicURL)
 	}
 	if err := a.send(ctx, msg); err != nil {
 		a.Log.Error("alerte Discord non envoyée", "session", s.ID, "err", err)
