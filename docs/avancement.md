@@ -149,3 +149,14 @@ Détail des tâches : `docs/revue-2026-12-16.md`.
 - [ ] Fini quand : une autorisation sans PIN ou avec un mauvais PIN est refusée
 - [ ] Fini quand : aucune violation CSP sur les pages
 - [ ] Fini quand : un déploiement avec une migration qui échoue revient seul à l'image précédente
+
+## Phase 9 bis — Suivi de Codex (D41)
+
+Détail : `docs/codex.md`.
+
+- [x] Intégration codée par Codex (`f63ea40`, `d06964d`), relue, `make check` et `make build` verts, fusionnée — 17/12/2026
+- [x] Autorisations à distance réservées aux terminaux `projview codex` — 17/12/2026
+- [ ] Déployé : serveur sur la VM 104, client sur la .27, hooks Codex installés et approuvés dans `/hooks` (**Kylian**)
+- [ ] Fini quand : sessions Codex et Claude Code simultanées et distinctes, vues du téléphone en 4G (**Kylian**)
+- [ ] Fini quand : refus, autorisation avec PIN et retour au terminal après 10 min sur Codex, alerte Discord (**Kylian**)
+- [ ] Fini quand : tokens cohérents après deux tours, carte fermée par `/exit` (**Kylian**)

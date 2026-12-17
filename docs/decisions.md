@@ -319,3 +319,17 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - connexion révocable : chaque connexion reçoit un identifiant aléatoire gardé dans la table `ui_sessions` (migration 0013). Le cookie porte cet identifiant et sa signature HMAC par le jeton de lecture. « Déconnexion » supprime la ligne. Changer le jeton de lecture invalide toujours tous les cookies. Une connexion sans visite depuis 90 jours est purgée ;
   - l'ancien cookie fixe n'est plus accepté : il faut se reconnecter une fois sur chaque appareil.
 - Raisons : autoriser une commande est la seule action de l'interface qui agit sur une machine. Un PIN de 6 chiffres se retrouve vite à partir de son empreinte, donc l'empreinte reste un secret et c'est le blocage, en ligne, qui protège vraiment. Une notification push ne pourra pas demander le PIN : elle ouvrira la page de la demande.
+
+### D41 — Suivi de Codex CLI
+
+- Date : 17/12/2026. Complète D36 et D40.
+- Contexte : Kylian utilise Codex CLI sur la VM .27 à côté de Claude Code et veut les mêmes fonctions dans projview : sessions, activité, tokens, alertes Discord, autorisations depuis le téléphone avec le PIN, 10 min d'attente. Codex a écrit l'intégration (branche `codex/projview-mobile`, `f63ea40` et `d06964d`) ; la session principale l'a relue et fusionnée.
+- Décision :
+  - Codex appelle `projview codex-hook` par ses hooks (`$CODEX_HOME/hooks.json`, Linux seulement). `projview install --codex [--permissions]` fusionne les groupes projview sans toucher aux autres, avec sauvegarde horodatée ; Codex exige ensuite de les approuver dans `/hooks`, et à nouveau après chaque changement ;
+  - le hook est asynchrone et sort toujours avec le code 0, comme `projview hook`. Avec `--permissions`, le groupe `PermissionRequest` est synchrone et attend jusqu'à 600 s, comme `projview permission` (D36) ; sans décision, Codex reprend son circuit normal ;
+  - l'adaptateur ne garde que le nécessaire : prompt, commande Bash, transitions, modèle. Les entrées des autres outils, les résultats d'outils et le chemin de la trace ne partent pas. Masquage, dossiers exclus, file d'attente et `PROJVIEW_DISABLE` sont ceux du client ;
+  - sessions identifiées par le préfixe `codex-` (pas de colonne en base pour l'instant). `Interrupt` vaut `Stop` ; un `SessionStart` tardif ne remet pas en attente une session déjà au travail ;
+  - tokens lus dans `$CODEX_HOME/sessions/**/rollout-*-<id>.jsonl` (fichier régulier, sans lien symbolique), dédoublonnés par le cumul de la session. Le contexte est rapporté à la fenêtre donnée par Codex. Pas de tarif : le coût est « non renseigné » et n'entre pas dans les totaux ;
+  - autorisations à distance pour les seules commandes Bash affichables en entier et inchangées par le masquage ; patchs, MCP et commandes masquées restent locaux. Le PIN (D40) et les deux interrupteurs (machine, projet) sont partagés avec Claude Code ;
+  - ces autorisations sont réservées aux terminaux lancés par `projview codex` (`codex --no-daemon` avec `PROJVIEW_CODEX_TERMINAL=1`). Les fils du serveur Codex partagé (app ChatGPT, `codex` seul, `codex exec`) sont suivis mais leurs demandes vont directement à Codex.
+- Raisons : un seul tableau de bord et un seul téléphone pour les deux assistants. `hooks.json` vaut pour tous les fils de l'utilisateur : sans la restriction, une demande d'un fil ouvert dans l'app ChatGPT attendrait 10 min dans projview avant d'y être proposée, et `codex exec` resterait bloqué (choix de Kylian, 17/12/2026).

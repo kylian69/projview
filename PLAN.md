@@ -17,6 +17,8 @@ Contraintes :
 - ne jamais ralentir ni bloquer une session Claude Code, même si le serveur est éteint ;
 - accessible depuis le réseau local, et de l'extérieur seulement par un tunnel Cloudflare derrière Cloudflare Access (D34).
 
+Depuis le 17/12/2026, les sessions de Codex CLI sont suivies de la même façon (phase 9 bis, D41).
+
 Hors périmètre : les conversations de l'app Claude (web, mobile, desktop) qui ne passent pas par Claude Code. Elles ne sont pas accessibles en local.
 
 ## 2. D'où viennent les données
@@ -256,6 +258,17 @@ Ajoutée le 16/12/2026 à la demande de Kylian. Détail : `docs/revue-2026-12-16
 
 Fini quand : les formats listés dans la revue sont masqués, y compris dans l'historique déjà en base ; une autorisation sans PIN ou avec un mauvais PIN est refusée ; aucune violation CSP sur les pages ; un déploiement avec une migration qui échoue revient seul à l'image précédente.
 
+### Phase 9 bis — Suivi de Codex
+
+Ajoutée le 17/12/2026 à la demande de Kylian. Codé par Codex (branche `codex/projview-mobile`), relu et fusionné par la session principale. Détail : `docs/codex.md`.
+
+- Sessions de Codex CLI dans projview, à côté de celles de Claude Code : hooks Codex (`projview codex-hook`, fichier `~/.codex/hooks.json`, sous Linux), identifiant préfixé `codex-`, mention Codex sur les cartes et les pages.
+- Tokens lus dans la trace locale de Codex (compteurs seulement), jauge de contexte rapportée à la fenêtre donnée par Codex. Pas de tarif : aucun coût affiché pour Codex.
+- Autorisations depuis le téléphone pour les commandes Bash affichables en entier, avec le PIN (D40), 10 min d'attente puis retour au terminal. Réservées aux terminaux lancés par `projview codex` ; les fils du serveur Codex partagé restent suivis mais répondent dans Codex (D41).
+- Aucune régression pour Claude Code.
+
+Fini quand : depuis le téléphone en 4G, une session Codex et une session Claude Code simultanées apparaissent distinctes ; une demande Codex est refusée, une autre autorisée avec le PIN, une troisième revient au terminal après 10 min ; l'alerte Discord arrive ; les tokens sont cohérents après deux tours ; `/exit` ferme la carte.
+
 ### Phase 10 — Application installable et confort
 
 Ajoutée le 16/12/2026 à la demande de Kylian. Détail : `docs/revue-2026-12-16.md`.
@@ -313,6 +326,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D38 | Statistiques | durées d'état (`state_spans`) et compteurs par jour (`daily_counts`) remplis à l'ingestion et jamais purgés ; agrégats calculés à la demande par `GET /api/stats`, jours dans le fuseau `PROJVIEW_TZ` |
 | D39 | Historique | `history_items` et index FTS5 (accents indifférents) remplis à l'ingestion, gardés après la purge des événements ; `GET /api/history`, syntaxe de recherche neutralisée, extraits sans HTML |
 | D40 | PIN et connexion révocable | PIN de 6 chiffres exigé pour autoriser depuis l'interface (empreinte PBKDF2 dans Vault et `.env`, blocage 15 min après 5 erreurs, refus sans PIN) ; connexion de l'interface révocable (`ui_sessions`), l'ancien cookie fixe n'est plus accepté |
+| D41 | Codex | hooks Codex CLI (`projview codex-hook`, Linux) vers le même serveur, sessions `codex-…`, tokens de la trace locale sans coût ; autorisations Bash à distance réservées aux terminaux `projview codex` |
 
 ## 6. Risques
 
