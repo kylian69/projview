@@ -164,3 +164,13 @@ Détail : `docs/codex.md`.
 - [x] Bac à sable de Codex corrigé : la commande approuvée réussit, sans erreur `bwrap` — 17/12/2026
 - [x] Correctif : Codex livre le `PreToolUse` avec la demande et exécute d'autres commandes pendant l'attente ; la session reste en attente et seule la commande demandée clôt sa demande (complément de D41), déployé `sha-9a73267` — 17/12/2026
 - [x] Vérifier une autorisation Codex avec le PIN qui aboutit, après correction du bac à sable par Codex (**Kylian**) — 17/12/2026 : `~/test-codex-5` créé, carte visible et alerte Discord, autorisation depuis le téléphone avec le PIN
+
+## Phase 9 ter — Autorisations des fils Codex partagés (D41)
+
+Détail : `docs/codex.md`.
+
+- [x] Option `PROJVIEW_CODEX_SHARED` codée par Codex (`25eba3c`) ; revue : les demandes réglées par la revue automatique de Codex auraient attendu le téléphone, corrigé par Codex (`472e466`) ; relu, rejoué sur les traces réelles de la .27, `make check` vert, fusionné — 17/12/2026
+- [ ] Client installé sur la .27 et option activée (serveur inchangé)
+- [ ] Fini quand : demandes du terminal `codex`, d'un fil iPhone et d'un fil Desktop transmises au téléphone, autorisation avec PIN et refus aboutis, alerte Discord (**Kylian**)
+- [ ] Fini quand : fil en revue automatique, `codex exec` et `codex exec resume` d'un fil terminal sans carte ni attente (déclencheur de la reprise relevé)
+- [ ] Fini quand : sans réponse, retour à Codex après 10 min ; option coupée, retour immédiat

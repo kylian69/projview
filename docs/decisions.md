@@ -337,3 +337,10 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - le `PreToolUse` de la commande en attente ne fait pas sortir la session de l'attente ;
   - tant qu'une demande attend dans projview, les `PreToolUse`, `PostToolUse` et `PostToolUseFailure` d'une autre commande non plus ;
   - seule la fin de la commande demandée (même `tool_input`) clôt la demande ; `Stop`, `UserPromptSubmit`, `SessionEnd` et `PermissionDenied` la closent toujours.
+- Complément du 17/12/2026 (phase 9 ter) : la restriction aux terminaux `projview codex` reste le réglage par défaut. Avec `PROJVIEW_CODEX_SHARED=1` dans `~/.config/projview/env`, le client transmet aussi la demande d'un fil du serveur partagé, mais seulement s'il trouve dans la trace locale du fil la preuve d'un tour interactif :
+  - en-tête du fil (`session_meta`) de source `cli` ou `vscode`, hors sous-agent ;
+  - tour racine du `turn_id` de la demande, déclenché par `composer`, `remote_ios`, ou `user` pour un fil terminal ; tout autre déclencheur (`exec`, automatisation, création par un agent, revue) laisse la décision à Codex ;
+  - dernier `turn_context` du tour avec `approvals_reviewer: "user"`. Le hook passe avant la revue automatique de Codex : sans cette condition, chaque demande qu'elle règle en quelques secondes attendrait le téléphone jusqu'à 10 min (16 demandes en 14 min dans un fil Desktop du 17/12) ;
+  - lecture bornée (en-tête de 256 Kio, 4 derniers Mio) et locale, rien n'est envoyé ; trace absente, exclue, incomplète ou inconnue : décision à Codex.
+
+  Raisons : Kylian veut répondre depuis projview quel que soit l'appareil du fil, sans freiner `codex exec` ni la revue automatique. Le déclencheur est déclaratif : il choisit seulement où la question est posée, le PIN reste exigé pour autoriser. Seuls les déclencheurs observés sont acceptés ; `remote_web` et `remote_desktop` attendent d'être vus.

@@ -269,6 +269,16 @@ Ajoutée le 17/12/2026 à la demande de Kylian. Codé par Codex (branche `codex/
 
 Fini quand : depuis le téléphone en 4G, une session Codex et une session Claude Code simultanées apparaissent distinctes ; une demande Codex est refusée, une autre autorisée avec le PIN, une troisième revient au terminal après 10 min ; l'alerte Discord arrive ; les tokens sont cohérents après deux tours ; `/exit` ferme la carte.
 
+### Phase 9 ter — Autorisations des fils Codex partagés
+
+Ajoutée le 17/12/2026 à la demande de Kylian, avant la phase 10. Codé par Codex (branche `codex/projview-9-ter`), relu et fusionné par la session principale. Détail : `docs/codex.md`.
+
+- Option `PROJVIEW_CODEX_SHARED=1` (désactivée par défaut) : les demandes des fils du serveur Codex partagé (terminal `codex` seul, app iPhone, Desktop et Web reliés à la .27) peuvent aussi être tranchées depuis projview.
+- Seul un tour interactif lancé par une personne est transmis : déclencheur `composer`, `remote_ios` ou `user` (fil terminal), tour racine, hors sous-agent, et revue des autorisations réglée sur l'utilisateur (`approvals_reviewer: "user"`). Revue automatique, `codex exec`, automatisations et cas inconnus : la décision reste à Codex, sans attente.
+- Interrupteurs, PIN et commandes affichables inchangés ; aucun changement pour Claude Code ni pour le serveur.
+
+Fini quand : en réel, une demande du terminal `codex`, d'un fil iPhone et d'un fil Desktop arrive au téléphone et aboutit (autorisation avec PIN, refus) ; en revue automatique et avec `codex exec` (y compris une reprise), aucune carte ni attente ; sans réponse, retour à Codex après 10 min ; option coupée, retour immédiat à Codex.
+
 ### Phase 10 — Application installable et confort
 
 Ajoutée le 16/12/2026 à la demande de Kylian. Détail : `docs/revue-2026-12-16.md`.
