@@ -140,6 +140,9 @@ Une session arrêtée par une limite d'usage passe « en pause », avec l'heure 
 | `PROJVIEW_EVENTS_RETENTION_DAYS` | `30` | âge au-delà duquel les événements du fil sont supprimés (purge quotidienne ; `0` : jamais) |
 | `PROJVIEW_TZ` | `Europe/Paris` | fuseau des jours et des heures des statistiques (D38) |
 | `PROJVIEW_HISTORY_RETENTION_DAYS` | `0` | âge au-delà duquel l'historique (prompts, commandes, fichiers) est supprimé ; `0` : jamais (D39) |
+| `PROJVIEW_DIGEST_AT` | vide (désactivé) | heure (`HH:MM`, fuseau `PROJVIEW_TZ`) du résumé quotidien de la veille sur Discord, par exemple `08:30` (phase 10) |
+
+Le résumé quotidien donne le coût de la veille comparé à la moyenne des sept jours d'avant, le nombre de sessions Claude Code et Codex (Codex sans coût), les prompts, le temps de travail, les limites atteintes, les attentes encore ouvertes, les projets de la journée et l'avancement des projets actifs. Il ne contient ni prompt, ni commande, ni chemin. Il part une seule fois par jour (table `digests`), rien n'est envoyé pour un jour sans activité, et un serveur arrêté à l'heure prévue l'envoie à son démarrage s'il est encore avant midi. Il demande `PROJVIEW_DISCORD_WEBHOOK`.
 
 ## API
 

@@ -40,13 +40,18 @@ type Config struct {
 
 	// VAPID signe les notifications Web Push (phase 10, D42) ; nil : push désactivé.
 	VAPID *webpush.VAPID
+
+	// DigestAt est l'heure du résumé quotidien sur Discord, en minutes après
+	// minuit dans le fuseau Location (phase 10, F3) ; -1 : pas de résumé.
+	DigestAt int
 }
 
 // FromEnv lit PROJVIEW_ADDR, PROJVIEW_DB, PROJVIEW_WRITE_TOKEN, PROJVIEW_READ_TOKEN,
 // PROJVIEW_DISCORD_WEBHOOK, PROJVIEW_PUBLIC_URL, PROJVIEW_ALERT_DELAY et
 // PROJVIEW_ALERT_REASONS, PROJVIEW_CONTEXT_ALERT, PROJVIEW_PRICING_FILE et
 // PROJVIEW_EVENTS_RETENTION_DAYS, PROJVIEW_HISTORY_RETENTION_DAYS, PROJVIEW_TZ,
-// PROJVIEW_PERMISSION_PIN_HASH, PROJVIEW_VAPID_PRIVATE_KEY et PROJVIEW_VAPID_SUBJECT.
+// PROJVIEW_PERMISSION_PIN_HASH, PROJVIEW_VAPID_PRIVATE_KEY, PROJVIEW_VAPID_SUBJECT
+// et PROJVIEW_DIGEST_AT.
 // Les deux jetons sont obligatoires.
 func FromEnv() (Config, error) {
 	c := Config{
@@ -61,6 +66,7 @@ func FromEnv() (Config, error) {
 		AlertReasons:   map[string]bool{},
 		PricingFile:    strings.TrimSpace(os.Getenv("PROJVIEW_PRICING_FILE")),
 		RetentionDays:  30,
+		DigestAt:       -1,
 	}
 	var errs []error
 	tz := env("PROJVIEW_TZ", "Europe/Paris")
@@ -102,6 +108,14 @@ func FromEnv() (Config, error) {
 	for _, r := range strings.Split(reasons, ",") {
 		if r = strings.TrimSpace(r); r != "" {
 			c.AlertReasons[r] = true
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("PROJVIEW_DIGEST_AT")); v != "" {
+		t, err := time.Parse("15:04", v)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("PROJVIEW_DIGEST_AT invalide (%q), exemple : 08:30 (vide : pas de résumé)", v))
+		} else {
+			c.DigestAt = t.Hour()*60 + t.Minute()
 		}
 	}
 	if c.DiscordWebhook != "" {

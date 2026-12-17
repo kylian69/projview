@@ -153,3 +153,21 @@ func TestVAPID(t *testing.T) {
 		t.Fatal("clé sans sujet acceptée")
 	}
 }
+
+func TestDigestAt(t *testing.T) {
+	setTokens(t)
+	c, err := FromEnv()
+	if err != nil || c.DigestAt != -1 {
+		t.Fatalf("défaut : %d %v", c.DigestAt, err)
+	}
+	t.Setenv("PROJVIEW_DIGEST_AT", "08:30")
+	if c, err = FromEnv(); err != nil || c.DigestAt != 8*60+30 {
+		t.Fatalf("08:30 : %d %v", c.DigestAt, err)
+	}
+	for _, bad := range []string{"8h30", "25:00", "08:61"} {
+		t.Setenv("PROJVIEW_DIGEST_AT", bad)
+		if _, err := FromEnv(); err == nil {
+			t.Errorf("%q accepté", bad)
+		}
+	}
+}

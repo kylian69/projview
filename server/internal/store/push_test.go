@@ -142,3 +142,28 @@ func TestTodoCount(t *testing.T) {
 		t.Fatalf("à traiter : %d %v", n, err)
 	}
 }
+
+func TestClaimDigest(t *testing.T) {
+	s, _ := openTest(t)
+	ctx := context.Background()
+	now := time.Now()
+	if ok, err := s.ClaimDigest(ctx, "2026-12-16", now); !ok || err != nil {
+		t.Fatalf("première réservation : %v %v", ok, err)
+	}
+	if ok, _ := s.ClaimDigest(ctx, "2026-12-16", now); ok {
+		t.Fatal("deuxième réservation acceptée")
+	}
+	if err := s.ReleaseDigest(ctx, "2026-12-16"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := s.ClaimDigest(ctx, "2026-12-16", now); !ok {
+		t.Fatal("réservation impossible après annulation")
+	}
+	if _, err := s.BuildDigest(ctx, "16/12/2026", now); !errors.Is(err, ErrBadDate) {
+		t.Fatalf("date invalide : %v", err)
+	}
+	d, err := s.BuildDigest(ctx, "2026-12-16", now)
+	if err != nil || !d.Empty() {
+		t.Fatalf("base vide : %+v %v", d, err)
+	}
+}

@@ -100,6 +100,7 @@ func serve() error {
 			PublicURL: cfg.PublicURL, Location: cfg.Location, Log: log}
 	}
 	go al.Run(ctx)
+	go al.RunDigest(ctx, cfg.DigestAt, cfg.Location)
 
 	pricing, err := usage.Load(cfg.PricingFile)
 	if err != nil {
@@ -131,7 +132,7 @@ func serve() error {
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("démarrage", "addr", cfg.Addr, "db", cfg.DBPath, "version", version,
-			"alertes_discord", cfg.DiscordWebhook != "", "push", cfg.VAPID != nil, "delai_alerte", cfg.AlertDelay.String(),
+			"alertes_discord", cfg.DiscordWebhook != "", "resume_quotidien", digestAt(cfg), "push", cfg.VAPID != nil, "delai_alerte", cfg.AlertDelay.String(),
 			"alerte_contexte", cfg.ContextAlert, "retention_jours", cfg.RetentionDays,
 			"retention_historique_jours", cfg.HistoryRetentionDays,
 			"tarifs", cfg.PricingFile != "", "pin_autorisations", cfg.PermissionPIN != nil)
@@ -241,4 +242,12 @@ func vapidKeys(stdout, stderr io.Writer) int {
 	}
 	_, _ = fmt.Fprintf(stdout, "PROJVIEW_VAPID_PRIVATE_KEY=%s\n# clé publique (pour information) : %s\n", priv, pub)
 	return 0
+}
+
+// digestAt donne l'heure du résumé quotidien pour le journal de démarrage.
+func digestAt(cfg config.Config) string {
+	if cfg.DigestAt < 0 || cfg.DiscordWebhook == "" {
+		return "désactivé"
+	}
+	return fmt.Sprintf("%02d:%02d", cfg.DigestAt/60, cfg.DigestAt%60)
 }
