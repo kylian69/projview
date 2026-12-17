@@ -100,20 +100,30 @@ Sur Codex CLI 0.178.0, le client vérifie localement l'identifiant du fil
 et le tour racine correspondant au `turn_id` du hook. Le fil peut changer
 d'appareil. Son origine seule ne suffit pas pour distinguer une reprise
 par `codex exec`. Les marqueurs observés sont `composer`, `remote_ios`
-et `user` (terminal). Les variantes `remote_web` et `remote_desktop`
-sont des hypothèses à valider sur appareil. Le champ `turn_trigger`
-est déclaratif et ne remplace ni les contrôles d'accès ni le PIN.
+et `user` (terminal). Le champ `turn_trigger` est déclaratif et ne remplace
+ni les contrôles d'accès ni le PIN. Dans cette procédure, Desktop et Web
+désignent uniquement les fils servis par la VM .27. Un fil exécuté dans le
+Cloud ou sur une autre machine ne passe pas par les hooks de la .27.
 
 Le client examine l'en-tête (256 Kio maximum) et cherche le début du tour
-dans les 4 derniers Mio de la trace validée. Ces métadonnées restent locales.
+et son dernier `turn_context` dans les 4 derniers Mio de la trace validée.
+Il retient uniquement les contextes dont `payload.turn_id` correspond au
+`turn_id` de la demande. Seul `approvals_reviewer: "user"` dans le dernier
+contexte permet le transfert. Si la revue passe à `auto_review` en cours
+de tour, Codex garde la décision sans attendre le téléphone. Il en va de
+même si le contexte ou le champ manque ou si la valeur est inconnue.
+Ces métadonnées restent locales.
+
 Une trace absente, exclue, incomplète ou de format inconnu, un sous-agent,
 un tour `exec` ou un déclencheur inconnu laissent la décision à Codex.
 Le format des traces peut évoluer. Un client qui ne déclenche pas
 `PermissionRequest` ne peut pas être piloté par ce mécanisme.
 
 Le hook PermissionRequest de Codex s'exécute avant la confirmation interactive.
-Il attend la réponse jusqu'à 600 secondes. Si la demande est désactivée, si
-elle expire ou si le serveur ne répond pas, le hook ne renvoie aucune décision.
+Pendant l'attente, la confirmation native de l'application ou du terminal
+est retardée jusqu'à 600 secondes. Les deux interfaces ne proposent donc
+pas la décision en parallèle. Si la demande est désactivée, expire ou si le
+serveur ne répond pas, le hook ne renvoie aucune décision.
 Codex poursuit alors son circuit normal. Le terminal peut donc afficher la
 demande après le délai. Une demande en file d'attente ne peut jamais autoriser
 une commande par rejeu. Les modes sans interaction comme codex exec ne
@@ -148,10 +158,17 @@ sessions Codex :
    et 3 depuis le terminal classique, Desktop, iPhone et Web, sur un fil neuf
    puis repris depuis un autre appareil. Vérifier la commande et son résultat,
    une seule décision par demande et le retour natif après expiration.
-   Distinguer une validation automatique Codex d'une décision Projview.
+   En revue automatique, vérifier que Codex traite la demande sans carte
+   d'autorisation mobile ni attente. Refaire le test en revue utilisateur.
 6. Vérifier aussi le retour natif si le réglage est coupé ou si le serveur
-   est inaccessible à la création. Vérifier qu'une exécution non interactive
-   (`codex exec`, y compris une reprise) ne crée aucune demande mobile et
-   ne subit pas l'attente de 10 minutes. Ne pas utiliser de secrets pour ces essais.
+   est inaccessible à la création. Vérifier qu'un nouveau `codex exec` ne
+   crée aucune demande mobile et ne subit pas l'attente de 10 minutes.
+7. Créer un fil de test depuis le terminal classique avec `codex`, puis le
+   fermer et le reprendre avec `codex exec resume <ID_DU_FIL> "<consigne>"`.
+   Demander une commande inoffensive nécessitant une confirmation. Relever
+   localement le `turn_attribution.turn_trigger` du nouveau `task_started`,
+   sans copier la trace. Vérifier que la reprise ne crée aucune demande
+   mobile et n'attend pas 10 minutes, même si le fil initial était interactif.
+   Ne pas utiliser de secrets pour ces essais.
 
 Référence : [Hooks Codex et PermissionRequest](https://developers.openai.com/codex/hooks/).

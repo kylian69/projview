@@ -39,9 +39,10 @@ func TestCodexMobile(t *testing.T) {
 	trace := filepath.Join(dir, "rollout-test-demo-01.jsonl")
 	const meta = `{"type":"session_meta","payload":{"id":"demo-01","source":"vscode","thread_source":"agent_created_thread"}}` + "\n"
 	const event = `{"type":"event_msg","payload":{"type":"task_started","turn_id":"tour-1","turn_attribution":{"turn_id":"tour-1","root_turn_id":"tour-1","turn_trigger":"%s"}}}` + "\n"
-	setTrigger := func(trigger string) {
+	const turnContext = `{"type":"turn_context","payload":{"turn_id":"tour-1","approvals_reviewer":"%s"}}` + "\n"
+	setTurn := func(trigger, reviewer string) {
 		t.Helper()
-		if err := os.WriteFile(trace, []byte(meta+fmt.Sprintf(event, trigger)), 0600); err != nil {
+		if err := os.WriteFile(trace, []byte(meta+fmt.Sprintf(event, trigger)+fmt.Sprintf(turnContext, reviewer)), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -70,11 +71,15 @@ func TestCodexMobile(t *testing.T) {
 		t.Fatal(c)
 	}
 	const shared = "PROJVIEW_CODEX_SHARED=1"
-	setTrigger("remote_ios")
+	setTurn("remote_ios", "user")
 	if result := <-start("PROJVIEW_CODEX_SHARED=0"); result != "" {
 		t.Fatalf("partage désactivé : %q", result)
 	}
-	setTrigger("exec")
+	setTurn("composer", "auto_review")
+	if result := <-start(shared); result != "" {
+		t.Fatalf("revue automatique : %q", result)
+	}
+	setTurn("exec", "user")
 	if result := <-start(shared); result != "" {
 		t.Fatalf("reprise non interactive : %q", result)
 	}
@@ -83,10 +88,9 @@ func TestCodexMobile(t *testing.T) {
 		{"PROJVIEW_CODEX_TERMINAL=1", "user", "deny"},
 		{shared, "remote_ios", "allow"},
 		{shared, "composer", "deny"},
-		{shared, "remote_web", "allow"},
 	} {
 		decision := tc.decision
-		setTrigger(tc.trigger)
+		setTurn(tc.trigger, "user")
 		done := start(tc.mode)
 		var id string
 		for limit := time.Now().Add(5 * time.Second); time.Now().Before(limit); {

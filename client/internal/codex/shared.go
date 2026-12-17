@@ -49,25 +49,22 @@ func interactiveTurn(path, session string, src map[string]any) bool {
 		return false
 	}
 
-	// Borne le travail même sur les longs fils. Ignorer une première ligne
-	// tronquée et une dernière ligne dont l'écriture n'est pas terminée.
+	// Borne le travail même sur les longs fils. Ignorer la première ligne
+	// tronquée. Une fin incomplète peut cacher un changement de revue.
 	start := max(int64(0), info.Size()-(4<<20))
 	r := bufio.NewReaderSize(io.NewSectionReader(f, start, info.Size()-start), 64<<10)
-	skip := start != 0
-	for {
-		line, err := r.ReadSlice('\n')
-		if errors.Is(err, bufio.ErrBufferFull) {
-			skip = true
-			continue
-		}
-		if err != nil {
+	if start != 0 {
+		if _, err := r.ReadBytes('\n'); err != nil {
 			return false
 		}
-		if skip {
-			skip = false
-			continue
+	}
+	interactive, human := false, false
+	for {
+		line, err := r.ReadBytes('\n')
+		if err != nil {
+			return errors.Is(err, io.EOF) && len(line) == 0 && interactive && human
 		}
-		if !bytes.Contains(line, []byte("task_started")) {
+		if !bytes.Contains(line, []byte("task_started")) && !bytes.Contains(line, []byte("turn_context")) {
 			continue
 		}
 		var ev struct {
@@ -75,6 +72,7 @@ func interactiveTurn(path, session string, src map[string]any) bool {
 			Payload struct {
 				Type        string
 				Turn        string `json:"turn_id"`
+				Reviewer    string `json:"approvals_reviewer"`
 				Attribution struct {
 					Turn    string  `json:"turn_id"`
 					Root    string  `json:"root_turn_id"`
@@ -83,7 +81,18 @@ func interactiveTurn(path, session string, src map[string]any) bool {
 				} `json:"turn_attribution"`
 			}
 		}
-		if json.Unmarshal(line, &ev) != nil || ev.Type != "event_msg" || ev.Payload.Type != "task_started" || ev.Payload.Turn != turn {
+		if json.Unmarshal(line, &ev) != nil {
+			return false
+		}
+		if ev.Payload.Turn != turn {
+			continue
+		}
+		if ev.Type == "turn_context" {
+			// Chaque contexte remplace le précédent, même sans champ de revue.
+			human = ev.Payload.Reviewer == "user"
+			continue
+		}
+		if ev.Type != "event_msg" || ev.Payload.Type != "task_started" {
 			continue
 		}
 		a := ev.Payload.Attribution
@@ -91,10 +100,13 @@ func interactiveTurn(path, session string, src map[string]any) bool {
 			return false
 		}
 		switch a.Trigger {
-		case "composer", "remote_ios", "remote_web", "remote_desktop":
-			return true
+		case "composer", "remote_ios":
+			interactive = true
 		case "user":
-			return meta.Payload.Source == "cli"
+			if meta.Payload.Source != "cli" {
+				return false
+			}
+			interactive = true
 		default:
 			return false
 		}
