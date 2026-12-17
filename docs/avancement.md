@@ -87,7 +87,7 @@ Démonstration (11–12/12/2026, serveur au schéma 5) :
 - [x] Commande `projview resume-wait` et son hook
 - [x] État « en pause » et annulation de la reprise (serveur)
 - [x] Pause et reprise dans l'interface
-- [ ] Constat à une vraie limite atteinte (livré et déployé, en attente de la prochaine limite)
+- [x] Constat à une vraie limite atteinte — validé par Kylian le 17/12/2026 ; la base de production compte 17 arrêts sur limite d'usage (`StopFailure` `rate_limit`, le dernier le 16/12 à 23:23) et 7 alertes de reprise (la dernière le 17/12 à 02:31)
 
 **À tester par Kylian.** Le hook est installé sur la VM .27 depuis le 12/12/2026. La sauvegarde de `settings.json` a été faite juste avant : `settings.json.bak-20261212-153152`. À la prochaine limite d'usage dans une session Remote Control, vérifier les points suivants :
 
@@ -217,4 +217,4 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, pas commencée. Compte Apple gratui
 ## Améliorations hors phase
 
 - [x] Curseur placé dans le champ du PIN au tap sur « Autoriser », et replacé après un PIN refusé (demande de Kylian) : essai au format téléphone sur un serveur local (focus sur le champ numérique, mauvais PIN puis bon PIN, décision `allow` reçue par le hook), 88 tests web, CI verte ; déployé `sha-33f0d31` — 17/12/2026
-- [ ] Vérifier sur l'iPhone que le clavier numérique s'ouvre seul (**Kylian**)
+- [x] Vérifier sur l'iPhone que le clavier numérique s'ouvre seul (**Kylian**) — constaté par Kylian le 17/12/2026
