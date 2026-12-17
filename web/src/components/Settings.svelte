@@ -2,6 +2,7 @@
   import { live, prefs, savePrefs } from '../lib/live.svelte.js';
   import { inQuiet, KIND_LABELS, KINDS, SOUND_NAMES } from '../lib/settings.js';
   import { play, unlocked } from '../lib/sounds.js';
+  import PushSettings from './PushSettings.svelte';
 
   /** @type {{ now: number }} */
   let { now } = $props();
@@ -36,6 +37,8 @@
 
 <nav class="crumbs"><a class="back" href="#/">← Accueil</a></nav>
 <h2>Réglages</h2>
+
+<PushSettings />
 
 <section class="card">
   <h3>Sons</h3>
@@ -129,7 +132,8 @@
 </section>
 
 <p class="muted small">
-  Aucun son ne joue page fermée ou téléphone verrouillé : les alertes Discord prennent le relais.
+  Aucun son ne joue page fermée ou téléphone verrouillé : les notifications ci-dessus et les alertes
+  Discord prennent le relais.
 </p>
 
 <style>

@@ -115,6 +115,20 @@ Chaque session affiche la jauge de contexte (comme `/context` : rapportée au se
 
 Le bouton épingle d'une session la garde en tête de l'Accueil, même terminée, sur tous les appareils (D29). La page Réglages (⚙, `#/reglages`) règle les sons joués par la page ouverte : fin du tour, attente d'une action, seuil de contexte (`PROJVIEW_CONTEXT_ALERT`), son, volume, heures de silence, toutes les sessions ou épinglées seulement. Ces réglages sont propres à chaque navigateur ; sur iPhone, toucher la page une fois pour autoriser le son (D30).
 
+### Application installable et notifications push (phase 10, D42)
+
+Sur iPhone (iOS 16.4 ou plus) : ouvrir projview dans Safari, bouton Partager, « Sur l'écran d'accueil », puis l'ouvrir depuis son icône. Il s'ouvre en plein écran et son icône porte un badge : le nombre de sessions qui demandent une action (même compte que « à traiter »). Dans Réglages, « Activer sur cet appareil » demande la permission d'iOS ; chaque appareil choisit ensuite ses types de notification (par défaut : demande d'autorisation, question, limite, reprise, erreur ; fin de tour et contexte à cocher), ses heures de silence et, au besoin, un texte neutre. Le bouton « Notification d'essai » en envoie une tout de suite ; les autres appareils abonnés sont listés et peuvent être retirés.
+
+Une notification ne contient jamais de commande, de prompt ni de chemin : le projet, l'agent (Claude Code ou Codex) et ce qui se passe. La toucher ouvre la session ; autoriser y demande le PIN (D40). Une notification par attente et par appareil ; à l'ouverture de l'application, celles des attentes réglées ailleurs sont retirées. Limite d'iOS : le badge ne baisse pas tant que l'application est fermée, il se recale à son ouverture ou à la notification suivante.
+
+Côté serveur, il faut une clé VAPID :
+
+```sh
+docker run --rm ghcr.io/kylian69/projview-server:sha-XXXXXXX vapid-keys
+```
+
+La clé privée va dans Vault (`secret/projview/server`, clé `vapid_private_key`, par `vault kv put` avec toutes les clés existantes) puis dans le `.env` du serveur (`PROJVIEW_VAPID_PRIVATE_KEY`). Le sujet VAPID est `PROJVIEW_PUBLIC_URL`, qui doit alors être en `https://` (sinon `PROJVIEW_VAPID_SUBJECT`). Changer la clé oblige chaque appareil à réactiver les notifications. Le serveur n'envoie qu'aux services de push connus (Apple, Google, Mozilla, Microsoft). Discord reste en place ; pour n'utiliser que le push, laisser `PROJVIEW_DISCORD_WEBHOOK` vide.
+
 Une session arrêtée par une limite d'usage passe « en pause », avec l'heure de la reprise automatique. Le bouton « Annuler la reprise » l'annule, et « Reprendre automatiquement » la rétablit (D32).
 
 ### Réglages du serveur (phase 2)
@@ -160,6 +174,11 @@ Une session arrêtée par une limite d'usage passe « en pause », avec l'heure 
 | `PUT /api/permissions/{id}` | lecture + `X-Projview: 1` | `{"decision":"allow"\|"deny"}` ; 409 si la demande est close |
 | `PUT /api/projects/{id}/remote-permissions`, `DELETE …` | lecture + `X-Projview: 1` | active ou coupe les autorisations depuis projview pour un projet |
 | `GET /api/stream` | lecture | flux SSE : `hello`, `session`, `event`, `project`, `permission`, battement toutes les 25 s |
+| `GET /api/push` | lecture | `{"enabled","public_key","kinds","defaults","devices"}` : clé VAPID publique et appareils abonnés (sans leur adresse ni leurs clés) |
+| `POST /api/push/subscriptions` | lecture + `X-Projview: 1` | `{"endpoint","keys":{"p256dh","auth"},"label","prefs"}` : abonne cet appareil (ou met à jour ses clés) ; 400 si l'adresse n'est pas celle d'un service de push connu, 409 sans clé VAPID |
+| `PUT /api/push/subscriptions/{id}`, `DELETE …` | lecture + `X-Projview: 1` | `{"label","prefs":{"kinds","quiet_from","quiet_to","neutral"}}` : réglages d'un appareil, ou retrait |
+| `POST /api/push/subscriptions/{id}/test` | lecture + `X-Projview: 1` | notification d'essai ; 410 si l'abonnement a expiré (appareil retiré) |
+| `GET /api/badge` | lecture | `{"todo"}` : nombre de sessions qui demandent une action |
 | `GET /api/me` | lecture | `{"ok", "context_alert"}` : vérifie la connexion, seuil de contexte du serveur |
 | `POST /api/login`, `POST /api/logout` | libre | pose ou efface le cookie de l'interface |
 | `GET /` | libre | interface web |

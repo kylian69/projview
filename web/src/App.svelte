@@ -12,6 +12,8 @@
   import { parseHash, settingsHref, statsHref } from './lib/router.js';
   import { unlock, unlocked } from './lib/sounds.js';
   import { todoCount } from './lib/sessions.js';
+  import { effectiveState } from './lib/format.js';
+  import { closeStale, setBadge } from './lib/push.js';
 
   let route = $state(parseHash(location.hash));
   let now = $state(Date.now());
@@ -57,6 +59,22 @@
 
   $effect(() => {
     document.title = todo > 0 ? `(${todo}) projview` : 'projview';
+    // Badge de l'icône (application installée) : iOS ne peut pas le baisser
+    // en arrière-plan, la page le recale dès qu'elle est ouverte (D42).
+    if (live.auth === 'ok' && live.loaded) setBadge(todo);
+  });
+
+  // Notifications d'attentes réglées ailleurs : retirées à l'ouverture et au
+  // retour au premier plan.
+  $effect(() => {
+    if (live.auth !== 'ok' || !live.loaded) return;
+    const waiting = new Set(
+      live.sessions.filter((s) => effectiveState(s, now) === 'waiting').map((s) => s.id),
+    );
+    const clean = () => document.visibilityState === 'visible' && closeStale(waiting);
+    clean();
+    document.addEventListener('visibilitychange', clean);
+    return () => document.removeEventListener('visibilitychange', clean);
   });
 </script>
 

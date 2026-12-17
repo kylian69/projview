@@ -130,7 +130,8 @@ func FromEnv() (Config, error) {
 			errs = append(errs, errors.New("PROJVIEW_VAPID_SUBJECT ou PROJVIEW_PUBLIC_URL requis avec PROJVIEW_VAPID_PRIVATE_KEY"))
 		} else if vp, err := webpush.ParseVAPID(v, subject); err != nil {
 			// Le message ne reprend pas la clé : c'est un secret.
-			errs = append(errs, fmt.Errorf("PROJVIEW_VAPID_PRIVATE_KEY : %w (à produire avec « projview-server vapid-keys »)", err))
+			errs = append(errs, fmt.Errorf("PROJVIEW_VAPID_PRIVATE_KEY : %w (clé produite par « projview-server vapid-keys » ; "+
+				"sujet pris dans PROJVIEW_VAPID_SUBJECT, sinon PROJVIEW_PUBLIC_URL, en https://)", err))
 		} else {
 			c.VAPID = vp
 		}
