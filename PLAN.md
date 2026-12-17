@@ -493,6 +493,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D40 | PIN et connexion révocable | PIN de 6 chiffres exigé pour autoriser depuis l'interface (empreinte PBKDF2 dans Vault et `.env`, blocage 15 min après 5 erreurs, refus sans PIN) ; connexion de l'interface révocable (`ui_sessions`), l'ancien cookie fixe n'est plus accepté |
 | D41 | Codex | hooks Codex CLI (`projview codex-hook`, Linux) vers le même serveur, sessions `codex-…`, tokens de la trace locale sans coût ; autorisations Bash à distance réservées aux terminaux `projview codex` |
 | D42 | iPhone | PWA principale avec Web Push (phase 10) ; application compagnon native gratuite, widgets et Live Activities locales, compte Apple gratuit, installée depuis Xcode (phase 11) ; jamais de compte Apple payant, d'App Store ni d'application tierce |
+| D43 | Notifications et confort | Web Push écrit en Go standard (RFC 8291 et 8292), envoi limité aux services de push connus, une notification par attente et par appareil, rien de sensible ; commits rattachés aux sessions par machine, racine et fenêtre de temps ; résumé quotidien sur Discord |
 
 ## 6. Risques
 

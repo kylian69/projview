@@ -185,18 +185,18 @@ Détail : `docs/codex.md`.
 
 ## Phase 10 — Application web installable (PWA) et confort (D42)
 
-Détail : `PLAN.md` et `docs/revue-2026-12-16.md` (F1 à F5). Plan complété le 17/12/2026, pas commencée.
+Détail : `PLAN.md` et `docs/revue-2026-12-16.md` (F1 à F5). Code terminé le 17/12/2026 (branche de worktree fusionnée), constats iPhone en attente.
 
-- [ ] Points à vérifier en début de phase : badge sans push silencieux, session Cloudflare Access dans la PWA, `tag`, Web Push déclaratif ou service worker
-- [ ] Installation : manifeste, icônes, plein écran
-- [ ] Web Push : service worker, clés VAPID, abonnements par appareil, envoi depuis les alertes (Claude Code et Codex)
-- [ ] Badge du nombre d'actions en attente
-- [ ] Ouverture directe de la session ou de la demande, PIN maintenu
-- [ ] Réglages par appareil et par type d'événement, notification d'essai
-- [ ] Pas de doublons, rien de sensible sur l'écran verrouillé
-- [ ] Fichiers modifiés par session, commits rattachés aux sessions
-- [ ] Résumé quotidien sur Discord
-- [ ] Page Projet sur deux colonnes, fil d'événements compact
+- [x] Points à vérifier en début de phase : Web Push déclaratif et service worker à la fois, badge recalculé à chaque push et à l'ouverture (D43) ; session Access dans la PWA à constater
+- [x] Installation : manifeste, icônes, plein écran
+- [x] Web Push : service worker, clés VAPID, abonnements par appareil, envoi depuis les alertes (Claude Code et Codex)
+- [x] Badge du nombre d'actions en attente
+- [x] Ouverture directe de la session ou de la demande, PIN maintenu
+- [x] Réglages par appareil et par type d'événement, notification d'essai
+- [x] Pas de doublons, rien de sensible sur l'écran verrouillé
+- [x] Fichiers modifiés par session, commits rattachés aux sessions (pas de liste de fichiers pour Codex)
+- [x] Résumé quotidien sur Discord (`PROJVIEW_DIGEST_AT`)
+- [x] Page Projet sur deux colonnes, fil d'événements compact, branche des worktrees ; ECharts gardé (1,4 s en 4G correcte, 4,2 s en 4G lente sur le serveur local non compressé)
 - [ ] Fini quand : iPhone verrouillé qui vibre pour une demande Claude Code puis Codex, sans commande affichée, demande ouverte, PIN demandé (**Kylian**)
 - [ ] Fini quand : plein écran, badge juste, réglages par appareil respectés, une seule notification par attente (**Kylian**)
 - [ ] Fini quand : résumé du matin sur Discord, fichiers et commits d'une session

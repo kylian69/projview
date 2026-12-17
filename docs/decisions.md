@@ -394,3 +394,18 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - l'authentification de l'application native derrière Access reste à choisir en 11.1 avec Kylian ;
   - la session Access de 24 h dans la PWA reste à vérifier, et elle n'est pas allongée sans accord.
 - Raisons : le Web Push gratuit couvre les alertes distantes, ce qu'une application native gratuite ne peut pas faire sans APNs. L'application native apporte ce que le web n'a pas (widgets, Live Activities, Dynamic Island) sans dupliquer l'interface. Si sa signature expire, la PWA ne perd rien.
+
+### D43 — Web Push maison, résumé quotidien et rattachement des commits (17/12/2026)
+
+- Contexte : phase 10 (D42). Il faut des notifications sur l'iPhone sans compte Apple payant, sans nouvelle dépendance Go et sans rien de sensible sur l'écran verrouillé.
+- Choix :
+  - Web Push écrit avec la seule bibliothèque standard de Go : chiffrement RFC 8291 (aes128gcm), signature VAPID RFC 8292 (ES256), vérifié avec les vecteurs de test de la RFC. Clé dans Vault (`vapid_private_key`). Sujet VAPID = `PROJVIEW_PUBLIC_URL`, pour ne publier aucune adresse e-mail.
+  - Envoi seulement vers les services de push connus (Apple, Google, Mozilla, Microsoft), en https, pour éviter que le serveur appelle d'autres adresses.
+  - Charge au format déclaratif de WebKit (`web_push: 8030`, `navigate`, `app_badge`), lue aussi par le service worker, qui affiche la notification avec `tag` = session. iOS affiche la notification du service worker quand il en montre une, sinon la notification déclarative.
+  - Contenu limité au nom du projet, à l'outil (Claude Code ou Codex) et au type d'attente, ou à un texte neutre si l'appareil le choisit. Jamais de commande, de prompt ni de chemin. Le PIN reste demandé à l'ouverture (D40).
+  - Une seule notification par épisode et par appareil (table `push_deliveries`). Réglages par appareil : types, heures de silence (fuseau `PROJVIEW_TZ`), texte neutre. Par défaut, les attentes seulement : demande d'autorisation, attente, limite, reprise et erreur, sans fin de tour ni contexte.
+  - Badge = actions en attente, recalculé à chaque push et à l'ouverture. Il ne peut pas baisser en arrière-plan, faute de push silencieux sur iOS.
+  - Un commit est rattaché à une session s'il a été fait sur la même machine, dans la racine connue la plus longue (ce qui sépare les worktrees), entre une minute avant le début de la session et deux minutes après son dernier événement. En cas de doute, la session la plus récente l'emporte. Pour les commits déjà en base, seulement quand une seule session convient.
+  - Résumé quotidien à `PROJVIEW_DIGEST_AT`. Il part une seule fois par jour (table `digests`) et rattrape l'envoi au démarrage jusqu'à midi. Rien n'est envoyé un jour sans activité.
+  - Migrations 0014 (push), 0015 (commits) et 0016 (résumés), une par lot au lieu d'une seule 0014.
+- Raisons : aucune dépendance ni service tiers en plus des services de push eux-mêmes, et Discord garde son rôle. La partie déclarative suffit à iOS ; le service worker couvre les navigateurs de bureau et le remplacement des notifications d'une même session.
