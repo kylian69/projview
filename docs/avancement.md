@@ -144,11 +144,13 @@ Détail des tâches : `docs/revue-2026-12-16.md`.
 - [x] Déploiement par image épinglée (`server/deploy.sh`) — 16/12/2026
 - [x] Correctifs de l'interface et tests manquants — 16/12/2026
 - [x] Déployé : PIN créé, `deploy.sh` lancé sur la VM 104, client réinstallé sur la .27 — 16/12/2026 (`sha-d65f69c`, schéma 13)
-- [ ] Documentation de la restauration depuis le PBS, essai de restauration, agent invité QEMU vérifié
-- [ ] Fini quand : les formats listés dans la revue sont masqués, y compris dans l'historique déjà en base
+- [x] Documentation de la restauration (`docs/restauration.md`) — 17/12/2026 ; chemin réel de la base corrigé (`/home/docker-data`), commande de vérification essayée sur une copie
+- [ ] Essai de restauration depuis le PBS, VM d'essai sans réseau (**Kylian**)
+- [ ] Agent invité QEMU : absent au 17/12/2026 (paquet non installé, option désactivée) ; installer, activer, arrêt et démarrage de la VM 104 (**Kylian**)
+- [x] Fini quand : les formats listés dans la revue sont masqués, y compris dans l'historique déjà en base — 17/12/2026 : les 12 formats de la revue masqués et 4 cas à garder intacts (`redact.String`) ; copie de la base de production analysée sur la VM 104 (19 tables, 107 776 textes) : aucun secret en clair. Les 136 textes que le masquage modifierait encore sont déjà masqués, l'écart vient d'un deuxième passage sur le JSON brut, juste après `[MASQUÉ]`, ou sur des valeurs vides
 - [x] Fini quand : une autorisation sans PIN ou avec un mauvais PIN est refusée — 17/12/2026, mauvais PIN refusé au téléphone pendant la recette Codex, autorisations Claude et Codex avec le bon PIN
 - [x] Fini quand : aucune violation CSP sur les pages — 17/12/2026 : production `sha-9a73267` parcourue au format téléphone dans un navigateur sans interface (connexion, accueil, statistiques 7 j et 12 mois en clair et en sombre, historique et recherche, réglages, projet, session Claude, session Codex), en-tête CSP présent, 0 violation ; les sons (`blob:`) ne sont pas joués pendant ce parcours
-- [ ] Fini quand : un déploiement avec une migration qui échoue revient seul à l'image précédente
+- [x] Fini quand : un déploiement avec une migration qui échoue revient seul à l'image précédente — 17/12/2026, copie isolée sur la VM 104 (conteneur, volume, registre local et port distincts, base copiée de la production, `deploy.sh` inchangé). Migration invalide : essai sur copie en échec, service resté sur l'image précédente, schéma 13. Image qui passe l'essai mais tombe en service : retour seul à l'image précédente en 8 s. `--rollback` vérifié. Copie supprimée, production jamais arrêtée
 
 ## Phase 9 bis — Suivi de Codex (D41)
 

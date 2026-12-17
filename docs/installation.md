@@ -97,14 +97,7 @@ Une migration ne revient pas en arrière : l'image précédente redémarre sur l
 
 ### Sauvegarde
 
-La VM 104 est sauvegardée chaque jour sur le Proxmox Backup Server : c'est la sauvegarde de projview. La base SQLite en mode WAL se relève d'un instantané de VM comme d'une coupure de courant. Pour restaurer la seule base : restauration de fichier du volume `projview_projview-data` (`/var/lib/docker/volumes/projview_projview-data/_data/projview.db`, avec `projview.db-wal` s'il existe), service arrêté, puis vérification :
-
-```sh
-docker compose stop projview
-# … remettre projview.db (et projview.db-wal) dans le volume, propriétaire 65532 …
-docker run --rm -v projview_projview-data:/data alpine sh -c 'apk add -q sqlite && sqlite3 /data/projview.db "PRAGMA integrity_check"'
-docker compose start projview
-```
+La VM 104 est sauvegardée chaque nuit sur le Proxmox Backup Server ; `deploy.sh` garde en plus une copie de la base avant chaque déploiement. Procédures de restauration (copie de `sauvegardes/`, base seule depuis le PBS, VM entière), essai de restauration et agent QEMU : `docs/restauration.md`. Attention : sur la VM 104, Docker est dans `/home/docker-data`, la base est donc dans `/home/docker-data/volumes/projview_projview-data/_data/`.
 
 Copie ponctuelle cohérente, sans arrêter le service (ne pas copier `projview.db` avec `cp` : les dernières écritures sont dans `projview.db-wal`) :
 
