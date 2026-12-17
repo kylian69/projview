@@ -172,9 +172,10 @@ Détail : `docs/codex.md`.
 Détail : `docs/codex.md`.
 
 - [x] Option `PROJVIEW_CODEX_SHARED` codée par Codex (`25eba3c`) ; revue : les demandes réglées par la revue automatique de Codex auraient attendu le téléphone, corrigé par Codex (`472e466`) ; relu, rejoué sur les traces réelles de la .27, `make check` vert, fusionné — 17/12/2026
-- [x] Client installé sur la .27 (`v0.6.0-31-g4664e81`) et `PROJVIEW_CODEX_SHARED=1` ajouté à `~/.config/projview/env` (sauvegarde horodatée) ; serveur inchangé, pas de déploiement — 17/12/2026
+- [x] Recette : le terminal `codex` passe par le démon partagé (`source: vscode`) et n'était pas reconnu ; une demande en revue automatique faisait partir une alerte Discord. Corrigé par Codex (`54fb2e7`) ; relu, rejoué sur les traces réelles (terminal accepté, `exec` et `exec resume` refusés, tours `auto_review` ignorés), `make check` vert, fusionné ; complément de D41 — 17/12/2026
+- [x] Client installé sur la .27 (`v0.6.0-31-g4664e81`, puis `v0.6.0-36` après le correctif) et `PROJVIEW_CODEX_SHARED=1` ajouté à `~/.config/projview/env` (sauvegarde horodatée) ; serveur inchangé, pas de déploiement — 17/12/2026
 - [ ] Fini quand : demandes du terminal `codex`, d'un fil iPhone et d'un fil Desktop transmises au téléphone, autorisation avec PIN et refus aboutis, alerte Discord (**Kylian**)
 - [x] Fini quand : `codex exec` et `codex exec resume` d'un fil terminal sans carte ni attente — 17/12/2026 : `PermissionRequest` émis mais déclencheur `exec` (y compris en reprise du fil terminal `01a2841e`), aucune demande ni alerte, fin en 11 s et 17 s ; Codex refuse lui-même la commande faute d'interaction
 - [ ] Fini quand : fil en revue automatique sans carte ni attente (**Kylian**)
 - [x] Option coupée ou serveur injoignable : retour immédiat à Codex — 17/12/2026 : binaire installé sur une vraie trace interactive, faux serveur local ; avec `PROJVIEW_CODEX_SHARED=0`, aucune demande (27 ms) ; avec `1`, demande tentée puis refusée par le serveur, aucune décision (28 ms)
-- [ ] Fini quand : sans réponse, retour à Codex après 10 min (**Kylian**)
+- [ ] Fini quand : sans réponse, retour à Codex après 10 min (**Kylian**) — 17/12/2026 : attente du hook close par le serveur à 18:45:40, 10 min pile après la demande (`~/test-9ter-d`, fil Desktop) ; retour de la question dans Codex à confirmer
