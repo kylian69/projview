@@ -145,7 +145,11 @@ func (s *Store) Ingest(ctx context.Context, e NewEvent) (IngestResult, error) {
 	}
 	sess.EventCount++
 
-	snap, change := sessions.Apply(sess.snapshot(), sessions.FromEvent(ev, parseTime(ts)))
+	in := sessions.FromEvent(ev, parseTime(ts))
+	if in.PermissionHeld, err = permissionHeld(ctx, tx, e.SessionID, e.Type, ev, e.ReceivedAt); err != nil {
+		return res, err
+	}
+	snap, change := sessions.Apply(sess.snapshot(), in)
 	if change.Applied {
 		sess.applySnapshot(snap)
 		switch snap.State {

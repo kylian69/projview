@@ -65,6 +65,7 @@ const EventResume = "projview:resume"
 // Input est un événement réduit aux champs utiles.
 type Input struct {
 	Codex            bool
+	PermissionHeld   bool   // Codex : une demande attend dans projview (voir transition)
 	Type             string // hook_event_name
 	TS               time.Time
 	Summary          string // résumé masqué de l'événement
@@ -125,6 +126,22 @@ func transition(s Snapshot, in Input) (Snapshot, bool) {
 	// Une session fermée ne se rouvre que par un nouveau départ ou un prompt.
 	if s.State == Closed && in.Type != "SessionStart" && in.Type != "UserPromptSubmit" {
 		return s, false
+	}
+	if in.Codex && s.State == Waiting && s.WaitingReason == ReasonPermission {
+		switch in.Type {
+		case "PreToolUse":
+			// Codex livre le PreToolUse de la commande demandée en même temps
+			// que la demande, parfois juste après.
+			if in.PermissionHeld || joinDetail(in.Tool, in.Summary) == s.WaitingDetail {
+				return s, false
+			}
+		case "PostToolUse", "PostToolUseFailure":
+			// Codex exécute d'autres commandes pendant qu'une demande attend
+			// dans projview : seule la fin de la commande demandée compte.
+			if in.PermissionHeld {
+				return s, false
+			}
+		}
 	}
 	switch in.Type {
 	case "SessionStart":

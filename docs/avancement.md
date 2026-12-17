@@ -161,4 +161,6 @@ Détail : `docs/codex.md`.
 - [x] Fini quand : sessions Codex et Claude Code simultanées et distinctes, vues du téléphone en 4G (**Kylian**) — 17/12/2026
 - [x] Fini quand : refus, autorisation avec PIN et retour au terminal après 10 min sur Codex, alerte Discord (**Kylian**) — 17/12/2026. L'autorisation arrive à Codex, mais la commande échoue dans son bac à sable (`bwrap` sur `/etc/vault-snapshot`, règle `deny` d'un chemin absent dans `~/.codex/config.toml`) ; même échec approuvée dans le terminal, à corriger côté Codex
 - [x] Fini quand : tokens cohérents après deux tours, carte fermée par `/exit` (**Kylian**) — 17/12/2026
+- [x] Bac à sable de Codex corrigé : la commande approuvée réussit, sans erreur `bwrap` — 17/12/2026
+- [x] Correctif : Codex livre le `PreToolUse` avec la demande et exécute d'autres commandes pendant l'attente ; la session reste en attente et seule la commande demandée clôt sa demande (complément de D41) — 17/12/2026
 - [ ] Vérifier une autorisation Codex avec le PIN qui aboutit, après correction du bac à sable par Codex (**Kylian**)

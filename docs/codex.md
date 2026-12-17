@@ -98,6 +98,13 @@ une commande par rejeu. Les modes sans interaction comme codex exec ne
 garantissent aucun retour au terminal. Les hooks ne créent pas de demande
 pour une action que la politique Codex autorise déjà.
 
+Codex n'est pas bloqué pendant l'attente. Le modèle peut lancer d'autres
+commandes, par exemple une vérification `test -d`. Côté projview, pour les
+sessions Codex :
+- ces commandes laissent la session « En attente » ;
+- seule la fin de la commande demandée clôt sa demande, comme une réponse
+  donnée dans le terminal.
+
 ## Recette
 
 1. Vérifier `go test -v ./server/internal/api -run TestCodexMobile` sous Linux.

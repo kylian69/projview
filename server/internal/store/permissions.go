@@ -5,9 +5,28 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 )
+
+// MaxToolInput borne l'entrée d'outil gardée pour l'affichage.
+const MaxToolInput = 8 << 10
+
+// PermissionInput rend l'entrée d'outil d'un événement telle qu'elle est
+// gardée avec une demande d'autorisation : la même forme sert à reconnaître
+// les événements Codex qui concernent cette commande.
+func PermissionInput(ev map[string]any) string {
+	input, _ := json.Marshal(ev["tool_input"])
+	if len(input) > MaxToolInput {
+		input = append(input[:MaxToolInput:MaxToolInput], []byte("…")...)
+	}
+	return string(input)
+}
+
+// IsCodexSession dit si l'identifiant est celui d'une session Codex (D41).
+func IsCodexSession(id string) bool { return strings.HasPrefix(id, "codex-") }
 
 // États d'une demande d'autorisation (D36).
 const (
@@ -192,6 +211,33 @@ func (s *Store) AnswerPermission(ctx context.Context, id, status, via string, no
 // été donnée ailleurs (boîte de dialogue de Claude Code), ou le tour est fini.
 func (s *Store) ClosePermissions(ctx context.Context, sessionID string, now time.Time) ([]Permission, error) {
 	return closeWhere(ctx, s.db, "session_id = ? AND status = ?", PermAnsweredElsewhere, now, "", sessionID, PermPending)
+}
+
+// ClosePermissionsFor clôt les demandes en attente d'une session Codex pour
+// une commande donnée : Codex exécute d'autres commandes pendant l'attente,
+// seule l'exécution de celle-ci montre que la réponse a été donnée ailleurs.
+func (s *Store) ClosePermissionsFor(ctx context.Context, sessionID, toolInput string, now time.Time) ([]Permission, error) {
+	return closeWhere(ctx, s.db, "session_id = ? AND status = ? AND tool_input = ?",
+		PermAnsweredElsewhere, now, "", sessionID, PermPending, toolInput)
+}
+
+// permissionHeld dit si un événement d'outil Codex concerne une autre commande
+// que celle d'une demande qui attend une réponse dans projview : Codex continue
+// d'exécuter des commandes pendant l'attente, la session reste en attente.
+func permissionHeld(ctx context.Context, q querier, sessionID, typ string, ev map[string]any, now time.Time) (bool, error) {
+	if !IsCodexSession(sessionID) {
+		return false, nil
+	}
+	switch typ {
+	case "PreToolUse", "PostToolUse", "PostToolUseFailure":
+	default:
+		return false, nil
+	}
+	var n int
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM permission_requests
+		WHERE session_id = ? AND status = ? AND expires_at > ? AND tool_input != ?`,
+		sessionID, PermPending, fmtTime(now), PermissionInput(ev)).Scan(&n)
+	return n > 0, err
 }
 
 // PendingPermissions renvoie les demandes en attente non expirées.

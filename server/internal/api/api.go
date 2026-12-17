@@ -241,7 +241,7 @@ func (s *Server) ingest(ctx context.Context, env hookdata.Envelope) (store.Inges
 	}
 	s.Hub.Publish("event", res.Event)
 	s.Hub.Publish("session", s.view(res.Session))
-	s.closePermissionsAfter(ctx, res.Event.SessionID, res.Event.Type)
+	s.closePermissionsAfter(ctx, res.Event.SessionID, res.Event.Type, ev)
 	if res.Event.Type == "Stop" {
 		s.checkSilentTranscript(ctx, res.Session)
 	}

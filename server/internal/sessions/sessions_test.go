@@ -229,3 +229,47 @@ func TestCodexDemarrageDiffere(t *testing.T) {
 		}
 	}
 }
+
+// Codex livre le PreToolUse de la commande demandée avec la demande, et
+// exécute d'autres commandes pendant qu'elle attend dans projview (D41).
+func TestCodexAttenteAutorisation(t *testing.T) {
+	mkdir := map[string]any{"command": "mkdir -p /tmp/x"}
+	ev := func(codex bool, typ string, input map[string]any, held bool) Input {
+		sid := "s1"
+		if codex {
+			sid = "codex-s1"
+		}
+		in := FromEvent(map[string]any{"session_id": sid, "hook_event_name": typ, "tool_name": "Bash", "tool_input": input}, t0)
+		in.PermissionHeld = held
+		return in
+	}
+	for _, codex := range []bool{true, false} {
+		waiting, _ := Apply(Snapshot{State: Working}, ev(codex, "PermissionRequest", mkdir, false))
+		if waiting.State != Waiting {
+			t.Fatalf("demande : %+v", waiting)
+		}
+		next, ch := Apply(waiting, ev(codex, "PreToolUse", mkdir, false))
+		if codex && (ch.Applied || next.State != Waiting) {
+			t.Errorf("Codex : PreToolUse de la commande demandée sort de l'attente : %+v", next)
+		}
+		if !codex && next.State != Working {
+			t.Errorf("Claude : PreToolUse ignoré : %+v", next)
+		}
+	}
+	waiting, _ := Apply(Snapshot{State: Working}, ev(true, "PermissionRequest", mkdir, false))
+	other := map[string]any{"command": "test -d /tmp/x"}
+	for _, typ := range []string{"PreToolUse", "PostToolUse", "PostToolUseFailure"} {
+		if next, _ := Apply(waiting, ev(true, typ, other, true)); next.State != Waiting {
+			t.Errorf("autre commande pendant l'attente (%s) : %+v", typ, next)
+		}
+		if next, _ := Apply(waiting, ev(true, typ, other, false)); next.State != Working {
+			t.Errorf("autre commande sans demande dans projview (%s) : %+v", typ, next)
+		}
+	}
+	if next, _ := Apply(waiting, ev(true, "PostToolUse", mkdir, false)); next.State != Working {
+		t.Errorf("fin de la commande demandée : %+v", next)
+	}
+	if next, _ := Apply(waiting, ev(false, "PostToolUse", other, true)); next.State != Working {
+		t.Errorf("Claude : %+v", next)
+	}
+}

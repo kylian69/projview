@@ -32,8 +32,6 @@ const (
 	PermissionTick = 250 * time.Millisecond
 	// maxPermissionBody borne le corps de POST /api/permissions.
 	maxPermissionBody = 256 << 10
-	// MaxToolInput borne l'entrée d'outil gardée pour l'affichage.
-	MaxToolInput = 8 << 10
 )
 
 // closingEvents clôt une demande en attente : la boîte de dialogue a été
@@ -70,17 +68,14 @@ func (s *Server) postPermission(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "session_id invalide")
 		return
 	}
-	input, _ := json.Marshal(ev["tool_input"])
-	if len(input) > MaxToolInput {
-		input = append(input[:MaxToolInput:MaxToolInput], []byte("…")...)
-	}
+	input := store.PermissionInput(ev)
 	p, closed, err := s.Store.CreatePermission(r.Context(), store.NewPermission{
 		SessionID: sid,
 		Machine:   body.Machine,
 		Cwd:       projectdata.NormPath(hookdata.Truncate(hookdata.Str(ev, "cwd"), 1024)),
 		Tool:      hookdata.Truncate(hookdata.Str(ev, "tool_name"), 128),
 		Summary:   hookdata.Summarize(ev),
-		ToolInput: string(input),
+		ToolInput: input,
 		Now:       s.Now(),
 		Wait:      wait,
 	})
@@ -264,11 +259,19 @@ func (s *Server) setRemotePermissions(w http.ResponseWriter, r *http.Request) {
 
 // closePermissionsAfter clôt les demandes d'une session quand un événement
 // montre que la boîte de dialogue a répondu ou que le tour a avancé.
-func (s *Server) closePermissionsAfter(ctx context.Context, sessionID, typ string) {
+// Pour Codex, qui exécute d'autres commandes pendant l'attente, seule la fin de
+// la commande demandée clôt sa demande (D41).
+func (s *Server) closePermissionsAfter(ctx context.Context, sessionID, typ string, ev map[string]any) {
 	if !closingEvents[typ] {
 		return
 	}
-	closed, err := s.Store.ClosePermissions(ctx, sessionID, s.Now())
+	var closed []store.Permission
+	var err error
+	if store.IsCodexSession(sessionID) && (typ == "PostToolUse" || typ == "PostToolUseFailure") {
+		closed, err = s.Store.ClosePermissionsFor(ctx, sessionID, store.PermissionInput(ev), s.Now())
+	} else {
+		closed, err = s.Store.ClosePermissions(ctx, sessionID, s.Now())
+	}
 	if err != nil {
 		s.Log.Error("clôture des autorisations", "err", err)
 		return
