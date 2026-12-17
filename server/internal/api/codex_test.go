@@ -35,7 +35,7 @@ func TestCodexMobile(t *testing.T) {
 	start := func() <-chan string {
 		ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 		cmd := exec.CommandContext(ctx, exe, "codex-hook", "--permissions")
-		cmd.Env = []string{"HOME=" + home, "PROJVIEW_MACHINE=vm", "PROJVIEW_PERMISSIONS=1", "PROJVIEW_URL=" + ts.URL, "PROJVIEW_TOKEN=" + writeTok}
+		cmd.Env = []string{"HOME=" + home, "PROJVIEW_MACHINE=vm", "PROJVIEW_PERMISSIONS=1", "PROJVIEW_CODEX_TERMINAL=1", "PROJVIEW_URL=" + ts.URL, "PROJVIEW_TOKEN=" + writeTok}
 		cmd.Stdin = strings.NewReader(string(data))
 		done := make(chan string, 1)
 		go func() {

@@ -45,7 +45,9 @@ séparé.
 ### Démarrer et fermer une session
 
 Depuis le dossier du projet sur la VM, lancer `projview codex` (équivalent à
-`codex --no-daemon`). Pour reprendre une session, utiliser
+`codex --no-daemon`, plus la variable qui autorise les réponses depuis le
+téléphone). Cette sous-commande remplace l'ancienne forme `projview DOSSIER`
+pour un dossier nommé `codex` : utiliser alors `projview ./codex`. Pour reprendre une session, utiliser
 `projview codex resume`. Un lanceur SSH Windows peut terminer sa commande
 distante par `exec projview codex` après installation du nouveau client.
 
@@ -79,6 +81,13 @@ Relire la commande en entier. Confirmer le refus ou saisir le PIN pour autoriser
 la demande courante. Une demande remplacée nécessite une nouvelle sélection.
 Les commandes trop longues, à caractères de contrôle ambigus ou modifiées par
 le masquage, les demandes MCP et les modifications par patch restent locales.
+
+Seules les sessions lancées par `projview codex` proposent leurs demandes au
+téléphone : le lanceur pose `PROJVIEW_CODEX_TERMINAL=1`, que les hooks de ce
+terminal héritent. Les fils du serveur Codex partagé (app ChatGPT sur iPhone ou
+Desktop, `codex` seul, `codex exec`) n'ont pas cette variable : ils restent
+suivis dans projview, mais leurs demandes vont directement à Codex, sans
+l'attente de 10 minutes (D41).
 
 Le hook PermissionRequest de Codex s'exécute avant la confirmation interactive.
 Il attend la réponse jusqu'à 600 secondes. Si la demande est désactivée, si

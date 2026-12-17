@@ -119,3 +119,29 @@ func TestTraceLocale(t *testing.T) {
 		t.Fatal("lien externe accepté")
 	}
 }
+
+// Sans le lanceur `projview codex`, la demande reste à Codex (serveur partagé).
+func TestServeurPartage(t *testing.T) {
+	dir := t.TempDir()
+	paths := make(chan string, 4)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths <- r.URL.Path
+		_, _ = io.WriteString(w, "{}")
+	}))
+	defer srv.Close()
+	data, _ := json.Marshal(map[string]any{"cwd": dir, "session_id": "abc", "hook_event_name": "PermissionRequest",
+		"tool_name": "Bash", "tool_input": map[string]string{"command": "ls"}})
+	o := hook.Options{Cfg: config.Config{Machine: "test", Token: "test", URL: srv.URL, Permissions: true},
+		Queue: queue.New(filepath.Join(dir, "queue")), Getenv: func(string) string { return "" }}
+	var out bytes.Buffer
+	Run(bytes.NewReader(data), &out, o, true)
+	close(paths)
+	for p := range paths {
+		if p != "/api/events/batch" {
+			t.Fatalf("demande distante hors du lanceur : %s", p)
+		}
+	}
+	if out.Len() != 0 {
+		t.Fatal("décision inattendue")
+	}
+}

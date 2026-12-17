@@ -21,6 +21,11 @@ import (
 
 var validID = regexp.MustCompile("^[a-zA-Z0-9_-]{1,122}$")
 
+// TerminalEnv est posée par `projview codex` pour son seul processus Codex.
+// Les hooks hérités du serveur Codex partagé (fils de l'app ChatGPT, codex
+// exec) ne l'ont pas : leurs demandes restent à Codex, sans attente de 10 min.
+const TerminalEnv = "PROJVIEW_CODEX_TERMINAL"
+
 // Run envoie d'abord l'événement pour que la session existe avant la demande.
 // La permission ne transite jamais par la file de rejeu.
 func Run(in io.Reader, out io.Writer, o hook.Options, remote bool) {
@@ -50,6 +55,11 @@ func Run(in io.Reader, out io.Writer, o hook.Options, remote bool) {
 			dst[k] = v
 		}
 	}
+	getenv := o.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	remote = remote && getenv(TerminalEnv) == "1"
 	ask := false
 	switch name {
 	case "SessionStart":

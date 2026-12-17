@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"syscall"
+
+	"github.com/kylian69/projview/client/internal/codex"
 )
 
 // detach sépare le processus de la session Claude Code : nouveau groupe de
@@ -26,6 +28,8 @@ func launchCodex(args []string) error {
 		return exec.ErrDot
 	}
 	// Le nom est fixé par le client, les arguments viennent directement du terminal.
-	// Aucun shell ni paramètre fourni par le serveur ou par un hook.
-	return syscall.Exec(path, append([]string{"codex", "--no-daemon"}, args...), os.Environ()) //nolint:gosec // G204 : exec du seul binaire codex résolu ci-dessus.
+	// Aucun shell ni paramètre fourni par le serveur ou par un hook. La variable
+	// réserve les autorisations à distance aux terminaux lancés ainsi.
+	env := append(os.Environ(), codex.TerminalEnv+"=1")
+	return syscall.Exec(path, append([]string{"codex", "--no-daemon"}, args...), env) //nolint:gosec // G204 : exec du seul binaire codex résolu ci-dessus.
 }
