@@ -366,7 +366,10 @@ Preuve de concept sur le MacBook et l'iPhone de Kylian, avec le compte Apple gra
 
 - Signature et installation de l'application et de son extension. Vérifier si l'extension compte dans la limite de 3 applications par appareil.
 - Widgets et Live Activities locales.
-- Dynamic Island, selon le modèle de l'iPhone.
+- Dynamic Island sur l'iPhone Duo de Kylian (iPhone pliant, iOS 27.3).
+  - Sur l'écran extérieur, Apple la place dans une bande verticale sur le côté, qui s'agrandit pour les Live Activities. Sa présence sur l'écran intérieur n'est pas documentée.
+  - Il faut essayer les affichages minimal, compact et étendu sur les deux écrans. Il faut aussi essayer les widgets plié et déplié, et la carte sur l'écran verrouillé.
+  - L'application doit suivre la mise en page d'Apple : largeur compacte sur l'écran extérieur, largeur normale sur l'écran intérieur. Device Hub, dans Xcode, permet d'essayer les différentes positions.
 - Partage de données entre l'application et l'extension (App Group, trousseau partagé).
 - Authentification derrière Cloudflare Access, sans affaiblir la protection. Pistes à comparer, à trancher avec Kylian :
   - jeton de service Access réservé à l'API de résumé, avec une application Access propre à ce chemin et une politique « Service Auth » ;
