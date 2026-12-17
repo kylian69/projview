@@ -183,6 +183,36 @@ Détail : `docs/codex.md`.
 - [x] Option coupée ou serveur injoignable : retour immédiat à Codex — 17/12/2026 : binaire installé sur une vraie trace interactive, faux serveur local ; avec `PROJVIEW_CODEX_SHARED=0`, aucune demande (27 ms) ; avec `1`, demande tentée puis refusée par le serveur, aucune décision (28 ms)
 - [x] Fini quand : sans réponse, retour à Codex après 10 min — 17/12/2026 : fil Desktop (`~/test-9ter-d`), attente du hook close par le serveur à 18:45:40, 10 min pile après la demande ; la question réapparaît dans Codex Desktop (« Refuser » / « Autoriser une fois »), constaté par Kylian
 
+## Phase 10 — Application web installable (PWA) et confort (D42)
+
+Détail : `PLAN.md` et `docs/revue-2026-12-16.md` (F1 à F5). Plan complété le 17/12/2026, pas commencée.
+
+- [ ] Points à vérifier en début de phase : badge sans push silencieux, session Cloudflare Access dans la PWA, `tag`, Web Push déclaratif ou service worker
+- [ ] Installation : manifeste, icônes, plein écran
+- [ ] Web Push : service worker, clés VAPID, abonnements par appareil, envoi depuis les alertes (Claude Code et Codex)
+- [ ] Badge du nombre d'actions en attente
+- [ ] Ouverture directe de la session ou de la demande, PIN maintenu
+- [ ] Réglages par appareil et par type d'événement, notification d'essai
+- [ ] Pas de doublons, rien de sensible sur l'écran verrouillé
+- [ ] Fichiers modifiés par session, commits rattachés aux sessions
+- [ ] Résumé quotidien sur Discord
+- [ ] Page Projet sur deux colonnes, fil d'événements compact
+- [ ] Fini quand : iPhone verrouillé qui vibre pour une demande Claude Code puis Codex, sans commande affichée, demande ouverte, PIN demandé (**Kylian**)
+- [ ] Fini quand : plein écran, badge juste, réglages par appareil respectés, une seule notification par attente (**Kylian**)
+- [ ] Fini quand : résumé du matin sur Discord, fichiers et commits d'une session
+
+## Phase 11 — Application compagnon iOS native gratuite (D42)
+
+Détail : `PLAN.md`. Ajoutée le 17/12/2026, pas commencée. Compte Apple gratuit uniquement, décision définitive.
+
+- [ ] 11.1 Étude de faisabilité sur le MacBook et l'iPhone (rapport `docs/ios.md`, choix de l'authentification par Kylian)
+- [ ] 11.2 Widgets de l'écran d'accueil et de l'écran verrouillé sur les données réelles
+- [ ] 11.3 Live Activities locales et Dynamic Island
+- [ ] 11.4 Installation, réinstallation en Wi-Fi, renouvellement manuel documenté
+- [ ] 11.4 Renouvellement automatique (`launchd`, `xcodebuild`, `devicectl`) essayé sur une échéance réelle, ou non-faisabilité expliquée
+- [ ] Fini quand : limites de rafraîchissement identifiées et écrites
+- [ ] Fini quand : application native expirée, la PWA et ses notifications marchent comme avant
+
 ## Améliorations hors phase
 
 - [x] Curseur placé dans le champ du PIN au tap sur « Autoriser », et replacé après un PIN refusé (demande de Kylian) : essai au format téléphone sur un serveur local (focus sur le champ numérique, mauvais PIN puis bon PIN, décision `allow` reçue par le hook), 88 tests web, CI verte ; déployé `sha-33f0d31` — 17/12/2026

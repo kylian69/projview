@@ -347,3 +347,50 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Complément du 17/12/2026 (recette de la phase 9 ter) :
   - Codex CLI 0.178.0 fait passer le `codex` d'un terminal classique par le démon partagé. Sa trace porte alors `source: vscode` et non `cli`. Le déclencheur `user` est donc admis pour les deux sources. Les autres conditions sont inchangées : tour racine, dernier contexte en revue `user`, `exec` refusé, y compris pour `codex exec resume`.
   - Une demande dont le dernier contexte désigne explicitement un autre approbateur (`auto_review`) n'est pas transmise au serveur. Le hook sort avec le code 0 sans rien décider. La session ne passe pas « en attente » et aucune alerte Discord ne part. Cela vaut avec ou sans l'option. Si le contexte ou le champ manque, ou si la trace est illisible, l'événement est envoyé comme avant : une alerte de trop vaut mieux qu'une demande manquée.
+
+## 2026-12-17 — Orientation mobile
+
+### D42 — iPhone : PWA principale et application compagnon native gratuite
+
+- Contexte : Kylian veut l'expérience iPhone la plus complète possible, entièrement gratuite. Il ne veut ni abonnement Apple Developer, ni App Store, ni application tierce (AltStore, Home Assistant…). L'orientation a été arrêtée avec Codex le 17/12/2026. La décision de ne jamais recourir à un compte Apple payant est définitive.
+- Décision :
+  - **PWA (phase 10)** : l'application principale pour consulter et administrer projview.
+    - Installée sur l'écran d'accueil, en plein écran, avec son icône.
+    - Notifications Web Push, application fermée et iPhone verrouillé. Web Push ne demande pas de compte développeur Apple.
+    - Badge du nombre d'actions en attente, ouverture directe de la session ou de la demande, PIN maintenu (D40).
+    - Réglages par appareil et par type d'événement. Claude Code et Codex sont traités de la même façon.
+    - Pas de doublons, et rien de sensible sur l'écran verrouillé.
+  - **Application compagnon native (phase 11)** : Swift et SwiftUI, avec une extension WidgetKit qui porte aussi les Live Activities.
+    - Elle est installée depuis Xcode sur le MacBook avec le compte Apple gratuit (Personal Team) et ne reproduit pas l'interface web.
+    - Elle lit une API de résumé, en lecture seule, avec un secret propre à l'appareil, révocable et gardé dans le trousseau.
+    - Live Activities lancées et mises à jour localement seulement.
+  - Serveur Go, SQLite et interface Svelte inchangés dans leur principe. Aucune protection affaiblie, et Cloudflare Access reste devant tout (D34).
+- Vérifié dans la documentation officielle le 17/12/2026 :
+  - Web Push (WebKit) :
+    - iOS 16.4 ou plus, application ajoutée à l'écran d'accueil, permission demandée après un geste de l'utilisateur ;
+    - API Badging disponible, y compris pendant le traitement d'un push ;
+    - aucun push silencieux : un push sans notification affichée fait révoquer l'abonnement ;
+    - serveurs `*.push.apple.com` ; Declarative Web Push à partir d'iOS 18.4 (`app_badge`, `navigate`).
+  - Compte gratuit (Apple) :
+    - profils valables 7 jours ;
+    - 3 applications par appareil ;
+    - 10 identifiants d'application et 3 appareils par 7 jours ;
+    - capacités disponibles : App Groups, partage du trousseau et modes d'arrière-plan ;
+    - capacités indisponibles : notifications push, notifications urgentes et domaines associés.
+  - WidgetKit : 40 à 70 actualisations par jour (toutes les 15 à 60 min). Les actualisations ne comptent pas quand l'application est au premier plan ou qu'un bouton du widget lance une App Intent. Les dates et chronomètres avancent sans actualisation, et les requêtes réseau passent par une `URLSession` en arrière-plan.
+  - ActivityKit :
+    - lancement en principe au premier plan, ou par une App Intent ;
+    - 8 h d'activité, puis 4 h sur l'écran verrouillé ;
+    - données limitées à 4 Ko, `staleDate` ;
+    - pas de réseau dans l'activité ;
+    - mise à jour à distance seulement par APNs, donc impossible avec un compte gratuit.
+  - `devicectl` : installation par `device install app`, appareil déverrouillé exigé. L'association sans fil demande iOS 27 ou plus, sinon une première association par câble.
+  - Cloudflare Access : un client hors navigateur passe avec un jeton de service (`CF-Access-Client-Id`, `CF-Access-Client-Secret`) et une politique « Service Auth ».
+- Incohérences relevées et traitées dans le plan :
+  - le badge ne peut pas baisser en arrière-plan sans notification affichée. Il se corrige à la notification suivante ou à l'ouverture ;
+  - les Live Activities ne sont pas en temps réel quand l'application est suspendue ;
+  - un widget ou une activité ouvre l'application native, pas la PWA, puisqu'il n'y a pas de liens universels ;
+  - le renouvellement automatique bute sur un iPhone verrouillé ;
+  - l'authentification de l'application native derrière Access reste à choisir en 11.1 avec Kylian ;
+  - la session Access de 24 h dans la PWA reste à vérifier, et elle n'est pas allongée sans accord.
+- Raisons : le Web Push gratuit couvre les alertes distantes, ce qu'une application native gratuite ne peut pas faire sans APNs. L'application native apporte ce que le web n'a pas (widgets, Live Activities, Dynamic Island) sans dupliquer l'interface. Si sa signature expire, la PWA ne perd rien.

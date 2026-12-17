@@ -19,6 +19,8 @@ Contraintes :
 
 Depuis le 17/12/2026, les sessions de Codex CLI sont suivies de la même façon (phase 9 bis, D41).
 
+Sur iPhone (orientation du 17/12/2026, D42) : l'application web installable (PWA, phase 10) reste l'application principale, avec les notifications push. Une application compagnon native légère (widgets, Live Activities, phase 11) la complète. Le tout est gratuit : ni abonnement Apple Developer, ni App Store, ni application tierce. Aucune phase ne reposera sur un compte Apple payant.
+
 Hors périmètre : les conversations de l'app Claude (web, mobile, desktop) qui ne passent pas par Claude Code. Elles ne sont pas accessibles en local.
 
 ## 2. D'où viennent les données
@@ -71,6 +73,9 @@ Points de vigilance :
    - `projview install` : installe hooks et barre d'état dans `~/.claude/settings.json`, avec sauvegarde du fichier et fusion propre (ne jamais écraser une configuration existante).
    - `projview analyse` : lance l'interprétation par `claude -p`.
    - `projview status` : santé de la file d'attente et de la connexion au serveur.
+5. **projview sur iPhone** (D42) :
+   - la PWA, c'est-à-dire l'interface web ajoutée à l'écran d'accueil, avec un service worker pour les notifications Web Push (phase 10) ;
+   - une application compagnon native, en Swift et SwiftUI, avec une extension WidgetKit qui porte aussi les Live Activities (phase 11). Elle est installée depuis Xcode sur le MacBook avec un compte Apple gratuit, et elle ne lit qu'une API de résumé, en lecture seule.
 
 ### Identité d'un projet
 
@@ -125,6 +130,7 @@ Points de vigilance :
 - Liste de dossiers exclus (`~/.config/projview/exclude`) : aucune donnée envoyée pour les sessions lancées dessous.
 - Pas de contenu complet de fichiers dans la base : chemins, résumés et diffs tronqués seulement.
 - Rétention : événements détaillés 30 jours, agrégats conservés.
+- iPhone (D42) : les notifications push ne portent ni commande ni contenu sensible, et le PIN reste exigé pour autoriser (D40). L'application native n'a qu'un accès en lecture seule à une API de résumé. Son secret est gardé dans le trousseau de l'iPhone, révocable, jamais dans le code. Aucune protection n'est affaiblie pour l'intégration iOS. Toute nouvelle voie d'accès par Cloudflare Access se décide avec Kylian.
 
 ## 4. Phases
 
@@ -279,16 +285,165 @@ Ajoutée le 17/12/2026 à la demande de Kylian, avant la phase 10. Codé par Cod
 
 Fini quand : en réel, une demande du terminal `codex`, d'un fil iPhone et d'un fil Desktop arrive au téléphone et aboutit (autorisation avec PIN, refus) ; en revue automatique et avec `codex exec` (y compris une reprise), aucune carte ni attente ; sans réponse, retour à Codex après 10 min ; option coupée, retour immédiat à Codex.
 
-### Phase 10 — Application installable et confort
+### Phase 10 — Application web installable (PWA) et confort
 
-Ajoutée le 16/12/2026 à la demande de Kylian. Détail : `docs/revue-2026-12-16.md`.
+Ajoutée le 16/12/2026 à la demande de Kylian, complétée le 17/12/2026 (D42). Détail : `docs/revue-2026-12-16.md` (F1 à F5). La PWA reste l'application principale pour consulter et administrer projview sur l'iPhone.
 
-- projview installable sur le téléphone, notifications push (attente d'action, fin de tour, limite).
-- Fichiers modifiés par session, commits rattachés aux sessions.
-- Résumé quotidien sur Discord.
-- Page Projet sur deux colonnes au bureau, fil d'événements plus compact.
+- **Installation**
+  - Ajout à l'écran d'accueil de l'iPhone. Web Push sur iOS exige iOS 16.4 ou plus et l'application ajoutée à l'écran d'accueil ; à expliquer dans les Réglages.
+  - Manifeste (`display: standalone`, nom, `id` stable, thème) : plein écran, sans l'interface de Safari.
+  - Icône personnalisée projview : `apple-touch-icon`, 192 et 512 px, favicon.
+- **Notifications Web Push**
+  - Elles arrivent application fermée et iPhone verrouillé, et restent dans le centre de notifications.
+  - Service worker minimal, sans mode hors ligne. Clés VAPID dans Vault. Abonnements gardés par le serveur (`push_subscriptions`), un par appareil, révocables.
+  - Envoi depuis le module d'alertes, avec les motifs et les délais de Discord (D19).
+  - Claude Code et Codex sont traités de la même façon. Codex n'a pas de coût (D41).
+  - Discord reste en place, et devient désactivable si le push suffit.
+- **Badge** : nombre d'actions en attente (sessions qui attendent, demandes d'autorisation ouvertes) sur l'icône, par l'API Badging. Il est mis à jour à chaque notification et à chaque ouverture de l'application. Limite d'iOS : voir « Points à vérifier ».
+- **Ouverture directe** : toucher une notification ouvre la page de la session ou de la demande d'autorisation concernée. Le PIN reste demandé pour autoriser (D40), et une notification ne peut pas autoriser.
+- **Réglages par appareil et par type d'événement** : attente d'action, demande d'autorisation, fin de tour, limite atteinte, reprise lancée, erreur, contexte au-delà du seuil. Les heures de silence sont reprises des sons (phase 3 bis). Un bouton envoie une notification d'essai.
+- **Doublons**
+  - Une notification par épisode et par appareil, comme Discord (D19).
+  - Une notification remplace la précédente de la même session (`tag`), si iOS le permet.
+  - Les notifications d'une attente close (réponse donnée ailleurs) sont retirées à l'ouverture de l'application ou à la notification suivante.
+- **Écran verrouillé**
+  - Jamais de commande, de prompt, de chemin ni de contenu masqué dans la notification. Elle donne le projet, l'agent et le type d'événement, ou un texte neutre selon le réglage de l'appareil (« projview : une action attend »).
+  - Le contenu chiffré de Web Push n'est lu que par l'appareil.
+- **Confort** (inchangé)
+  - Fichiers modifiés par session, commits rattachés aux sessions.
+  - Résumé quotidien sur Discord.
+  - Page Projet sur deux colonnes au bureau, fil d'événements plus compact.
 
-Fini quand : une demande d'autorisation fait vibrer l'iPhone verrouillé et ouvre la demande ; le résumé du matin arrive sur Discord ; une session affiche ses fichiers et ses commits.
+Points à vérifier en début de phase (D42) :
+
+- **Badge** : iOS interdit les push silencieux, et chaque push doit afficher une notification, sinon l'abonnement est révoqué. Le badge ne peut donc pas descendre en arrière-plan quand une attente est réglée ailleurs. Il se corrige à la notification suivante ou à l'ouverture de l'application.
+- **Cloudflare Access dans la PWA** : la session Access dure 24 h (D34). Il faut vérifier si l'application de l'écran d'accueil garde ses cookies à part de Safari, et ce qui se passe quand une notification ouvre l'application alors que la session Access a expiré : connexion dans l'application, ou départ vers Safari. Ne rien allonger ni contourner sans l'accord de Kylian.
+- **Remplacement par `tag`** : non documenté par WebKit pour iOS, à essayer.
+- **Déclaratif ou service worker** : Declarative Web Push (iOS 18.4 et plus) porte le badge (`app_badge`) et l'adresse à ouvrir (`navigate`) sans JavaScript. Le service worker reste nécessaire pour les anciennes versions ; on choisit l'un ou l'autre au plan détaillé.
+
+Fini quand :
+
+- une demande d'autorisation, Claude Code puis Codex, fait vibrer l'iPhone verrouillé. La notification n'affiche aucune commande. La toucher ouvre la demande, et l'autorisation demande le PIN ;
+- l'application s'ouvre en plein écran depuis son icône, et son badge donne le nombre d'actions en attente ;
+- un type d'événement coupé sur un appareil n'y arrive plus, mais arrive encore sur un autre ;
+- une même attente ne produit qu'une notification par appareil ;
+- le résumé du matin arrive sur Discord ;
+- une session affiche ses fichiers et ses commits.
+
+### Phase 11 — Application compagnon iOS native gratuite
+
+Ajoutée le 17/12/2026 à la demande de Kylian (D42).
+
+- Application native légère, en Swift et SwiftUI, avec WidgetKit et ActivityKit. Elle complète la PWA sans la reproduire : un résumé, des widgets, des Live Activities, une page minimale pour une session.
+- Elle réutilise le serveur projview existant (Go, SQLite, Svelte inchangés). Une API légère en lecture seule (`GET /api/mobile/summary`, nom à fixer) donne le résumé, qui doit rester sous 4 Ko pour les Live Activities. Le secret de l'application est propre à l'appareil et révocable depuis projview.
+- Compte Apple gratuit (Personal Team), sans abonnement Apple Developer, sans App Store, sans AltStore, sans Home Assistant ni autre application tierce, sans coût obligatoire. Aucune phase ne reposera sur un compte payant : la décision est définitive.
+- Si la signature expire, seule l'application native s'arrête. La PWA, les notifications et le serveur n'en dépendent pas.
+
+Limites connues, d'après la documentation Apple (17/12/2026) :
+
+- **Compte gratuit**
+  - Profils d'approvisionnement valables 7 jours ; il faut recompiler et réinstaller ensuite.
+  - 3 applications au plus par appareil, 10 identifiants d'application et 3 appareils par période de 7 jours.
+  - Capacités disponibles : App Groups, partage du trousseau et modes d'arrière-plan.
+  - Capacités indisponibles : notifications push (APNs), notifications urgentes (« Time Sensitive ») et domaines associés (pas de liens universels).
+- **Pas d'APNs**
+  - Les Live Activities ne se pilotent pas à distance. Elles ne se mettent à jour que si l'application tourne, au premier plan ou pendant un temps d'arrière-plan accordé par iOS, sans garantie.
+  - Pas de temps réel quand l'application est suspendue : les alertes distantes restent l'affaire de la PWA.
+- **Widgets**
+  - De 40 à 70 actualisations par jour et par widget, soit une toutes les 15 à 60 min, à la discrétion d'iOS.
+  - Une actualisation ne compte pas dans ce budget quand l'application est au premier plan ou quand un bouton du widget lance une App Intent.
+  - Chronomètres et comptes à rebours (`Text(timerInterval:)`, `ProgressView(timerInterval:)`) avancent sans actualisation.
+- **Live Activities**
+  - 8 h d'activité au plus, puis 4 h sur l'écran verrouillé.
+  - Lancement en principe depuis l'application au premier plan, ou par une App Intent (`LiveActivityIntent`).
+  - Pas d'accès réseau depuis l'activité.
+  - `staleDate` signale des données périmées.
+- **Dynamic Island** : seulement sur un iPhone qui en a une.
+
+#### 11.1 — Étude de faisabilité
+
+Preuve de concept sur le MacBook et l'iPhone de Kylian, avec le compte Apple gratuit, avant tout développement complet. Toute incompatibilité est signalée avant de poursuivre.
+
+- Signature et installation de l'application et de son extension. Vérifier si l'extension compte dans la limite de 3 applications par appareil.
+- Widgets et Live Activities locales.
+- Dynamic Island sur l'iPhone Duo de Kylian (iPhone pliant, iOS 27.3).
+  - Sur l'écran extérieur, Apple la place dans une bande verticale sur le côté, qui s'agrandit pour les Live Activities. Sa présence sur l'écran intérieur n'est pas documentée.
+  - Il faut essayer les affichages minimal, compact et étendu sur les deux écrans. Il faut aussi essayer les widgets plié et déplié, et la carte sur l'écran verrouillé.
+  - L'application doit suivre la mise en page d'Apple : largeur compacte sur l'écran extérieur, largeur normale sur l'écran intérieur. Device Hub, dans Xcode, permet d'essayer les différentes positions.
+- Partage de données entre l'application et l'extension (App Group, trousseau partagé).
+- Authentification derrière Cloudflare Access, sans affaiblir la protection. Pistes à comparer, à trancher avec Kylian :
+  - jeton de service Access réservé à l'API de résumé, avec une application Access propre à ce chemin et une politique « Service Auth » ;
+  - accès limité au réseau local ;
+  - connexion Access par le navigateur intégré (`ASWebAuthenticationSession`), session de 24 h.
+- Actualisation en arrière-plan : `BGAppRefreshTask`, requêtes réseau du widget (`URLSession` en arrière-plan), fréquence réellement observée sur quelques jours.
+- Ouverture depuis un widget ou une activité. Les liens universels étant indisponibles, un toucher ouvre l'application native (schéma d'URL propre), pas la PWA. On mesure ce que vaut la page minimale de l'application, ou l'ouverture dans Safari, qui garde des cookies à part.
+- Limites réelles du compte gratuit, relevées et notées.
+
+Fini quand : un rapport dans `docs/ios.md` dit, point par point, ce qui marche, ce qui ne marche pas et ce qui change dans 11.2 à 11.4, et Kylian a choisi la méthode d'authentification.
+
+#### 11.2 — Widgets personnalisés
+
+- Écran d'accueil : petit, moyen et grand. Écran verrouillé : rectangulaire, circulaire et en ligne, selon les possibilités d'iOS.
+- Contenu :
+  - sessions actives, sessions qui demandent une intervention ;
+  - distinction entre Claude Code et Codex ;
+  - projet et état de la session ;
+  - jauge de contexte ;
+  - tokens et coût quand ils sont connus (pas de coût pour Codex) ;
+  - temps écoulé, compte à rebours avant la reprise après une limite (D32) ;
+  - date de dernière actualisation.
+- Choix des projets ou des sessions suivis (configuration du widget par App Intent), sessions épinglées (D29).
+- Actualisation manuelle par un bouton du widget, qui ne consomme pas le budget.
+- Couleurs et affichage personnalisables dans les limites d'iOS. L'écran verrouillé est rendu en monochrome, et l'utilisateur peut teinter l'écran d'accueil.
+- Données lues périodiquement auprès du serveur, dans les limites de rafraîchissement d'iOS.
+
+Fini quand : les widgets de chaque format affichent les données réelles de projview, et leur fréquence d'actualisation observée est notée.
+
+#### 11.3 — Live Activities et Dynamic Island
+
+- Lancées localement depuis l'application native : carte sur l'écran verrouillé, Dynamic Island en affichage minimal, compact et étendu.
+- Suivi d'une session ou vue globale des sessions : état, projet, agent, jauge de contexte, durée.
+- Chronomètre et compte à rebours calculés par iOS, sans actualisation.
+- Données potentiellement périmées signalées clairement (`staleDate`, heure de la dernière donnée).
+- Actualisation quand l'application est active ou quand iOS accorde un temps d'arrière-plan. Aucune promesse de temps réel application suspendue : la PWA assure les alertes distantes.
+- Accès à la session depuis l'activité, dans les limites de navigation d'iOS (voir 11.1).
+- Relance au-delà de 8 h, à décider en 11.1.
+
+Fini quand : une Live Activity locale suit une session réelle sur l'écran verrouillé et dans la Dynamic Island (appareil compatible), et l'indication de données périmées apparaît quand l'application est suspendue.
+
+#### 11.4 — Installation et renouvellement depuis le MacBook
+
+- Installation par Xcode avec le compte Apple gratuit, sans App Store. Documentation dans `docs/ios.md` :
+  - première installation ;
+  - activation du mode développeur sur l'iPhone (Réglages, Confidentialité et sécurité) ;
+  - confiance dans le certificat ;
+  - association initiale avec le MacBook ;
+  - installation et réinstallation en Wi-Fi, sans câble ;
+  - renouvellement manuel de la signature tous les 7 jours.
+- D'après Apple, l'association sans fil demande iOS 27 ou plus. Sinon, il faut une première association par câble, puis le Wi-Fi sur le même réseau suffit.
+- Étude d'une automatisation gratuite, avec les seuls outils d'Apple (optionnelle, à valider en conditions réelles) :
+  - `launchd` (agent utilisateur) lance une vérification quotidienne ;
+  - l'expiration est lue dans le profil embarqué du dernier build ;
+  - sous 48 h de l'expiration, `xcodebuild` recompile et signe, puis `xcrun devicectl device install app` installe l'application ;
+  - si l'iPhone est injoignable ou verrouillé (Apple demande un appareil déverrouillé pour `devicectl`), une nouvelle tentative a lieu plus tard ;
+  - une notification signale le succès ou l'échec : notification macOS, et si possible un événement projview, qui part en Web Push vers l'iPhone.
+- Points d'attention :
+  - le Mac doit être allumé et la session ouverte ;
+  - `xcodebuild` doit pouvoir signer sans interface (compte dans Xcode, trousseau déverrouillé) ;
+  - l'iPhone est souvent verrouillé la nuit.
+- Si l'automatisation n'est pas fiable, le renouvellement manuel hebdomadaire suffit.
+
+Fini quand : la réinstallation en Wi-Fi est faite. Le renouvellement automatique a été essayé sur au moins une échéance réelle et documenté, ou bien sa non-faisabilité est expliquée.
+
+Fini quand (phase 11) :
+
+- l'application native est installée gratuitement sur l'iPhone de Kylian ;
+- les widgets affichent les données réelles de projview ;
+- les Live Activities locales et la Dynamic Island fonctionnent sur un appareil compatible ;
+- les limites de rafraîchissement sont identifiées et écrites ;
+- la réinstallation en Wi-Fi est validée ;
+- le renouvellement automatique est testé et documenté, ou sa non-faisabilité est expliquée ;
+- application native expirée ou supprimée, la PWA et ses notifications marchent comme avant.
 
 ## 5. Décisions
 
@@ -337,6 +492,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D39 | Historique | `history_items` et index FTS5 (accents indifférents) remplis à l'ingestion, gardés après la purge des événements ; `GET /api/history`, syntaxe de recherche neutralisée, extraits sans HTML |
 | D40 | PIN et connexion révocable | PIN de 6 chiffres exigé pour autoriser depuis l'interface (empreinte PBKDF2 dans Vault et `.env`, blocage 15 min après 5 erreurs, refus sans PIN) ; connexion de l'interface révocable (`ui_sessions`), l'ancien cookie fixe n'est plus accepté |
 | D41 | Codex | hooks Codex CLI (`projview codex-hook`, Linux) vers le même serveur, sessions `codex-…`, tokens de la trace locale sans coût ; autorisations Bash à distance réservées aux terminaux `projview codex` |
+| D42 | iPhone | PWA principale avec Web Push (phase 10) ; application compagnon native gratuite, widgets et Live Activities locales, compte Apple gratuit, installée depuis Xcode (phase 11) ; jamais de compte Apple payant, d'App Store ni d'application tierce |
 
 ## 6. Risques
 
@@ -344,3 +500,6 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 - Fuite de secrets ou de code du travail → masquage, dossiers exclus, pas de contenu complet.
 - Bruit d'alertes → une alerte par changement d'état, réglages par type.
 - Coût de l'analyse par `claude -p` → déclenchement manuel par défaut, limité à une par jour et par projet en automatique.
+- iPhone (D42) :
+  - la signature de l'application native expire tous les 7 jours, ce qui la rend inutilisable jusqu'à la réinstallation. La PWA n'en dépend pas, et il y a une procédure manuelle, plus une automatisation éventuelle ;
+  - Apple peut changer les règles du compte gratuit ou de Web Push. On s'appuie sur la documentation officielle, revue à chaque phase.
