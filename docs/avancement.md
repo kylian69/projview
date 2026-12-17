@@ -147,7 +147,7 @@ Détail des tâches : `docs/revue-2026-12-16.md`.
 - [ ] Documentation de la restauration depuis le PBS, essai de restauration, agent invité QEMU vérifié
 - [ ] Fini quand : les formats listés dans la revue sont masqués, y compris dans l'historique déjà en base
 - [x] Fini quand : une autorisation sans PIN ou avec un mauvais PIN est refusée — 17/12/2026, mauvais PIN refusé au téléphone pendant la recette Codex, autorisations Claude et Codex avec le bon PIN
-- [ ] Fini quand : aucune violation CSP sur les pages
+- [x] Fini quand : aucune violation CSP sur les pages — 17/12/2026 : production `sha-9a73267` parcourue au format téléphone dans un navigateur sans interface (connexion, accueil, statistiques 7 j et 12 mois en clair et en sombre, historique et recherche, réglages, projet, session Claude, session Codex), en-tête CSP présent, 0 violation ; les sons (`blob:`) ne sont pas joués pendant ce parcours
 - [ ] Fini quand : un déploiement avec une migration qui échoue revient seul à l'image précédente
 
 ## Phase 9 bis — Suivi de Codex (D41)
@@ -172,5 +172,7 @@ Détail : `docs/codex.md`.
 - [x] Option `PROJVIEW_CODEX_SHARED` codée par Codex (`25eba3c`) ; revue : les demandes réglées par la revue automatique de Codex auraient attendu le téléphone, corrigé par Codex (`472e466`) ; relu, rejoué sur les traces réelles de la .27, `make check` vert, fusionné — 17/12/2026
 - [x] Client installé sur la .27 (`v0.6.0-31-g4664e81`) et `PROJVIEW_CODEX_SHARED=1` ajouté à `~/.config/projview/env` (sauvegarde horodatée) ; serveur inchangé, pas de déploiement — 17/12/2026
 - [ ] Fini quand : demandes du terminal `codex`, d'un fil iPhone et d'un fil Desktop transmises au téléphone, autorisation avec PIN et refus aboutis, alerte Discord (**Kylian**)
-- [ ] Fini quand : fil en revue automatique, `codex exec` et `codex exec resume` d'un fil terminal sans carte ni attente (déclencheur de la reprise relevé)
-- [ ] Fini quand : sans réponse, retour à Codex après 10 min ; option coupée, retour immédiat
+- [x] Fini quand : `codex exec` et `codex exec resume` d'un fil terminal sans carte ni attente — 17/12/2026 : `PermissionRequest` émis mais déclencheur `exec` (y compris en reprise du fil terminal `01a2841e`), aucune demande ni alerte, fin en 11 s et 17 s ; Codex refuse lui-même la commande faute d'interaction
+- [ ] Fini quand : fil en revue automatique sans carte ni attente (**Kylian**)
+- [x] Option coupée ou serveur injoignable : retour immédiat à Codex — 17/12/2026 : binaire installé sur une vraie trace interactive, faux serveur local ; avec `PROJVIEW_CODEX_SHARED=0`, aucune demande (27 ms) ; avec `1`, demande tentée puis refusée par le serveur, aucune décision (28 ms)
+- [ ] Fini quand : sans réponse, retour à Codex après 10 min (**Kylian**)
