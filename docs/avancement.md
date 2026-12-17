@@ -146,7 +146,7 @@ Détail des tâches : `docs/revue-2026-12-16.md`.
 - [x] Déployé : PIN créé, `deploy.sh` lancé sur la VM 104, client réinstallé sur la .27 — 16/12/2026 (`sha-d65f69c`, schéma 13)
 - [ ] Documentation de la restauration depuis le PBS, essai de restauration, agent invité QEMU vérifié
 - [ ] Fini quand : les formats listés dans la revue sont masqués, y compris dans l'historique déjà en base
-- [ ] Fini quand : une autorisation sans PIN ou avec un mauvais PIN est refusée
+- [x] Fini quand : une autorisation sans PIN ou avec un mauvais PIN est refusée — 17/12/2026, mauvais PIN refusé au téléphone pendant la recette Codex, autorisations Claude et Codex avec le bon PIN
 - [ ] Fini quand : aucune violation CSP sur les pages
 - [ ] Fini quand : un déploiement avec une migration qui échoue revient seul à l'image précédente
 
@@ -157,7 +157,8 @@ Détail : `docs/codex.md`.
 - [x] Intégration codée par Codex (`f63ea40`, `d06964d`), relue, `make check` et `make build` verts, fusionnée — 17/12/2026
 - [x] Autorisations à distance réservées aux terminaux `projview codex` — 17/12/2026
 - [x] Déployé : serveur sur la VM 104 (`sha-565ed5f`, schéma 13), client sur la .27, `~/.codex/hooks.json` écrit avec `--permissions` — 17/12/2026
-- [ ] Hooks projview approuvés dans `/hooks` d'une session Codex (**Kylian**)
-- [ ] Fini quand : sessions Codex et Claude Code simultanées et distinctes, vues du téléphone en 4G (**Kylian**)
-- [ ] Fini quand : refus, autorisation avec PIN et retour au terminal après 10 min sur Codex, alerte Discord (**Kylian**)
-- [ ] Fini quand : tokens cohérents après deux tours, carte fermée par `/exit` (**Kylian**)
+- [x] Hooks projview approuvés dans `/hooks` d'une session Codex (**Kylian**) — 17/12/2026
+- [x] Fini quand : sessions Codex et Claude Code simultanées et distinctes, vues du téléphone en 4G (**Kylian**) — 17/12/2026
+- [x] Fini quand : refus, autorisation avec PIN et retour au terminal après 10 min sur Codex, alerte Discord (**Kylian**) — 17/12/2026. L'autorisation arrive à Codex, mais la commande échoue dans son bac à sable (`bwrap` sur `/etc/vault-snapshot`, règle `deny` d'un chemin absent dans `~/.codex/config.toml`) ; même échec approuvée dans le terminal, à corriger côté Codex
+- [x] Fini quand : tokens cohérents après deux tours, carte fermée par `/exit` (**Kylian**) — 17/12/2026
+- [ ] Vérifier une autorisation Codex avec le PIN qui aboutit, après correction du bac à sable par Codex (**Kylian**)
