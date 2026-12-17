@@ -1,4 +1,5 @@
 <script>
+  import { flushSync } from 'svelte';
   import { isCodex } from '../lib/permissions.js';
   import { live, respondPermission } from '../lib/live.svelte.js';
   import { pendingFor, pinComplete, remainingLabel, requestText } from '../lib/permissions.js';
@@ -12,6 +13,8 @@
   // PIN exigé pour autoriser (D40) ; jamais gardé au-delà de la réponse.
   let pin = $state('');
   let pinError = $state('');
+  /** @type {HTMLInputElement | undefined} */
+  let pinInput = $state();
   const noPin = $derived(live.permissionPin === false);
   const p = $derived(pendingFor(live.permissions, session.id, now));
   const text = $derived(p ? requestText(p) : '');
@@ -29,6 +32,12 @@
     choice = c;
     pin = '';
     pinError = '';
+    // Le champ apparaît puis reçoit le curseur dans le même geste : sur iPhone,
+    // le clavier ne s'ouvre que si le focus est donné pendant le tap.
+    if (c === 'allow') {
+      flushSync();
+      pinInput?.focus();
+    }
   }
 
   /** @param {MouseEvent} e */
@@ -42,6 +51,10 @@
     pin = '';
     pinError = r.error;
     if (!r.error) choice = '';
+    else if (choice === 'allow') {
+      flushSync();
+      pinInput?.focus();
+    }
   }
 
   /** @param {Event} e */
@@ -81,6 +94,7 @@
         <label class="pin" onclick={(e) => e.stopPropagation()}>
           <span class="small">Code PIN</span>
           <input
+            bind:this={pinInput}
             type="password"
             inputmode="numeric"
             autocomplete="one-time-code"
