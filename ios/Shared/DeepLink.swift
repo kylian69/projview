@@ -1,0 +1,50 @@
+import Foundation
+
+/// Liens `projview://…` ouverts par un widget ou une Live Activity. Les liens
+/// universels étant indisponibles avec un compte gratuit, un toucher ouvre
+/// l'application native, qui propose ensuite la PWA dans Safari.
+enum DeepLink: Equatable {
+    case home
+    case session(id: String)
+
+    /// `projview://session/<id>` ou `projview://` (accueil). Tout le reste,
+    /// y compris un identifiant suspect, est refusé (`nil`).
+    init?(url: URL) {
+        guard url.scheme?.lowercased() == AppGroup.urlScheme else { return nil }
+        let host = url.host?.lowercased() ?? ""
+        let parts = url.path.split(separator: "/").map(String.init)
+        switch (host, parts.count) {
+        case ("", 0), ("home", 0):
+            self = .home
+        case ("session", 1) where Self.isValidID(parts[0]):
+            self = .session(id: parts[0])
+        default:
+            return nil
+        }
+    }
+
+    var url: URL {
+        switch self {
+        case .home: URL(string: "\(AppGroup.urlScheme)://home")!
+        case .session(let id): URL(string: "\(AppGroup.urlScheme)://session/\(id)")!
+        }
+    }
+
+    /// Identifiants de session projview : UUID Claude ou `codex-…`.
+    static func isValidID(_ id: String) -> Bool {
+        guard (1...128).contains(id.count) else { return false }
+        return id.unicodeScalars.allSatisfy {
+            CharacterSet.alphanumerics.contains($0) && $0.isASCII || $0 == "-" || $0 == "_" || $0 == "."
+        } && id != "." && id != ".."
+    }
+
+    /// Page de la session dans la PWA (`<origine>/#/session/<id>`).
+    static func webURL(base: URL, sessionID: String) -> URL? {
+        guard isValidID(sessionID) else { return nil }
+        var c = URLComponents(url: base, resolvingAgainstBaseURL: false)
+        c?.path = "/"
+        c?.query = nil
+        c?.fragment = "/session/\(sessionID)"
+        return c?.url
+    }
+}

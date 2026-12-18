@@ -1,6 +1,6 @@
 # Étude de faisabilité iOS (phase 11.1) — plan approuvé le 18/12/2026
 
-Suivi : étapes 1 et 2 faites (`ios/`, modèle du résumé et test des 4 Ko, pire cas ≈ 2,9 Ko pour 8 sessions). Le rapport final ira dans `docs/ios.md`.
+Suivi : étapes 1 à 3 faites (`ios/` ; modèle du résumé et test des 4 Ko, pire cas ≈ 2,9 Ko pour 8 sessions ; page de l’application, trousseau partagé, App Group, journal horodaté, `BGAppRefreshTask`, schéma `projview://session/<id>`, 11 tests verts sur le simulateur « iPhone Duo »). Le rapport final ira dans `docs/ios.md`.
 
 
 ## Contexte
