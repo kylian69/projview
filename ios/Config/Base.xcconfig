@@ -1,0 +1,3 @@
+// Réglages communs. L'équipe (Team ID du compte Apple gratuit) n'est pas
+// versionnée : copier Local.xcconfig.example en Local.xcconfig.
+#include? "Local.xcconfig"
