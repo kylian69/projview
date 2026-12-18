@@ -78,7 +78,7 @@ Cadre : branche `claude/phase-11` sur le MacBook, poussée. **Aucun changement d
 - Installation et réinstallation en Wi-Fi par `xcrun devicectl device install app`, sans câble. Premier lancement refusé tant que le certificat n'est pas approuvé (Réglages > Général > VPN et gestion de l'appareil).
 - Limite de 3 applications : seule `projview` apparaît comme application de développeur, l'extension n'est pas listée à part (non prouvé au-delà).
 - `devicectl` ne peut pas copier le dossier de l'App Group (accès refusé) ; le journal est donc recopié dans `Documents/journal.txt`.
-- Trousseau partagé : groupe résolu, secret lu par l'application (« avec secret »). Lecture par l'extension : à confirmer dans le journal.
+- Trousseau partagé : groupe résolu, secret lu par l'application et par l'extension (bouton « actualiser » du widget : 3 lectures « avec secret », 35 à 423 ms, chacune suivie d'un `getTimeline`).
 - Réseau local : la première requête échoue pendant que iOS demande l'autorisation « réseau local », la suivante passe (40 à 90 ms en Wi-Fi).
 - `BGAppRefreshTask` : la demande est acceptée sur l'iPhone (refusée sur le simulateur). Fréquence réelle : à mesurer sur plusieurs jours.
 - Live Activity :
