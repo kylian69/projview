@@ -17,6 +17,7 @@ struct ProjviewApp: App {
             switch phase {
             case .active:
                 model.log.append(.app, "premier plan")
+                ActivityCensus.log(model.log)
                 model.reloadFromStore()
                 Task { await model.updateActivities() }
             case .background:

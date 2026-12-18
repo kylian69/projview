@@ -47,6 +47,7 @@ enum LiveActivityController {
             let activity = try Activity.request(
                 attributes: Attributes(sessionID: sessionID),
                 content: content(state), pushType: nil)
+            ActivityCensus.recordStart(id: activity.id)
             log.append(.app, "Live Activity lancée (\(target)), \(running.count) en cours, "
                        + "état \(activity.activityState)")
             return activity.id

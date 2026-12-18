@@ -64,4 +64,10 @@ struct ActivityStateTests {
         #expect(LiveActivityController.content(future, now: Self.now).staleDate
                 == Self.now.addingTimeInterval(15 * 60))
     }
+
+    @Test func censusAgeIsReadable() {
+        #expect(ActivityCensus.age(-5) == "0 min")
+        #expect(ActivityCensus.age(12 * 60 + 30) == "12 min")
+        #expect(ActivityCensus.age(8 * 3600 + 5 * 60) == "8 h 05")
+    }
 }
