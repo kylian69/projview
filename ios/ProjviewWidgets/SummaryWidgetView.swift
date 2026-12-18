@@ -70,6 +70,11 @@ struct ListView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
+                // Essai : lancer la Live Activity sans ouvrir l'application.
+                Button(intent: StartActivityIntent(sessionID: nil)) {
+                    Image(systemName: "dot.radiowaves.left.and.right").font(.caption)
+                }
+                .buttonStyle(.plain)
                 RefreshButton()
             }
             if let s = entry.summary, !s.sessions.isEmpty {

@@ -9,12 +9,16 @@ struct ProjviewApp: App {
         WindowGroup {
             ContentView(model: model)
                 .onOpenURL { model.open($0) }
+                #if DEBUG
+                .task { await model.runDemoIfAsked() }
+                #endif
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
                 model.log.append(.app, "premier plan")
                 model.reloadFromStore()
+                Task { await model.updateActivities() }
             case .background:
                 model.log.append(.app, "arrière-plan")
                 BackgroundRefresh.schedule(log: model.log)

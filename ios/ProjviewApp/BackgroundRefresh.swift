@@ -29,6 +29,8 @@ enum BackgroundRefresh {
         // Le suivant d'abord : si iOS coupe la tâche, la chaîne continue.
         schedule(log: client.log)
         _ = try? await client.fetch(from: .background)
+        await LiveActivityController.updateAll(store: client.store, log: client.log,
+                                               source: .background)
         WidgetCenter.shared.reloadAllTimelines()
     }
 }

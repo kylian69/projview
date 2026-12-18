@@ -16,6 +16,9 @@ final class AppModel {
     var logEntries: [LogEntry] = []
     /// Session ouverte par un lien `projview://session/<id>`.
     var openedSession: String?
+    /// Live Activities en cours et autorisation donnée par l'utilisateur.
+    var activityCount = 0
+    var activitiesEnabled = true
 
     let store: SummaryStore
     let secrets: SecretStore
@@ -38,6 +41,8 @@ final class AppModel {
         lastFetch = store.lastFetch
         lastError = store.lastError
         logEntries = Array(log.entries().suffix(200).reversed())
+        activityCount = LiveActivityController.running.count
+        activitiesEnabled = LiveActivityController.enabled
     }
 
     /// Enregistre les adresses ; renvoie un message d'erreur s'il y en a une.
@@ -74,6 +79,7 @@ final class AppModel {
         loading = true
         defer { loading = false }
         _ = try? await SummaryClient(store: store, secrets: secrets, log: log).fetch(from: .app)
+        await LiveActivityController.updateAll(store: store, log: log)
         WidgetCenter.shared.reloadAllTimelines()
         reloadFromStore()
     }
@@ -99,6 +105,33 @@ final class AppModel {
         }
         reloadFromStore()
     }
+
+    func startActivity(sessionID: String?) async {
+        _ = try? await LiveActivityController.start(sessionID: sessionID, store: store, log: log)
+        reloadFromStore()
+    }
+
+    func updateActivities() async {
+        await LiveActivityController.updateAll(store: store, log: log)
+        reloadFromStore()
+    }
+
+    func endActivities() async {
+        await LiveActivityController.endAll(log: log)
+        reloadFromStore()
+    }
+
+    #if DEBUG
+    /// Essai sur le simulateur (`-projviewDemo`) : range le résumé fictif et
+    /// lance la Live Activity globale, sans serveur.
+    func runDemoIfAsked() async {
+        guard ProcessInfo.processInfo.arguments.contains("-projviewDemo") else { return }
+        try? store.save(Summary.encoder.encode(Summary.preview))
+        store.lastFetch = .now
+        log.append(.app, "démo : résumé fictif rangé")
+        await startActivity(sessionID: nil)
+    }
+    #endif
 
     func clearLog() {
         log.clear()

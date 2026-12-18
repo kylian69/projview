@@ -10,6 +10,7 @@ struct ContentView: View {
         NavigationStack {
             Form {
                 summarySection
+                activitySection
                 settingsSection
                 journalSection
             }
@@ -59,6 +60,28 @@ struct ContentView: View {
             if let d = model.lastFetch {
                 Text("Dernière donnée : \(d.formatted(date: .abbreviated, time: .standard))")
             }
+        }
+    }
+
+    private var activitySection: some View {
+        Section {
+            Button("Suivre toutes les sessions", systemImage: "dot.radiowaves.left.and.right") {
+                Task { await model.startActivity(sessionID: nil) }
+            }
+            Button("Mettre à jour", systemImage: "arrow.triangle.2.circlepath") {
+                Task { await model.updateActivities() }
+            }
+            .disabled(model.activityCount == 0)
+            Button("Arrêter", systemImage: "stop.circle", role: .destructive) {
+                Task { await model.endActivities() }
+            }
+            .disabled(model.activityCount == 0)
+        } header: {
+            Text("Live Activity")
+        } footer: {
+            Text(model.activitiesEnabled
+                 ? "\(model.activityCount) en cours. Mise à jour seulement quand l'application tourne."
+                 : "Live Activities désactivées dans Réglages > projview.")
         }
     }
 

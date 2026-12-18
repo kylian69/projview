@@ -6,6 +6,7 @@ struct ProjviewWidgetsBundle: WidgetBundle {
     var body: some Widget {
         SummaryWidget()
         NetworkSummaryWidget()
+        LiveActivityWidget()
     }
 }
 

@@ -1,0 +1,63 @@
+import ActivityKit
+import Foundation
+
+/// Lance, met à jour et arrête les Live Activities locales. Appelé par
+/// l'application (boutons, actualisation, réveil en arrière-plan) et par
+/// `StartActivityIntent`, qu'iOS exécute dans le processus de l'application.
+/// Chaque opération est notée dans le journal.
+enum LiveActivityController {
+    typealias Attributes = ProjviewActivityAttributes
+    /// Au-delà, iOS marque l'activité comme périmée (`context.isStale`).
+    static let staleAfter: TimeInterval = 15 * 60
+
+    static var running: [Activity<Attributes>] { Activity<Attributes>.activities }
+
+    static var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+
+    static func content(_ state: Attributes.ContentState, now: Date = .now)
+        -> ActivityContent<Attributes.ContentState> {
+        ActivityContent(state: state, staleDate: now.addingTimeInterval(staleAfter))
+    }
+
+    /// Lance une activité (vue globale si `sessionID == nil`). S'il y en a
+    /// déjà une pour la même cible, elle est mise à jour au lieu d'être doublée.
+    @discardableResult
+    static func start(sessionID: String?, store: SummaryStore = SummaryStore(),
+                      log: EventLog = EventLog()) async throws -> String {
+        let state = Attributes.ContentState(summary: store.load(), sessionID: sessionID)
+        let target = sessionID.map { "session \($0)" } ?? "vue globale"
+        if let existing = running.first(where: { $0.attributes.sessionID == sessionID }) {
+            await existing.update(content(state))
+            log.append(.app, "Live Activity déjà lancée (\(target)) : mise à jour")
+            return existing.id
+        }
+        do {
+            let activity = try Activity.request(
+                attributes: Attributes(sessionID: sessionID),
+                content: content(state), pushType: nil)
+            log.append(.app, "Live Activity lancée (\(target)), \(running.count) en cours")
+            return activity.id
+        } catch {
+            log.append(.app, "Live Activity refusée (\(target)) : \(error.localizedDescription)")
+            throw error
+        }
+    }
+
+    /// Met à jour toutes les activités avec le résumé courant.
+    static func updateAll(store: SummaryStore = SummaryStore(), log: EventLog = EventLog(),
+                          source: LogEntry.Source = .app) async {
+        let list = running
+        guard !list.isEmpty else { return }
+        let summary = store.load()
+        for a in list {
+            await a.update(content(.init(summary: summary, sessionID: a.attributes.sessionID)))
+        }
+        log.append(source, "Live Activity mise à jour (\(list.count))")
+    }
+
+    static func endAll(log: EventLog = EventLog()) async {
+        let list = running
+        for a in list { await a.end(nil, dismissalPolicy: .immediate) }
+        log.append(.app, "Live Activity arrêtée (\(list.count))")
+    }
+}
