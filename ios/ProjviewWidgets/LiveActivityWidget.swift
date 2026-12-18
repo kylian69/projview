@@ -58,8 +58,10 @@ struct LiveActivityWidget: Widget {
     }
 }
 
-/// Compacte, à droite : compte à rebours de reprise, sinon contexte ; un
-/// point d'exclamation si la donnée est périmée.
+/// Compacte, à droite : anneau de compte à rebours, sinon jauge de contexte ;
+/// un symbole si la donnée est périmée. Pas de texte : sur l'écran extérieur
+/// de l'iPhone Duo, l'îlot est une capsule verticale étroite où « 63% »
+/// devenait « 6… ».
 struct CompactTrailing: View {
     let state: ProjviewActivityAttributes.ContentState
     let stale: Bool
@@ -68,11 +70,15 @@ struct CompactTrailing: View {
         if stale {
             Image(systemName: "exclamationmark.arrow.circlepath").foregroundStyle(.yellow)
         } else if let r = state.top?.resumeAt, r > .now {
-            Text(timerInterval: Date.now...r).monospacedDigit().frame(maxWidth: 52)
+            ProgressView(timerInterval: Date.now...r, countsDown: true) {
+                EmptyView()
+            } currentValueLabel: { EmptyView() }
+                .progressViewStyle(.circular).tint(.orange)
         } else if let pct = state.top?.contextPct {
-            Text("\(Int(pct.rounded()))%").monospacedDigit()
+            ProgressView(value: min(pct, 100), total: 100)
+                .progressViewStyle(.circular).tint(.blue)
         } else {
-            Text("\(state.active)")
+            Text("\(state.active)").minimumScaleFactor(0.5)
         }
     }
 }

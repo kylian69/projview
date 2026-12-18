@@ -150,7 +150,7 @@ struct FreshnessView: View {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
             }
             if let d = entry.lastFetch {
-                Text(d, style: .relative)
+                Text("Lu il y a \(Text(d, style: .relative))")
             } else {
                 Text("jamais lu")
             }

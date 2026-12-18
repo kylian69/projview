@@ -91,7 +91,9 @@ struct ContentView: View {
                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             TextField("URL de projview (PWA)", text: $model.webURLText)
                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-            Button("Enregistrer les adresses") { message = model.saveSettings() }
+            Button("Enregistrer les adresses") {
+                message = model.saveSettings() ?? "Adresses enregistrées."
+            }
             SecureField(model.hasSecret ? "Secret enregistré (remplacer)" : "Secret de l'appareil",
                         text: $secretText)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()

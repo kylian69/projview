@@ -47,8 +47,14 @@ struct ActivityStateTests {
         #expect(data.count < Summary.maxBytes, "état de \(data.count) octets")
     }
 
-    @Test func staleDateIsFifteenMinutesAhead() {
-        let c = LiveActivityController.content(State(summary: nil, sessionID: nil), now: Self.now)
-        #expect(c.staleDate == Self.now.addingTimeInterval(15 * 60))
+    @Test func staleDateFollowsDataTime() {
+        let old = Self.now.addingTimeInterval(-38 * 60)
+        let st = State(summary: SessionDisplayTests.summary([], at: old), sessionID: nil)
+        #expect(LiveActivityController.content(st, now: Self.now).staleDate
+                == old.addingTimeInterval(15 * 60))
+        let future = State(summary: SessionDisplayTests.summary([], at: Self.now + 600),
+                           sessionID: nil)
+        #expect(LiveActivityController.content(future, now: Self.now).staleDate
+                == Self.now.addingTimeInterval(15 * 60))
     }
 }

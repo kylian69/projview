@@ -14,9 +14,13 @@ enum LiveActivityController {
 
     static var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
+    /// L'échéance part de l'heure de la donnée (`generatedAt`), pas de la mise
+    /// à jour : un résumé déjà vieux est signalé tout de suite. Une donnée
+    /// datée du futur (horloges décalées) est bornée à `now`.
     static func content(_ state: Attributes.ContentState, now: Date = .now)
         -> ActivityContent<Attributes.ContentState> {
-        ActivityContent(state: state, staleDate: now.addingTimeInterval(staleAfter))
+        ActivityContent(state: state,
+                        staleDate: min(state.generatedAt, now).addingTimeInterval(staleAfter))
     }
 
     /// Lance une activité (vue globale si `sessionID == nil`). S'il y en a
