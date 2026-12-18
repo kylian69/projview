@@ -11,6 +11,7 @@ struct ContentView: View {
             Form {
                 summarySection
                 activitySection
+                AccessTestsSection(model: model)
                 settingsSection
                 journalSection
             }
