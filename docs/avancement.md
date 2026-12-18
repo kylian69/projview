@@ -187,6 +187,8 @@ Détail : `docs/codex.md`.
 
 ## Phase 10 — Application web installable (PWA) et confort (D42)
 
+Terminée le 18/12/2026 (serveur `sha-02d668f`, schéma 16).
+
 Détail : `PLAN.md` et `docs/revue-2026-12-16.md` (F1 à F5). Code terminé le 17/12/2026 (branche de worktree fusionnée), constats iPhone en attente.
 
 - [x] Points à vérifier en début de phase : Web Push déclaratif et service worker à la fois, badge recalculé à chaque push et à l'ouverture (D43) ; session Access dans la PWA à constater
@@ -202,7 +204,7 @@ Détail : `PLAN.md` et `docs/revue-2026-12-16.md` (F1 à F5). Code terminé le 1
 - [x] Déployé — 17/12/2026 : `sha-02d668f`, schéma 16 (migrations 0014 à 0016 essayées d'abord sur une copie dans un conteneur en lecture seule : 104 commits sur 298 rattachés à une session, routes fichiers, commits et push vérifiées) ; clé VAPID dans Vault (`vapid_private_key`), `.env` : `PROJVIEW_PUBLIC_URL` en `https://projview.lumero.fr`, `PROJVIEW_DIGEST_AT=08:30` ; démarrage avec `push=true` et `resume_quotidien=08:30`
 - [x] Fini quand : iPhone verrouillé qui vibre pour une demande Claude Code puis Codex, sans commande affichée, demande ouverte, PIN demandé (**Kylian**) — 17/12/2026, constaté par Kylian, avec la notification d'essai
 - [x] Fini quand : plein écran, badge juste, réglages par appareil respectés, une seule notification par attente (**Kylian**) — 17/12/2026 : installation en plein écran, réglages par appareil (texte neutre, heures de silence, types) et notification unique constatés ; badge retiré des critères par Kylian (il ne s'affiche pas et n'est pas utile)
-- [ ] Fini quand : résumé du matin sur Discord, fichiers et commits d'une session — 17/12/2026 : fichiers et commits d'une session, page Projet sur deux colonnes constatés par Kylian ; résumé du 17/12 envoyé sur Discord le 18/12 à 08:30 (journal : « résumé quotidien », `envoi: ok`)
+- [x] Fini quand : résumé du matin sur Discord, fichiers et commits d'une session — 17/12/2026 : fichiers et commits d'une session, page Projet sur deux colonnes constatés par Kylian ; résumé du 17/12 envoyé sur Discord le 18/12 à 08:30 (journal : « résumé quotidien », `envoi: ok`), reçu par Kylian
 
 ## Phase 11 — Application compagnon iOS native gratuite (D42)
 
