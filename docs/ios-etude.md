@@ -71,3 +71,21 @@ Cadre : branche `claude/phase-11` sur le MacBook, poussée. **Aucun changement d
 - Sans pbxproj valide, il faudra passer par le modèle Xcode (5 min de ta part).
 - `ASWebAuthenticationSession` ne partage probablement pas ses cookies : cette piste ne conviendrait sans doute pas aux widgets en arrière-plan.
 - La Dynamic Island de l'iPhone Duo n'est pas documentée sur l'écran intérieur : seul l'essai réel tranche.
+
+## Constats sur l'iPhone Duo (18/12/2026, à reprendre dans `docs/ios.md`)
+
+- Signature avec le compte gratuit : sans erreur. Profils de 7 jours (créés le 18/12 à 11 h 57, expirent le 25/12 à 11 h 57), un par cible ; 2 identifiants d'application consommés. App Group et trousseau partagé accordés aux deux cibles.
+- Installation et réinstallation en Wi-Fi par `xcrun devicectl device install app`, sans câble. Premier lancement refusé tant que le certificat n'est pas approuvé (Réglages > Général > VPN et gestion de l'appareil).
+- Limite de 3 applications : seule `projview` apparaît comme application de développeur, l'extension n'est pas listée à part (non prouvé au-delà).
+- `devicectl` ne peut pas copier le dossier de l'App Group (accès refusé) ; le journal est donc recopié dans `Documents/journal.txt`.
+- Trousseau partagé : groupe résolu, secret lu par l'application (« avec secret »). Lecture par l'extension : à confirmer dans le journal.
+- Réseau local : la première requête échoue pendant que iOS demande l'autorisation « réseau local », la suivante passe (40 à 90 ms en Wi-Fi).
+- `BGAppRefreshTask` : la demande est acceptée sur l'iPhone (refusée sur le simulateur). Fréquence réelle : à mesurer sur plusieurs jours.
+- Live Activity :
+  - carte de l'écran verrouillé correcte (sessions, chronomètres, compte à rebours, jauges) ;
+  - une `staleDate` déjà passée au lancement donne une activité acceptée (état `active`) mais affichée nulle part : l'échéance est désormais au moins dans 15 min et la vue signale elle-même une donnée vieille ;
+  - chaque réinstallation de l'application supprime l'activité en cours, qui reste listée comme terminée dans `Activity.activities` : il faut la relancer (donc après chaque renouvellement de 7 jours).
+- Dynamic Island de l'iPhone Duo :
+  - écran extérieur (plié) : îlot compact en capsule verticale dans la bande de droite ; un texte comme « 63% » y est tronqué (« 6… »), d'où des symboles et des jauges seulement ; îlot étendu en largeur pleine en haut de l'écran ;
+  - écran intérieur (déplié) : l'îlot existe aussi, en capsule verticale dans une bande à droite, et s'étend en panneau en haut à droite.
+- Widget moyen : correct plié et déplié ; mêmes données, « Lu il y a … », boutons Live Activity et actualiser présents.
