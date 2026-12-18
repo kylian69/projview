@@ -1,6 +1,6 @@
 # Étude de faisabilité iOS (phase 11.1) — plan approuvé le 18/12/2026
 
-Suivi : étapes 1 à 3 faites (`ios/` ; modèle du résumé et test des 4 Ko, pire cas ≈ 2,9 Ko pour 8 sessions ; page de l’application, trousseau partagé, App Group, journal horodaté, `BGAppRefreshTask`, schéma `projview://session/<id>`, 11 tests verts sur le simulateur « iPhone Duo »). Le rapport final ira dans `docs/ios.md`.
+Suivi : étapes 1 à 4 faites (`ios/` ; modèle du résumé et test des 4 Ko, pire cas ≈ 2,9 Ko pour 8 sessions ; page de l’application, trousseau partagé, App Group, journal horodaté, `BGAppRefreshTask`, schéma `projview://session/<id>` ; widgets petit, moyen, grand, circulaire, rectangulaire et en ligne, variante réseau, bouton App Intent « actualiser », chaque `getTimeline` noté dans le journal ; 15 tests verts sur le simulateur « iPhone Duo »). Le rapport final ira dans `docs/ios.md`.
 
 
 ## Contexte
