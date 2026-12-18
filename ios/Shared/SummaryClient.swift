@@ -30,7 +30,8 @@ struct SummaryClient {
             var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData,
                                  timeoutInterval: timeout)
             req.setValue("application/json", forHTTPHeaderField: "Accept")
-            if let secret = secrets.read() {
+            let secret = secrets.read()
+            if let secret {
                 req.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
             }
             let (data, resp) = try await session.data(for: req)
@@ -42,7 +43,8 @@ struct SummaryClient {
             store.lastError = nil
             let ms = Int(Date().timeIntervalSince(start) * 1000)
             log.append(source, "résumé reçu : \(summary.sessions.count) sessions, "
-                       + "\(data.count) o, \(ms) ms"
+                       + "\(data.count) o, \(ms) ms, "
+                       + (secret == nil ? "sans secret" : "avec secret")
                        + (data.count >= Summary.maxBytes ? " (au-delà de 4 Ko)" : ""))
             return summary
         } catch {

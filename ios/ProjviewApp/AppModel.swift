@@ -32,6 +32,9 @@ final class AppModel {
         summaryURLText = store.summaryURL?.absoluteString ?? ""
         webURLText = store.webURL.absoluteString
         hasSecret = secrets.read() != nil
+        log.append(.app, "démarrage, trousseau partagé "
+                   + (secrets.accessGroup == nil ? "absent" : "résolu")
+                   + (hasSecret ? ", secret présent" : ", pas de secret"))
         reloadFromStore()
     }
 
@@ -41,6 +44,7 @@ final class AppModel {
         lastFetch = store.lastFetch
         lastError = store.lastError
         logEntries = Array(log.entries().suffix(200).reversed())
+        mirrorLog()
         activityCount = LiveActivityController.running.count
         activitiesEnabled = LiveActivityController.enabled
     }
@@ -132,6 +136,16 @@ final class AppModel {
         await startActivity(sessionID: nil)
     }
     #endif
+
+    /// Copie du journal dans `Documents/journal.txt`, que le MacBook peut lire
+    /// (`devicectl device copy from --domain-type appDataContainer`) : le
+    /// dossier de l'App Group, lui, ne lui est pas accessible.
+    private func mirrorLog() {
+        guard let docs = FileManager.default.urls(for: .documentDirectory,
+                                                  in: .userDomainMask).first else { return }
+        try? Data(log.exportText().utf8).write(to: docs.appendingPathComponent("journal.txt"),
+                                               options: .atomic)
+    }
 
     func clearLog() {
         log.clear()
