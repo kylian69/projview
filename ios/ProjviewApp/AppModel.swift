@@ -129,8 +129,12 @@ final class AppModel {
     /// Essai sur le simulateur (`-projviewDemo`) : range le résumé fictif et
     /// lance la Live Activity globale, sans serveur.
     func runDemoIfAsked() async {
-        guard ProcessInfo.processInfo.arguments.contains("-projviewDemo") else { return }
-        try? store.save(Summary.encoder.encode(Summary.preview))
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("-projviewDemo") else { return }
+        var demo = Summary.preview
+        // `-projviewDemoStale` : résumé vieux de 38 min (données périmées).
+        if args.contains("-projviewDemoStale") { demo.generatedAt -= 38 * 60 }
+        try? store.save(Summary.encoder.encode(demo))
         store.lastFetch = .now
         log.append(.app, "démo : résumé fictif rangé")
         await startActivity(sessionID: nil)

@@ -17,15 +17,29 @@ enum LiveActivityController {
         Activity<Attributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
     }
 
+    /// Réglages d'essai (11.1), rangés dans l'App Group.
+    static var staleFromData: Bool {
+        get { AppGroup.defaults.object(forKey: "staleFromData") as? Bool ?? true }
+        set { AppGroup.defaults.set(newValue, forKey: "staleFromData") }
+    }
+    static var compactText: Bool {
+        get { AppGroup.defaults.bool(forKey: "compactText") }
+        set { AppGroup.defaults.set(newValue, forKey: "compactText") }
+    }
+
     static var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
     /// L'échéance part de l'heure de la donnée (`generatedAt`), pas de la mise
     /// à jour : un résumé déjà vieux est signalé tout de suite. Une donnée
     /// datée du futur (horloges décalées) est bornée à `now`.
-    static func content(_ state: Attributes.ContentState, now: Date = .now)
-        -> ActivityContent<Attributes.ContentState> {
-        ActivityContent(state: state,
-                        staleDate: min(state.generatedAt, now).addingTimeInterval(staleAfter))
+    static func content(_ state: Attributes.ContentState, now: Date = .now,
+                        fromData: Bool = true) -> ActivityContent<Attributes.ContentState> {
+        let base = fromData ? min(state.generatedAt, now) : now
+        return ActivityContent(state: state, staleDate: base.addingTimeInterval(staleAfter))
+    }
+
+    private static func liveContent(_ state: Attributes.ContentState) -> ActivityContent<Attributes.ContentState> {
+        content(state, now: .now, fromData: staleFromData)
     }
 
     /// Lance une activité (vue globale si `sessionID == nil`). S'il y en a
@@ -36,15 +50,18 @@ enum LiveActivityController {
         let state = Attributes.ContentState(summary: store.load(), sessionID: sessionID)
         let target = sessionID.map { "session \($0)" } ?? "vue globale"
         if let existing = running.first(where: { $0.attributes.sessionID == sessionID }) {
-            await existing.update(content(state))
+            await existing.update(liveContent(state))
             log.append(.app, "Live Activity déjà lancée (\(target), \(existing.activityState)) : mise à jour")
             return existing.id
         }
         do {
             let activity = try Activity.request(
-                attributes: Attributes(sessionID: sessionID),
-                content: content(state), pushType: nil)
-            log.append(.app, "Live Activity lancée (\(target)), \(running.count) en cours")
+                attributes: Attributes(sessionID: sessionID, compactText: compactText),
+                content: liveContent(state), pushType: nil)
+            log.append(.app, "Live Activity lancée (\(target)), \(running.count) en cours, "
+                       + "péremption depuis \(staleFromData ? "la donnée" : "maintenant"), "
+                       + "îlot \(compactText ? "texte" : "jauge"), "
+                       + "état \(activity.activityState)")
             return activity.id
         } catch {
             log.append(.app, "Live Activity refusée (\(target)) : \(error.localizedDescription)")
@@ -59,7 +76,7 @@ enum LiveActivityController {
         guard !list.isEmpty else { return }
         let summary = store.load()
         for a in list {
-            await a.update(content(.init(summary: summary, sessionID: a.attributes.sessionID)))
+            await a.update(liveContent(.init(summary: summary, sessionID: a.attributes.sessionID)))
         }
         log.append(source, "Live Activity mise à jour (\(list.count))")
     }
