@@ -50,8 +50,15 @@ struct ActivityStateTests {
     @Test func staleDateFollowsDataTime() {
         let old = Self.now.addingTimeInterval(-38 * 60)
         let st = State(summary: SessionDisplayTests.summary([], at: old), sessionID: nil)
+        // Donnée déjà vieille : jamais de date passée (iOS n'afficherait rien).
         #expect(LiveActivityController.content(st, now: Self.now).staleDate
-                == old.addingTimeInterval(15 * 60))
+                == Self.now.addingTimeInterval(15 * 60))
+        #expect(st.isOld(at: Self.now))
+        let recent = State(summary: SessionDisplayTests.summary([], at: Self.now - 300),
+                           sessionID: nil)
+        #expect(LiveActivityController.content(recent, now: Self.now).staleDate
+                == Self.now.addingTimeInterval(10 * 60))
+        #expect(!recent.isOld(at: Self.now))
         let future = State(summary: SessionDisplayTests.summary([], at: Self.now + 600),
                            sessionID: nil)
         #expect(LiveActivityController.content(future, now: Self.now).staleDate

@@ -72,12 +72,6 @@ struct ContentView: View {
                 Task { await model.updateActivities() }
             }
             .disabled(model.activityCount == 0)
-            Toggle("Péremption depuis la donnée", isOn: Binding(
-                get: { LiveActivityController.staleFromData },
-                set: { LiveActivityController.staleFromData = $0; model.reloadFromStore() }))
-            Toggle("Îlot compact en texte", isOn: Binding(
-                get: { LiveActivityController.compactText },
-                set: { LiveActivityController.compactText = $0; model.reloadFromStore() }))
             Button("Arrêter", systemImage: "stop.circle", role: .destructive) {
                 Task { await model.endActivities() }
             }

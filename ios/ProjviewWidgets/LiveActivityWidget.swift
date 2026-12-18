@@ -10,7 +10,7 @@ struct LiveActivityWidget: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ProjviewActivityAttributes.self) { ctx in
-            LockScreenCard(state: ctx.state, stale: ctx.isStale,
+            LockScreenCard(state: ctx.state, stale: ctx.isStale || ctx.state.isOld(),
                            followed: ctx.attributes.sessionID)
                 .padding(14)
                 .activityBackgroundTint(Color.black.opacity(0.35))
@@ -33,14 +33,14 @@ struct LiveActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 4) {
                         if let top { ActivitySessionRow(session: top) }
-                        Freshness(generatedAt: s.generatedAt, stale: ctx.isStale)
+                        Freshness(generatedAt: s.generatedAt, stale: ctx.isStale || ctx.state.isOld())
                     }
                 }
             } compactLeading: {
                 Image(systemName: top?.state.symbol ?? "rectangle.3.group")
                     .foregroundStyle(top?.state.needsAction == true ? .orange : .primary)
             } compactTrailing: {
-                CompactTrailing(state: s, stale: ctx.isStale, text: ctx.attributes.compactText)
+                CompactTrailing(state: s, stale: ctx.isStale || ctx.state.isOld())
             } minimal: {
                 if s.waiting > 0 {
                     Text("\(s.waiting)").foregroundStyle(.orange).bold()
@@ -65,17 +65,9 @@ struct LiveActivityWidget: Widget {
 struct CompactTrailing: View {
     let state: ProjviewActivityAttributes.ContentState
     let stale: Bool
-    var text = false
 
     var body: some View {
-        if text {
-            // Ancienne forme, gardée pour l'essai 11.1.
-            if let pct = state.top?.contextPct {
-                Text("\(Int(pct.rounded()))%").monospacedDigit()
-            } else {
-                Text("\(state.active)")
-            }
-        } else if stale {
+        if stale {
             Image(systemName: "exclamationmark.arrow.circlepath").foregroundStyle(.yellow)
         } else if let r = state.top?.resumeAt, r > .now {
             ProgressView(timerInterval: Date.now...r, countsDown: true) {

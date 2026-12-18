@@ -6,8 +6,6 @@ import Foundation
 struct ProjviewActivityAttributes: ActivityAttributes {
     /// Session suivie ; `nil` = vue globale des sessions.
     var sessionID: String?
-    /// Essai 11.1 : îlot compact en texte (ancien) plutôt qu'en jauge.
-    var compactText = false
 
     /// État affiché. Doit rester sous 4 Ko (limite d'ActivityKit) : on n'y
     /// met que la session suivie, ou les 3 plus utiles en vue globale.
@@ -34,6 +32,12 @@ extension ProjviewActivityAttributes.ContentState {
         } else {
             sessions = s.displayed(limit: Self.maxSessions)
         }
+    }
+
+    /// Donnée de plus de 15 min à l'instant du rendu (en plus de `isStale`
+    /// d'iOS, qui ne peut pas partir d'une date passée).
+    func isOld(at now: Date = .now) -> Bool {
+        now.timeIntervalSince(generatedAt) > LiveActivityController.staleAfter
     }
 
     /// Session mise en avant (Dynamic Island compacte et minimale).
