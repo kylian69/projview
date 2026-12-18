@@ -127,7 +127,7 @@ Essais du 18/12 vers 14 h, depuis l'app sur l'iPhone, en Wi-Fi puis en 4G :
 - Les liens universels étant indisponibles avec le compte gratuit, un toucher passe par le schéma d'URL `projview://session/<id>` (identifiants de 1 à 128 caractères, `A-Z a-z 0-9 - _ .`, tout le reste refusé).
 - Vérifié sur l'appareil : le petit widget ouvre la session la plus urgente, chaque ligne du grand widget ouvre sa session, le widget rectangulaire de l'écran verrouillé ouvre l'app ; chaque ouverture est notée dans le journal. Le toucher sur la carte de la Live Activity est à vérifier le 18/12 au soir.
 - L'app ouvre une page minimale de session : état, agent, chronomètre, compte à rebours, bouton « Suivre cette session » (Live Activity) et bouton « Ouvrir dans projview » vers `https://projview.lumero.fr/#/session/<id>` dans Safari.
-- Safari garde ses propres cookies, distincts de la PWA installée sur l'écran d'accueil : depuis Safari, il faut une connexion Access à part. Vérifié le 18/12 : le bouton ouvre Safari, pas la PWA installée sur l'écran d'accueil.
+- Safari garde ses propres cookies, distincts de la PWA installée sur l'écran d'accueil : depuis Safari, il faut une connexion Access à part. Vérifié le 18/12 : le bouton ouvre Safari, pas la PWA installée sur l'écran d'accueil. La page s'est affichée sans demande de connexion, car Safari avait déjà une connexion Access valide (dont celle faite par le navigateur intégré à 14 h, qui partage les cookies de Safari) ; à son expiration, Safari redemandera la connexion.
 
 ## Limites du compte gratuit
 
