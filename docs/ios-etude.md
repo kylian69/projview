@@ -89,3 +89,8 @@ Cadre : branche `claude/phase-11` sur le MacBook, poussée. **Aucun changement d
   - écran extérieur (plié) : îlot compact en capsule verticale dans la bande de droite ; un texte comme « 63% » y est tronqué (« 6… »), d'où des symboles et des jauges seulement ; îlot étendu en largeur pleine en haut de l'écran ;
   - écran intérieur (déplié) : l'îlot existe aussi, en capsule verticale dans une bande à droite, et s'étend en panneau en haut à droite.
 - Widget moyen : correct plié et déplié ; mêmes données, « Lu il y a … », boutons Live Activity et actualiser présents.
+- Accès au serveur (étape 7, 18/12 vers 14 h, sans rien changer au serveur ni à Access) :
+  - réseau local en Wi-Fi : `/api/health` en HTTP 200, 21 ms ; en 4G : échec immédiat (6 ms), comme prévu ;
+  - tunnel sans connexion : HTTP 302 vers la page de connexion Cloudflare Access, en Wi-Fi (192 ms) comme en 4G (224 ms) ;
+  - connexion par le navigateur intégré (`ASWebAuthenticationSession`, session partagée avec Safari) : Access ne sait pas rappeler `projview://`, la fenêtre se ferme seulement par « Annuler » ; ensuite l'app n'a reçu que le cookie `CF_AppSession` (cookie d'affinité posé sur la redirection), pas `CF_Authorization`, et la requête suivante repart en 302. La connexion faite dans le navigateur ne sert donc ni à l'app, ni a fortiori au widget ni aux réveils en arrière-plan ;
+  - premier réveil en arrière-plan observé : accordé 15 min après la demande, résumé lu en 189 ms ; un réveil précédent a échoué sur délai dépassé (10 s).
