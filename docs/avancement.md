@@ -136,6 +136,8 @@ Le 14/12/2026 : essai préalable concluant (la boîte normale reste affichée pe
 
 ## Phase 9 — Correctifs de la revue du 16/12/2026
 
+Terminée le 18/12/2026 (serveur `sha-02d668f` depuis la phase 10).
+
 Détail des tâches : `docs/revue-2026-12-16.md`.
 
 - [x] Masquage complété et remasquage des données en base — 16/12/2026
@@ -147,7 +149,7 @@ Détail des tâches : `docs/revue-2026-12-16.md`.
 - [x] Documentation de la restauration (`docs/restauration.md`) — 17/12/2026 ; chemin réel de la base corrigé (`/home/docker-data`), commande de vérification essayée sur une copie
 - [x] Essai de restauration depuis le PBS — 17/12/2026 : pas assez de place sur pve3 pour une VM d'essai, donc restauration de fichiers (méthode B) depuis la sauvegarde `vm/104/2026-12-17T01:00:12Z` ; `projview.db` et `projview.db-wal` lus sur une copie : `integrity_check` = `ok`, schéma 13, 5 885 événements (dernier à 22:23:49Z le 16/12), identiques à la production avant 02:00 ; les 4 lignes de consommation absentes ont toutes été écrites après la sauvegarde (rattrapage des transcriptions à 02:31 et 14:10)
 - [x] Agent invité QEMU installé et actif — 17/12/2026 : option activée et VM 104 arrêtée puis démarrée par Kylian ; l'installation bloquait faute d'inodes sur `/var` (k3s, pod `staging-app` en boucle de redémarrage : 148 000 fichiers), k3s arrêté et désactivé avec l'accord de Kylian ; 13 conteneurs repartis, projview sain
-- [ ] Sauvegarde PBS prise avec gel du système de fichiers : `issuing guest-agent 'fs-freeze' command` dans le journal de la tâche
+- [x] Sauvegarde PBS prise avec gel du système de fichiers — 18/12/2026 : sur la VM 104, `qemu-ga` a reçu `guest-fsfreeze` à 02:00:15 puis `guest-fsthaw` à 02:00:16, pendant la sauvegarde de la nuit
 - [x] Fini quand : les formats listés dans la revue sont masqués, y compris dans l'historique déjà en base — 17/12/2026 : les 12 formats de la revue masqués et 4 cas à garder intacts (`redact.String`) ; copie de la base de production analysée sur la VM 104 (19 tables, 107 776 textes) : aucun secret en clair. Les 136 textes que le masquage modifierait encore sont déjà masqués, l'écart vient d'un deuxième passage sur le JSON brut, juste après `[MASQUÉ]`, ou sur des valeurs vides
 - [x] Fini quand : une autorisation sans PIN ou avec un mauvais PIN est refusée — 17/12/2026, mauvais PIN refusé au téléphone pendant la recette Codex, autorisations Claude et Codex avec le bon PIN
 - [x] Fini quand : aucune violation CSP sur les pages — 17/12/2026 : production `sha-9a73267` parcourue au format téléphone dans un navigateur sans interface (connexion, accueil, statistiques 7 j et 12 mois en clair et en sombre, historique et recherche, réglages, projet, session Claude, session Codex), en-tête CSP présent, 0 violation ; les sons (`blob:`) ne sont pas joués pendant ce parcours
@@ -200,7 +202,7 @@ Détail : `PLAN.md` et `docs/revue-2026-12-16.md` (F1 à F5). Code terminé le 1
 - [x] Déployé — 17/12/2026 : `sha-02d668f`, schéma 16 (migrations 0014 à 0016 essayées d'abord sur une copie dans un conteneur en lecture seule : 104 commits sur 298 rattachés à une session, routes fichiers, commits et push vérifiées) ; clé VAPID dans Vault (`vapid_private_key`), `.env` : `PROJVIEW_PUBLIC_URL` en `https://projview.lumero.fr`, `PROJVIEW_DIGEST_AT=08:30` ; démarrage avec `push=true` et `resume_quotidien=08:30`
 - [x] Fini quand : iPhone verrouillé qui vibre pour une demande Claude Code puis Codex, sans commande affichée, demande ouverte, PIN demandé (**Kylian**) — 17/12/2026, constaté par Kylian, avec la notification d'essai
 - [x] Fini quand : plein écran, badge juste, réglages par appareil respectés, une seule notification par attente (**Kylian**) — 17/12/2026 : installation en plein écran, réglages par appareil (texte neutre, heures de silence, types) et notification unique constatés ; badge retiré des critères par Kylian (il ne s'affiche pas et n'est pas utile)
-- [ ] Fini quand : résumé du matin sur Discord, fichiers et commits d'une session — 17/12/2026 : fichiers et commits d'une session, page Projet sur deux colonnes constatés par Kylian ; reste le résumé du 18/12 à 08:30
+- [ ] Fini quand : résumé du matin sur Discord, fichiers et commits d'une session — 17/12/2026 : fichiers et commits d'une session, page Projet sur deux colonnes constatés par Kylian ; résumé du 17/12 envoyé sur Discord le 18/12 à 08:30 (journal : « résumé quotidien », `envoi: ok`)
 
 ## Phase 11 — Application compagnon iOS native gratuite (D42)
 
