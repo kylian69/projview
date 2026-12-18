@@ -94,3 +94,12 @@ Cadre : branche `claude/phase-11` sur le MacBook, poussée. **Aucun changement d
   - tunnel sans connexion : HTTP 302 vers la page de connexion Cloudflare Access, en Wi-Fi (192 ms) comme en 4G (224 ms) ;
   - connexion par le navigateur intégré (`ASWebAuthenticationSession`, session partagée avec Safari) : Access ne sait pas rappeler `projview://`, la fenêtre se ferme seulement par « Annuler » ; ensuite l'app n'a reçu que le cookie `CF_AppSession` (cookie d'affinité posé sur la redirection), pas `CF_Authorization`, et la requête suivante repart en 302. La connexion faite dans le navigateur ne sert donc ni à l'app, ni a fortiori au widget ni aux réveils en arrière-plan ;
   - premier réveil en arrière-plan observé : accordé 15 min après la demande, résumé lu en 189 ms ; un réveil précédent a échoué sur délai dépassé (10 s).
+
+## Choix de l'authentification (18/12/2026)
+
+Kylian choisit la solution mixte, à mettre en œuvre en 11.2 :
+
+- par défaut, le réseau local (`http://192.168.1.21:8090`), sans rien exposer de plus ;
+- en déplacement, le tunnel `projview.lumero.fr` avec un jeton de service Cloudflare Access (en-têtes `CF-Access-Client-Id` et `CF-Access-Client-Secret`), rangé dans le trousseau partagé pour servir aussi au widget et aux réveils en arrière-plan ;
+- ordre d'essai : réseau local d'abord (délai court), puis le tunnel avec le jeton ;
+- le jeton et sa règle « Service Auth » sont créés par Kylian dans Access, limités à l'adresse du résumé, avec une durée de validité ; aucune création par Claude, et rien dans le dépôt, les journaux ou Vault sans accord.
