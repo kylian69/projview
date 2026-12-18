@@ -1,0 +1,3 @@
+// Copier en Local.xcconfig (ignoré par Git) et renseigner le Team ID
+// de la Personal Team (Xcode > Réglages > Comptes).
+DEVELOPMENT_TEAM =
