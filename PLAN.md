@@ -381,6 +381,8 @@ Preuve de concept sur le MacBook et l'iPhone de Kylian, avec le compte Apple gra
 
 Fini quand : un rapport dans `docs/ios.md` dit, point par point, ce qui marche, ce qui ne marche pas et ce qui change dans 11.2 à 11.4, et Kylian a choisi la méthode d'authentification.
 
+Faite le 18/12/2026, rapport `docs/ios.md`, D44.
+
 #### 11.2 — Widgets personnalisés
 
 - Écran d'accueil : petit, moyen et grand. Écran verrouillé : rectangulaire, circulaire et en ligne, selon les possibilités d'iOS.
@@ -396,6 +398,10 @@ Fini quand : un rapport dans `docs/ios.md` dit, point par point, ce qui marche, 
 - Actualisation manuelle par un bouton du widget, qui ne consomme pas le budget.
 - Couleurs et affichage personnalisables dans les limites d'iOS. L'écran verrouillé est rendu en monochrome, et l'utilisateur peut teinter l'écran d'accueil.
 - Données lues périodiquement auprès du serveur, dans les limites de rafraîchissement d'iOS.
+- Lecture du résumé : réseau local, puis tunnel avec le jeton de service Access (D44), par une seule fonction partagée par l'app, le widget et les réveils.
+- Le jeton et l'application Access du chemin du résumé sont créés par Kylian avant les essais en déplacement.
+- Côté serveur : `GET /api/mobile/summary` au format de `ios/Shared/Summary.swift` (moins de 4 Ko pour 8 sessions).
+- Vraie mise en page du grand widget.
 
 Fini quand : les widgets de chaque format affichent les données réelles de projview, et leur fréquence d'actualisation observée est notée.
 
@@ -408,6 +414,8 @@ Fini quand : les widgets de chaque format affichent les données réelles de pro
 - Actualisation quand l'application est active ou quand iOS accorde un temps d'arrière-plan. Aucune promesse de temps réel application suspendue : la PWA assure les alertes distantes.
 - Accès à la session depuis l'activité, dans les limites de navigation d'iOS (voir 11.1).
 - Relance au-delà de 8 h, à décider en 11.1.
+- Îlot compact sans texte sur l'iPhone Duo (symboles et jauges) ; `staleDate` jamais passée au lancement ; relancer l'activité après chaque réinstallation.
+- Page de session native comme cible des touchers ; Safari en secours, avec sa propre connexion Access.
 
 Fini quand : une Live Activity locale suit une session réelle sur l'écran verrouillé et dans la Dynamic Island (appareil compatible), et l'indication de données périmées apparaît quand l'application est suspendue.
 
@@ -420,6 +428,8 @@ Fini quand : une Live Activity locale suit une session réelle sur l'écran verr
   - association initiale avec le MacBook ;
   - installation et réinstallation en Wi-Fi, sans câble ;
   - renouvellement manuel de la signature tous les 7 jours.
+- Le renouvellement des 7 jours supprime la Live Activity : la relancer, ou le rappeler.
+- Procédure vérifiée : `xcodebuild -allowProvisioningUpdates` puis `xcrun devicectl device install app`, en Wi-Fi.
 - D'après Apple, l'association sans fil demande iOS 27 ou plus. Sinon, il faut une première association par câble, puis le Wi-Fi sur le même réseau suffit.
 - Étude d'une automatisation gratuite, avec les seuls outils d'Apple (optionnelle, à valider en conditions réelles) :
   - `launchd` (agent utilisateur) lance une vérification quotidienne ;
@@ -494,7 +504,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D41 | Codex | hooks Codex CLI (`projview codex-hook`, Linux) vers le même serveur, sessions `codex-…`, tokens de la trace locale sans coût ; autorisations Bash à distance réservées aux terminaux `projview codex` |
 | D42 | iPhone | PWA principale avec Web Push (phase 10) ; application compagnon native gratuite, widgets et Live Activities locales, compte Apple gratuit, installée depuis Xcode (phase 11) ; jamais de compte Apple payant, d'App Store ni d'application tierce |
 | D43 | Notifications et confort | Web Push écrit en Go standard (RFC 8291 et 8292), envoi limité aux services de push connus, une notification par attente et par appareil, rien de sensible ; commits rattachés aux sessions par machine, racine et fenêtre de temps ; résumé quotidien sur Discord |
-| D44 | Authentification de l'app iOS | réseau local par défaut ; en déplacement, tunnel avec un jeton de service Cloudflare Access créé par Kylian, limité au résumé, à durée limitée, rangé dans le trousseau partagé de l'app |
+| D44 | Authentification iOS | réseau local d'abord, puis tunnel avec un jeton de service Access créé par Kylian et gardé dans le trousseau partagé ; îlot compact sans texte, `staleDate` jamais passée, page de session native |
 
 ## 6. Risques
 

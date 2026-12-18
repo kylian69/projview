@@ -208,9 +208,9 @@ Détail : `PLAN.md` et `docs/revue-2026-12-16.md` (F1 à F5). Code terminé le 1
 
 ## Phase 11 — Application compagnon iOS native gratuite (D42)
 
-Détail : `PLAN.md`. Ajoutée le 17/12/2026, pas commencée. Compte Apple gratuit uniquement, décision définitive.
+Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le MacBook (branche `claude/phase-11`). Compte Apple gratuit uniquement, décision définitive.
 
-- [ ] 11.1 Étude de faisabilité sur le MacBook et l'iPhone (rapport `docs/ios.md`, choix de l'authentification par Kylian)
+- [x] 11.1 Étude de faisabilité sur le MacBook et l'iPhone (rapport `docs/ios.md`, choix de l'authentification par Kylian) — 18/12/2026. Tout marche avec le compte gratuit : signature 7 jours, installation en Wi-Fi, widgets des 6 formats, Live Activity, Dynamic Island sur les deux écrans de l'iPhone Duo, App Group et trousseau partagé, réveils en arrière-plan, ouverture par `projview://session/<id>`. Authentification choisie par Kylian : réseau local, puis jeton de service Access en déplacement (D44). Durée de vie de la Live Activity et fréquence d'arrière-plan sur plusieurs jours à compléter.
 - [ ] 11.2 Widgets de l'écran d'accueil et de l'écran verrouillé sur les données réelles
 - [ ] 11.3 Live Activities locales et Dynamic Island
 - [ ] 11.4 Installation, réinstallation en Wi-Fi, renouvellement manuel documenté
