@@ -409,3 +409,9 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - Résumé quotidien à `PROJVIEW_DIGEST_AT`. Il part une seule fois par jour (table `digests`) et rattrape l'envoi au démarrage jusqu'à midi. Rien n'est envoyé un jour sans activité.
   - Migrations 0014 (push), 0015 (commits) et 0016 (résumés), une par lot au lieu d'une seule 0014.
 - Raisons : aucune dépendance ni service tiers en plus des services de push eux-mêmes, et Discord garde son rôle. La partie déclarative suffit à iOS ; le service worker couvre les navigateurs de bureau et le remplacement des notifications d'une même session.
+
+### D44 — Authentification de l'app iOS (18/12/2026)
+
+- Contexte : l'étude 11.1 montre que la connexion Access faite dans le navigateur intégré de l'app reste dans ce navigateur. L'app ne reçoit pas `CF_Authorization` et retombe en 302. Le widget et les réveils en arrière-plan ne peuvent donc pas s'en servir.
+- Choix : le réseau local par défaut ; en déplacement, le tunnel avec un jeton de service Cloudflare Access créé par Kylian, limité au résumé, avec une durée de validité, et rangé dans le trousseau partagé de l'app.
+- Raisons : c'est la seule méthode qui marche aussi en 4G depuis le widget et en arrière-plan, sans modifier le serveur. Le réseau local reste prioritaire pour ne pas dépendre du tunnel à la maison.

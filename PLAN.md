@@ -494,6 +494,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D41 | Codex | hooks Codex CLI (`projview codex-hook`, Linux) vers le même serveur, sessions `codex-…`, tokens de la trace locale sans coût ; autorisations Bash à distance réservées aux terminaux `projview codex` |
 | D42 | iPhone | PWA principale avec Web Push (phase 10) ; application compagnon native gratuite, widgets et Live Activities locales, compte Apple gratuit, installée depuis Xcode (phase 11) ; jamais de compte Apple payant, d'App Store ni d'application tierce |
 | D43 | Notifications et confort | Web Push écrit en Go standard (RFC 8291 et 8292), envoi limité aux services de push connus, une notification par attente et par appareil, rien de sensible ; commits rattachés aux sessions par machine, racine et fenêtre de temps ; résumé quotidien sur Discord |
+| D44 | Authentification de l'app iOS | réseau local par défaut ; en déplacement, tunnel avec un jeton de service Cloudflare Access créé par Kylian, limité au résumé, à durée limitée, rangé dans le trousseau partagé de l'app |
 
 ## 6. Risques
 
