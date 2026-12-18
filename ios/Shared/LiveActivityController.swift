@@ -10,7 +10,12 @@ enum LiveActivityController {
     /// Au-delà, iOS marque l'activité comme périmée (`context.isStale`).
     static let staleAfter: TimeInterval = 15 * 60
 
-    static var running: [Activity<Attributes>] { Activity<Attributes>.activities }
+    /// Activités encore affichées. `Activity.activities` garde aussi celles
+    /// qu'iOS a terminées (par exemple à la réinstallation de l'application) :
+    /// les mettre à jour n'a aucun effet, il faut en lancer une nouvelle.
+    static var running: [Activity<Attributes>] {
+        Activity<Attributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+    }
 
     static var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
@@ -32,7 +37,7 @@ enum LiveActivityController {
         let target = sessionID.map { "session \($0)" } ?? "vue globale"
         if let existing = running.first(where: { $0.attributes.sessionID == sessionID }) {
             await existing.update(content(state))
-            log.append(.app, "Live Activity déjà lancée (\(target)) : mise à jour")
+            log.append(.app, "Live Activity déjà lancée (\(target), \(existing.activityState)) : mise à jour")
             return existing.id
         }
         do {
