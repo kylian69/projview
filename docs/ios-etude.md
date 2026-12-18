@@ -1,0 +1,73 @@
+# Étude de faisabilité iOS (phase 11.1) — plan approuvé le 18/12/2026
+
+Suivi : étapes 1 et 2 faites (`ios/`, modèle du résumé et test des 4 Ko, pire cas ≈ 2,9 Ko pour 8 sessions). Le rapport final ira dans `docs/ios.md`.
+
+
+## Contexte
+
+D42 prévoit une application native gratuite (compte Apple gratuit, Xcode, sans App Store) avec widgets et Live Activities, en complément de la PWA. Avant de développer (11.2 à 11.4), il faut une preuve de concept sur le MacBook et l'iPhone Duo de Kylian (iOS 27.3), qui vérifie chaque limite connue. Il faut aussi faire choisir à Kylian la méthode d'authentification derrière Cloudflare Access. Livrable : `docs/ios.md`, point par point (marche / ne marche pas / ce qui change pour 11.2 à 11.4).
+
+État au 18/12 : Xcode 27.3 et macOS 27.3. Compte Apple gratuit ajouté à Xcode (Personal Team, Team ID dans `ios/Config/Local.xcconfig`, non versionné). iPhone associé en Wi-Fi, mode développeur activé, iOS 27.3, modèle `iPhone19,4`. Pas encore de certificat de signature : Xcode le créera à la première installation (étape 6).
+
+Cadre : branche `claude/phase-11` sur le MacBook, poussée. **Aucun changement du serveur, de Cloudflare Access ni de Vault.** `PLAN.md`, `avancement.md` et `decisions.md` ne sont pas modifiés : les textes proposés iront dans le résumé final.
+
+## Ce que je code (dossier `ios/`, preuve de concept jetable mais propre)
+
+1. **Projet Xcode écrit à la main, outils Apple seulement** (pas de XcodeGen) : un `project.pbxproj` minimal à dossiers synchronisés (format Xcode 16+), donc court et lisible. Si `xcodebuild -list` ou la compilation pour le simulateur échoue, Kylian crée le projet depuis le modèle Xcode et j'y place les sources.
+   - Cibles : `ProjviewApp` (`fr.lumero.projview`) et `ProjviewWidgets` (`fr.lumero.projview.widgets`, WidgetKit + ActivityKit). Il y a donc 2 identifiants d'application sur les 10 par 7 jours, et je ne crée aucun identifiant de plus.
+   - App Group `group.fr.lumero.projview` et groupe de trousseau partagé.
+   - L'équipe (Team ID) va dans `ios/Local.xcconfig`, ignoré par Git, avec un `Local.xcconfig.example` sans valeur.
+2. **Modèle de résumé** (`Shared/Summary.swift`) : le format envisagé pour la future `GET /api/mobile/summary` (sessions actives et en attente, agent Claude/Codex, projet, état, contexte en %, tokens et coût, échéance de reprise, `generated_at`). Un test vérifie qu'un résumé de 8 sessions reste sous 4 Ko en JSON.
+3. **Application** (SwiftUI, une page) :
+   - URL du résumé et secret saisis dans l'app. Le secret va dans le trousseau partagé, les données dans l'App Group.
+   - Boutons : actualiser, démarrer, mettre à jour ou arrêter une Live Activity, recharger les widgets.
+   - `BGAppRefreshTask` enregistrée ; chaque réveil est horodaté dans un journal de l'App Group, affiché dans l'app et exportable. C'est la base de la fréquence observée.
+   - Schéma d'URL `projview://session/<id>`, qui ouvre une page minimale de session, avec un bouton « Ouvrir dans projview » vers Safari ou la PWA.
+4. **Widgets** : petit, moyen et grand ; rectangulaire, circulaire et en ligne pour l'écran verrouillé.
+   - Données lues dans l'App Group, plus une variante qui fait sa propre requête réseau.
+   - Bouton App Intent « actualiser » ; `Text(timerInterval:)` pour le compte à rebours de reprise ; heure de la dernière donnée.
+   - Chaque `getTimeline` est noté dans le journal.
+5. **Live Activity** : carte de l'écran verrouillé et Dynamic Island en affichage minimal, compact et étendu.
+   - `staleDate` à +15 min, chronomètre local.
+   - Démarrage depuis l'app, et essai d'un démarrage par `LiveActivityIntent` depuis un bouton du widget.
+6. **Source de données de la preuve** : un fichier `ios/fixtures/summary.json` réaliste (anonymisé), servi depuis le MacBook sur le Wi-Fi (`python3 -m http.server`). Il n'y a pas de vraies données ni de jeton projview dans cette étape. L'usage du jeton de lecture réel par le LAN serait une option, seulement avec ton accord.
+
+## Essais d'authentification (sans toucher à Access)
+
+- **LAN** : depuis l'iPhone en Wi-Fi, `http://192.168.1.21:8090/api/health`. Points à vérifier : l'exception ATS `NSAllowsLocalNetworking`, l'invite « réseau local », et le comportement en 4G (échec attendu, à mesurer).
+- **Access par `ASWebAuthenticationSession`** : connexion à `https://projview.lumero.fr`. Il faut vérifier si le cookie `CF_Authorization` est récupérable pour `URLSession`. On s'attend à ce qu'il ne le soit pas, puisque les cookies de cette session sont à part. Ensuite : ce que voient un widget et une tâche d'arrière-plan, et la durée de 24 h.
+- **Jeton de service Access** : analyse sur documentation seulement (il faudrait une application Access propre à `/api/mobile/*`, une politique « Service Auth », plus le secret projview par appareil). Je n'en crée aucun. Si tu veux l'essayer, c'est toi qui le crées, plus tard.
+- Le rapport compare les trois pistes (sécurité, 4G, widgets en arrière-plan, effort, révocation), avec une recommandation. **Le choix t'appartient.**
+
+## Ce qui te revient (sur l'iPhone et dans Xcode)
+
+1. Xcode > Réglages > Comptes : ajouter ton identifiant Apple (Personal Team), puis me donner le Team ID ou le mettre dans `Local.xcconfig`.
+2. Associer l'iPhone (sans fil, iOS 27), activer le mode développeur, faire confiance au certificat après la première installation.
+3. Observer et photographier sur l'iPhone Duo, plié et déplié : widgets, carte de l'écran verrouillé, Dynamic Island minimale, compacte et étendue sur les deux écrans. Device Hub sert en complément.
+4. Garder l'app installée 3 à 4 jours, puis m'envoyer l'export du journal (réveils en arrière-plan, actualisations des widgets).
+5. Choisir la méthode d'authentification.
+
+## Étapes, une à la fois, chacune commitée et poussée
+
+1. Créer la branche, puis le squelette Xcode et `.gitignore`. Vérifier `xcodebuild -list` et la compilation pour le simulateur.
+2. Modèle, fixture et test des 4 Ko (`xcodebuild test` sur le simulateur).
+3. Application : page, trousseau, App Group, journal, `BGAppRefreshTask`, schéma d'URL.
+4. Widgets de chaque format et bouton d'actualisation.
+5. Live Activity et Dynamic Island, avec un premier essai dans le simulateur (iPhone avec Dynamic Island).
+6. Première installation sur l'iPhone (avec toi) : signature, limite de 3 apps (est-ce que l'extension compte ?), identifiants consommés, durée affichée du profil (`security cms -D` sur le profil embarqué).
+7. Essais d'authentification LAN et `ASWebAuthenticationSession`.
+8. Essais sur l'appareil (Dynamic Island, plié et déplié, ouverture depuis le widget et l'activité, Live Activity au-delà de 8 h lancée le soir).
+9. Rédaction de `docs/ios.md` en plusieurs passes de moins de 150 lignes. La fréquence d'arrière-plan y est complétée après les jours d'observation.
+10. Résumé final, avec les textes proposés pour `PLAN.md` (corrections éventuelles de 11.2 à 11.4), `avancement.md` et `decisions.md` (D44 : méthode d'authentification et conclusions de l'étude).
+
+## Vérification
+
+- `xcodebuild -scheme ProjviewApp -destination 'platform=iOS Simulator,…' build test` vert à chaque étape.
+- Sur l'appareil : `xcrun devicectl device install app` puis lancement. Les captures et le journal exporté servent de preuves dans `docs/ios.md`.
+- Fini quand : `docs/ios.md` couvre chaque puce de 11.1 (marche, ne marche pas, impact) et tu as choisi l'authentification.
+
+## Risques déjà identifiés
+
+- Sans pbxproj valide, il faudra passer par le modèle Xcode (5 min de ta part).
+- `ASWebAuthenticationSession` ne partage probablement pas ses cookies : cette piste ne conviendrait sans doute pas aux widgets en arrière-plan.
+- La Dynamic Island de l'iPhone Duo n'est pas documentée sur l'écran intérieur : seul l'essai réel tranche.
