@@ -106,3 +106,30 @@ Kylian choisit la solution mixte, à mettre en œuvre en 11.2 :
 - Ouverture depuis les widgets (étape 8, 18/12 vers 14 h 45) : chaque toucher est noté « ouverture de la session <id> » dans le journal, l'app s'ouvre sur la page de la session. Vérifié pour le petit widget (session la plus urgente), les lignes du grand widget (deux sessions différentes) et le widget rectangulaire de l'écran verrouillé. Une ouverture d'iOS crée une ligne `link` immédiatement suivie de « premier plan ».
 - Le grand widget n'est que le moyen avec 7 lignes au lieu de 3 : en 11.2, prévoir une vraie mise en page (chronomètres, reprise après limite, actions).
 - Widgets de l'écran verrouillé : rond et rectangle placés sous l'heure ; la ligne (`accessoryInline`) se place à part, sur la date au-dessus de l'heure, ce qui n'est pas évident.
+
+## Résumé final et textes proposés pour la session principale (18/12/2026)
+
+Branche `claude/phase-11` : dossier `ios/` (preuve de concept : app, extension des widgets et de la Live Activity, 20 tests Swift sur le simulateur « iPhone Duo »), `docs/ios.md` (rapport), `docs/ios-etude.md` (plan et journal des essais). Rien de changé sur le serveur, dans Access ni dans Vault. `ios/Config/Local.xcconfig` (Team ID) n'est pas versionné. À compléter après la fusion, sans bloquer 11.2 : durée de vie de la Live Activity (nuit du 18 au 19/12) et fréquence d'arrière-plan sur 3 ou 4 jours.
+
+**`docs/avancement.md`, phase 11** : cocher « 11.1 Étude de faisabilité » avec la date du 18/12/2026, et ajouter : « Rapport `docs/ios.md`. Tout marche avec le compte gratuit (signature 7 jours, installation en Wi-Fi, widgets des 6 formats, Live Activity, Dynamic Island sur les deux écrans de l'iPhone Duo, App Group et trousseau partagé, réveils en arrière-plan, ouverture par `projview://session/<id>`). Authentification choisie par Kylian : réseau local, puis jeton de service Access en déplacement (D44). Durée de vie de la Live Activity et fréquence d'arrière-plan sur plusieurs jours à compléter. »
+
+**`docs/decisions.md`** :
+
+> ### D44 — Authentification et conclusions de l'étude iOS (18/12/2026)
+>
+> - Contexte : étude 11.1 (D42) sur l'iPhone Duo, compte Apple gratuit. La connexion Access faite dans le navigateur intégré (`ASWebAuthenticationSession`) reste dans Safari : l'app ne reçoit pas `CF_Authorization` et retombe en 302, donc ni le widget ni les réveils en arrière-plan ne peuvent s'en servir.
+> - Choix :
+>   - lecture du résumé par le réseau local d'abord (délai court), puis par le tunnel avec un jeton de service Cloudflare Access en déplacement ; une application Access propre au chemin du résumé, politique « Service Auth », jeton créé par Kylian avec une durée de validité, rangé dans le trousseau partagé de l'iPhone ; le secret projview du résumé reste exigé en plus ;
+>   - l'îlot compact de la Dynamic Island n'affiche aucun texte (capsule verticale étroite sur les deux écrans de l'iPhone Duo) ;
+>   - la `staleDate` d'une Live Activity n'est jamais dans le passé au lancement, et la vue signale elle-même une donnée de plus de 15 min ;
+>   - un toucher sur un widget ou l'activité ouvre une page de session native ; « Ouvrir dans projview » mène à Safari, pas à la PWA.
+> - Raisons : seule méthode qui marche en 4G depuis le widget et en arrière-plan sans modifier le serveur ni affaiblir Access ; le réseau local évite de dépendre du tunnel à la maison. Les choix d'affichage viennent des essais sur l'appareil (texte tronqué, activité invisible avec une échéance passée).
+
+Ligne du tableau de `PLAN.md` (section 5) : `| D44 | Authentification iOS | réseau local d'abord, puis tunnel avec un jeton de service Access créé par Kylian et gardé dans le trousseau partagé ; îlot compact sans texte, staleDate jamais passée, page de session native |`
+
+**`PLAN.md`, sous-parties de la phase 11** :
+
+- 11.1 : ajouter « Faite le 18/12/2026, rapport `docs/ios.md`, D44. »
+- 11.2 : ajouter les puces « Lecture du résumé : réseau local, puis tunnel avec le jeton de service Access (D44), une seule fonction partagée par l'app, le widget et les réveils » ; « Le jeton et l'application Access du chemin du résumé sont créés par Kylian avant les essais en déplacement » ; « Côté serveur : `GET /api/mobile/summary` au format de `ios/Shared/Summary.swift` (moins de 4 Ko pour 8 sessions) » ; « Vraie mise en page du grand widget ».
+- 11.3 : ajouter « Îlot compact sans texte sur l'iPhone Duo (symboles et jauges) ; `staleDate` jamais passée au lancement ; relancer l'activité après chaque réinstallation » ; « Page de session native comme cible des touchers ; Safari en secours, avec sa propre connexion Access ».
+- 11.4 : ajouter « Le renouvellement des 7 jours supprime la Live Activity : la relancer ou le rappeler » et « Procédure vérifiée : `xcodebuild -allowProvisioningUpdates` puis `xcrun devicectl device install app`, en Wi-Fi ».
