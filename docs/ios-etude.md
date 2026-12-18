@@ -103,3 +103,6 @@ Kylian choisit la solution mixte, à mettre en œuvre en 11.2 :
 - en déplacement, le tunnel `projview.lumero.fr` avec un jeton de service Cloudflare Access (en-têtes `CF-Access-Client-Id` et `CF-Access-Client-Secret`), rangé dans le trousseau partagé pour servir aussi au widget et aux réveils en arrière-plan ;
 - ordre d'essai : réseau local d'abord (délai court), puis le tunnel avec le jeton ;
 - le jeton et sa règle « Service Auth » sont créés par Kylian dans Access, limités à l'adresse du résumé, avec une durée de validité ; aucune création par Claude, et rien dans le dépôt, les journaux ou Vault sans accord.
+- Ouverture depuis les widgets (étape 8, 18/12 vers 14 h 45) : chaque toucher est noté « ouverture de la session <id> » dans le journal, l'app s'ouvre sur la page de la session. Vérifié pour le petit widget (session la plus urgente), les lignes du grand widget (deux sessions différentes) et le widget rectangulaire de l'écran verrouillé. Une ouverture d'iOS crée une ligne `link` immédiatement suivie de « premier plan ».
+- Le grand widget n'est que le moyen avec 7 lignes au lieu de 3 : en 11.2, prévoir une vraie mise en page (chronomètres, reprise après limite, actions).
+- Widgets de l'écran verrouillé : rond et rectangle placés sous l'heure ; la ligne (`accessoryInline`) se place à part, sur la date au-dessus de l'heure, ce qui n'est pas évident.
