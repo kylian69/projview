@@ -213,8 +213,11 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
 - [x] 11.1 Étude de faisabilité sur le MacBook et l'iPhone (rapport `docs/ios.md`, choix de l'authentification par Kylian) — 18/12/2026. Tout marche avec le compte gratuit : signature 7 jours, installation en Wi-Fi, widgets des 6 formats, Live Activity, Dynamic Island sur les deux écrans de l'iPhone Duo, App Group et trousseau partagé, réveils en arrière-plan, ouverture par `projview://session/<id>`. Authentification choisie par Kylian : réseau local, puis jeton de service Access en déplacement (D44). Durée de vie de la Live Activity et fréquence d'arrière-plan sur plusieurs jours à compléter.
 - [ ] 11.2 Widgets de l'écran d'accueil et de l'écran verrouillé sur les données réelles
   - [x] Partie iOS (Codex sur le MacBook, [branche `codex/phase-11-2`](https://github.com/kylian69/projview/tree/codex/phase-11-2)) — 21/12/2026 : accès réseau local puis tunnel, réglages, widgets des 6 formats configurables, variante « réseau » ; 29 tests Swift verts ; fusionnée sans déploiement
-  - [ ] Partie serveur : `GET /api/mobile/summary` avec le jeton mobile dédié (D45), puis jeton dans Vault et le `.env`
-  - [ ] Ajustements iOS : `limited_until`, `branch`, libellés de `waiting_kind`, « Jeton mobile », test sur `tests/fixtures/mobile-summary.json`, exception ATS vérifiée à l'installation
+  - [x] Partie serveur : `GET /api/mobile/summary` avec le jeton mobile dédié (D45) — 21/12/2026, `sha-2f8ae7e` (schéma 16) ; jeton ajouté au `.env` ; en production : 200 avec le jeton mobile, 401 sans jeton ou avec le jeton de lecture, `waiting` égal au badge
+  - [ ] Jeton mobile rangé dans Vault, clé `mobile_token` (**Kylian**)
+  - [x] Ajustements iOS au résumé réel (`limited_until`, `branch`, motifs d'attente, « Jeton mobile », 404, test sur `tests/fixtures/mobile-summary.json`) — 21/12/2026, branche `claude/phase-11-2-ajustements`, 32 tests Swift verts
+  - [ ] Installation sur l'iPhone, exception ATS et widgets de chaque format sur les données réelles en Wi-Fi (**Kylian**)
+  - [ ] Essai en 4G par le tunnel, après création du jeton de service Access (**Kylian**), et fréquence d'actualisation notée
 - [ ] 11.3 Live Activities locales et Dynamic Island
 - [ ] 11.4 Installation, réinstallation en Wi-Fi, renouvellement manuel documenté
 - [ ] 11.4 Renouvellement automatique (`launchd`, `xcodebuild`, `devicectl`) essayé sur une échéance réelle, ou non-faisabilité expliquée

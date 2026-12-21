@@ -403,6 +403,7 @@ Faite le 18/12/2026, rapport `docs/ios.md`, D44.
 - Côté serveur : `GET /api/mobile/summary` au format de `ios/Shared/Summary.swift` (moins de 4 Ko pour 8 sessions).
 - Vraie mise en page du grand widget.
 - Le widget lit lui-même le serveur (variante « réseau »), sans dépendre des réveils de l'app ; fréquence de référence de 15 à 16 min environ, moins la nuit.
+- Risque à traiter : jeton mobile envoyé en clair sur le réseau local (Wi-Fi de la maison seulement, ou HTTPS local), voir D45.
 
 Fini quand : les widgets de chaque format affichent les données réelles de projview, et leur fréquence d'actualisation observée est notée.
 
@@ -507,7 +508,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D42 | iPhone | PWA principale avec Web Push (phase 10) ; application compagnon native gratuite, widgets et Live Activities locales, compte Apple gratuit, installée depuis Xcode (phase 11) ; jamais de compte Apple payant, d'App Store ni d'application tierce |
 | D43 | Notifications et confort | Web Push écrit en Go standard (RFC 8291 et 8292), envoi limité aux services de push connus, une notification par attente et par appareil, rien de sensible ; commits rattachés aux sessions par machine, racine et fenêtre de temps ; résumé quotidien sur Discord |
 | D44 | Authentification iOS | réseau local d'abord, puis tunnel avec un jeton de service Access créé par Kylian et gardé dans le trousseau partagé ; îlot compact sans texte, `staleDate` jamais passée, page de session native |
-| D45 | Widgets iOS et résumé mobile | jeton mobile dédié (`PROJVIEW_MOBILE_TOKEN`), valable seulement pour `GET /api/mobile/summary` ; contrat du résumé (tokens totaux, `waiting` comme le badge, `limited_until`, `branch` des worktrees, dates sans fractions, moins de 4 Ko) ; exception ATS sur l'IP locale à vérifier |
+| D45 | Widgets iOS et résumé mobile | jeton mobile dédié (`PROJVIEW_MOBILE_TOKEN`), valable seulement pour `GET /api/mobile/summary` ; contrat du résumé (tokens totaux, `waiting` comme le badge, `limited_until`, `branch` des worktrees, dates sans fractions, moins de 4 Ko) ; exception ATS sur l'IP locale |
 
 ## 6. Risques
 

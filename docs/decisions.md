@@ -435,6 +435,7 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
     - au plus 8 sessions et moins de 4 096 octets ;
     - rien de sensible : ni dossier complet, ni prompt, ni commande, ni machine.
   - Exemple partagé `tests/fixtures/mobile-summary.json`, produit par les tests du serveur et décodé par ceux de l'app.
-  - Exception ATS limitée à l'adresse `192.168.1.21` au lieu de `NSAllowsLocalNetworking`, qui avait été validé pendant l'étude. Apple déconseille peut-être les adresses IP dans `NSExceptionDomains` : c'est à vérifier à la première installation, sinon on revient à `NSAllowsLocalNetworking`.
-  - Côté app : pas de redirection suivie, pas de bascule vers le tunnel sur 401 ou 403, aucun secret dans le journal.
+  - Exception ATS limitée à l'adresse `192.168.1.21` au lieu de `NSAllowsLocalNetworking`, qui avait été validé pendant l'étude. D'après la documentation d'Apple relevée par la session du MacBook, `NSExceptionDomains` accepte une adresse IP depuis iOS 17. À confirmer à l'installation ; `NSAllowsLocalNetworking` reste le repli.
+  - Côté app : pas de redirection suivie, pas de bascule vers le tunnel sur 401, 403 ou 404 (404 : jeton mobile non configuré), aucun secret dans le journal.
+  - Risque connu, à trancher : l'app essaie d'abord `http://192.168.1.21` et y envoie le jeton mobile en clair, même sur un autre Wi-Fi qui utilise la même plage d'adresses. Portée limitée au résumé, jeton révocable. Pistes : réseau local seulement sur le Wi-Fi de la maison, ou HTTPS sur le réseau local.
 - Raisons : le jeton de lecture ouvre toute l'API, prompts compris. Un jeton limité au résumé se révoque seul si l'iPhone est perdu. Le chiffre du widget doit égaler celui des notifications. Le `.iso8601` de Swift refuse les fractions de seconde.
