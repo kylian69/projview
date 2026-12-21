@@ -74,3 +74,18 @@ struct WidgetScopeTests {
         }
     }
 }
+
+extension SessionDisplayTests {
+    @Test func hidesCodexCostsAndBoundsGauge() throws {
+        var row = try Summary.decoder.decode(Summary.self, from: SummaryTests.fixture()).sessions[0]
+        #expect(row.statusLabel == "permission")
+        row.agent = .codex
+        let label = row.usageLabel
+        row.costUsd = nil
+        #expect(!label.isEmpty && row.usageLabel == label)
+        row.contextPct = -1
+        #expect(row.percent == 0)
+        row.contextPct = 101
+        #expect(row.percent == 100)
+    }
+}
