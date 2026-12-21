@@ -3,7 +3,7 @@ import Testing
 @testable import ProjviewApp
 
 struct NetworkTests {
-    @Test(arguments: [200, 302, 503, 401, 403, -1, -2, -3])
+    @Test(arguments: [200, 302, 503, 401, 403, 404, -1, -2, -3])
     func routing(_ status: Int) async throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -39,7 +39,7 @@ struct NetworkTests {
             if local && status == -2 { return (Data("{}".utf8), 200) }
             return (data, local ? status : 200)
         }
-        if [401, 403, -3].contains(status) {
+        if [401, 403, 404, -3].contains(status) {
             await #expect(throws: FetchError.self) { try await client.fetch(from: .widget) }
             #expect(store.lastFetch == nil)
             #expect(store.lastError != nil)
@@ -49,7 +49,7 @@ struct NetworkTests {
             #expect(receipt.route == (status == 200 ? "Réseau local" : "Tunnel"))
             #expect(store.lastFetch != nil)
         }
-        #expect(calls == ([200, 401, 403].contains(status) ? 1 : 2))
+        #expect(calls == ([200, 401, 403, 404].contains(status) ? 1 : 2))
         #expect(try Data(contentsOf: file) == data)
         let persisted = log.exportText() + String(describing: defaults.persistentDomain(forName: suite))
         for value in values { #expect(!persisted.contains(value)) }

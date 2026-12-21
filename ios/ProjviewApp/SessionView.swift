@@ -17,9 +17,10 @@ struct SessionView: View {
             if let s = session {
                 Section {
                     LabeledContent("Projet", value: s.project)
+                    if let b = s.branch, !b.isEmpty { LabeledContent("Branche", value: b) }
                     LabeledContent("Agent", value: s.agent == .codex ? "Codex" : "Claude Code")
-                    LabeledContent("État", value: s.state.rawValue
-                                   + (s.waitingKind.map { " · \($0)" } ?? ""))
+                    LabeledContent("État", value: s.state.label
+                                   + (s.state == .waiting ? " · \(s.statusLabel)" : ""))
                     if let pct = s.contextPct {
                         LabeledContent("Contexte") {
                             ProgressView(value: min(pct, 100), total: 100) {
@@ -35,9 +36,9 @@ struct SessionView: View {
                         Text(timerInterval: s.startedAt...Date.distantFuture, countsDown: false)
                             .monospacedDigit()
                     }
-                    if let r = s.resumeAt, r > .now {
-                        LabeledContent("Reprise dans") {
-                            Text(timerInterval: Date.now...r).monospacedDigit()
+                    if let c = s.countdown, c.date > .now {
+                        LabeledContent(c.label) {
+                            Text(timerInterval: Date.now...c.date).monospacedDigit()
                         }
                     }
                     LabeledContent("Dernier événement",

@@ -7,7 +7,8 @@ import Foundation
 struct Summary: Codable, Equatable {
     /// Heure à laquelle le serveur a produit le résumé.
     var generatedAt: Date
-    /// Sessions qui attendent une action (attente, demande d'autorisation).
+    /// Sessions à traiter, même calcul que le badge du serveur : attente,
+    /// erreur, et limite d'usage sans reprise prévue ou à la reprise annulée.
     var waiting: Int
     /// Sessions ouvertes (ni fermées ni silencieuses).
     var active: Int
@@ -24,6 +25,8 @@ struct SessionSummary: Codable, Equatable, Hashable, Identifiable {
     var id: String
     var agent: Agent
     var project: String
+    /// Branche de la copie de travail, envoyée pour un worktree seulement.
+    var branch: String? = nil
     var state: SessionState
     /// Motif d'attente (`permission`, `input`…) quand `state == .waiting`.
     var waitingKind: String?
@@ -36,6 +39,9 @@ struct SessionSummary: Codable, Equatable, Hashable, Identifiable {
     var lastEventAt: Date
     /// Reprise prévue après une limite d'usage (D32).
     var resumeAt: Date?
+    /// Fin de la limite d'usage, quand aucune reprise n'est prévue ou en plus
+    /// de la reprise.
+    var limitedUntil: Date? = nil
     var pinned: Bool
 }
 

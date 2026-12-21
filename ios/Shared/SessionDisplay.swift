@@ -72,11 +72,41 @@ extension SessionSummary {
 
     var statusLabel: String {
         guard state == .waiting else { return state.label }
-        switch waitingKind {
-        case "permission": return "permission"
-        case "input": return "question"
-        default: return state.label
+        return Self.waitingLabel(waitingKind)
+    }
+
+    /// Libellé du motif d'attente envoyé par le serveur ; toute valeur
+    /// inconnue (ajoutée plus tard) donne un libellé générique.
+    static func waitingLabel(_ kind: String?) -> String {
+        switch kind {
+        case "permission": "permission"
+        case "input": "question"
+        case "elicitation": "précision demandée"
+        case "idle": "attend une réponse"
+        default: "en attente"
         }
+    }
+
+    /// Projet, suivi de la branche pour un worktree.
+    var title: String {
+        guard let branch, !branch.isEmpty else { return project }
+        return "\(project) · \(branch)"
+    }
+
+    /// Compte à rebours d'une limite d'usage : la reprise prévue (D32) si elle
+    /// existe, sinon la fin de la limite, avec un libellé distinct.
+    var countdown: Countdown? {
+        if let resumeAt { return Countdown(date: resumeAt, isResume: true) }
+        if let limitedUntil { return Countdown(date: limitedUntil, isResume: false) }
+        return nil
+    }
+
+    struct Countdown: Equatable {
+        let date: Date
+        let isResume: Bool
+        var label: String { isResume ? "Reprise dans" : "Fin de la limite dans" }
+        var symbol: String { isResume ? "hourglass" : "clock.badge.exclamationmark" }
+        var doneLabel: String { isResume ? "Échue" : "Levée" }
     }
 
     var percent: Int? { contextPct.map { Int(min(100, max(0, $0)).rounded()) } }

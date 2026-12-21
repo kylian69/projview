@@ -6,14 +6,16 @@ enum FetchError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .address: "Adresse non autorisée pour cette compilation"
-        case .token: "Jeton de lecture manquant"
+        case .token: "Jeton mobile manquant"
         case .credentials: "Identifiants invalides"
         case .missingAccess: "Réseau local indisponible, tunnel non configuré"
         case .network: "Connexion impossible ou délai dépassé"
         case .invalid: "Résumé invalide"
         case .size: "Résumé de 4 Ko ou plus"
         case .cache: "Enregistrement du résumé impossible"
-        case .status(let code): "HTTP \(code)" + ([401, 403].contains(code) ? " · accès refusé" : "")
+        case .status(401): "HTTP 401 · jeton mobile refusé"
+        case .status(404): "HTTP 404 · jeton mobile pas encore configuré sur le serveur"
+        case .status(let code): "HTTP \(code)" + (code == 403 ? " · accès refusé" : "")
         }
     }
 }
@@ -93,7 +95,7 @@ struct SummaryClient {
             catch {
                 try Task.checkCancellation()
                 let reason = error as? FetchError ?? .network
-                if settings.fixture || [.cache, .status(401), .status(403)].contains(reason) { throw reason }
+                if settings.fixture || [.cache, .status(401), .status(403), .status(404)].contains(reason) { throw reason }
                 log.append(source, "Échec local · " + reason.localizedDescription)
                 guard settings.hasAccess else {
                     throw reason == .network ? FetchError.missingAccess : reason
