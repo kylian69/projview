@@ -61,3 +61,23 @@ extension Summary {
         now.timeIntervalSince(generatedAt) > after
     }
 }
+
+extension SessionSummary {
+    var usageLabel: String {
+        var parts = [String]()
+        if let tokens { parts.append("\(tokens.formatted(.number.notation(.compactName))) tok") }
+        if agent == .claude, let costUsd { parts.append(costUsd.formatted(.currency(code: "USD"))) }
+        return parts.joined(separator: " · ")
+    }
+
+    var statusLabel: String {
+        guard state == .waiting else { return state.label }
+        switch waitingKind {
+        case "permission": return "permission"
+        case "input": return "question"
+        default: return state.label
+        }
+    }
+
+    var percent: Int? { contextPct.map { Int(min(100, max(0, $0)).rounded()) } }
+}

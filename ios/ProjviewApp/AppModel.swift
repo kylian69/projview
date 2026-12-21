@@ -6,9 +6,6 @@ import WidgetKit
 @MainActor
 @Observable
 final class AppModel {
-    var summaryURLText: String
-    var webURLText: String
-    var hasSecret: Bool
     var summary: Summary?
     var lastFetch: Date?
     var lastError: String?
@@ -29,12 +26,6 @@ final class AppModel {
         self.store = store
         self.secrets = secrets
         self.log = log
-        summaryURLText = store.summaryURL?.absoluteString ?? ""
-        webURLText = store.webURL.absoluteString
-        hasSecret = secrets.read() != nil
-        log.append(.app, "démarrage, trousseau partagé "
-                   + (secrets.accessGroup == nil ? "absent" : "résolu")
-                   + (hasSecret ? ", secret présent" : ", pas de secret"))
         reloadFromStore()
     }
 
@@ -47,36 +38,6 @@ final class AppModel {
         mirrorLog()
         activityCount = LiveActivityController.running.count
         activitiesEnabled = LiveActivityController.enabled
-    }
-
-    /// Enregistre les adresses ; renvoie un message d'erreur s'il y en a une.
-    func saveSettings() -> String? {
-        if summaryURLText.isEmpty {
-            store.summaryURL = nil
-        } else if let u = SummaryStore.validURL(summaryURLText) {
-            store.summaryURL = u
-        } else {
-            return "Adresse du résumé invalide (http ou https)."
-        }
-        guard let w = SummaryStore.validURL(webURLText) else {
-            return "Adresse de projview invalide (http ou https)."
-        }
-        store.webURL = w
-        log.append(.app, "réglages enregistrés")
-        return nil
-    }
-
-    func saveSecret(_ secret: String) {
-        let status = secrets.save(secret.trimmingCharacters(in: .whitespacesAndNewlines))
-        hasSecret = secrets.read() != nil
-        log.append(.app, hasSecret ? "secret enregistré dans le trousseau"
-                   : "secret non enregistré (code \(status))")
-    }
-
-    func forgetSecret() {
-        secrets.delete()
-        hasSecret = false
-        log.append(.app, "secret effacé")
     }
 
     func refresh() async {

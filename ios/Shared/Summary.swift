@@ -58,7 +58,15 @@ extension Summary {
     static let decoder: JSONDecoder = {
         let d = JSONDecoder()
         d.keyDecodingStrategy = .convertFromSnakeCase
-        d.dateDecodingStrategy = .iso8601
+        d.dateDecodingStrategy = .custom { decoder in
+            let value = try decoder.singleValueContainer()
+            let raw = try value.decode(String.self)
+            let format = Date.ISO8601FormatStyle(includingFractionalSeconds: raw.contains("."))
+            guard let date = try? format.parse(raw) else {
+                throw DecodingError.dataCorruptedError(in: value, debugDescription: "Date RFC 3339 invalide")
+            }
+            return date
+        }
         return d
     }()
 

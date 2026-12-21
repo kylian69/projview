@@ -1,83 +1,76 @@
 import SwiftUI
 import WidgetKit
 
-// Écran verrouillé : rendu monochrome par iOS, donc tout passe par la forme
-// (symbole, chiffre) et non par la couleur. Pas de bouton ici : un toucher
-// ouvre l'application.
-
-/// Circulaire : nombre de sessions en attente, sinon nombre d'actives.
 struct CircularView: View {
     let entry: SummaryEntry
 
     var body: some View {
-        let s = entry.summary
-        let waiting = s?.waiting ?? 0
         ZStack {
             AccessoryWidgetBackground()
-            VStack(spacing: 0) {
-                Image(systemName: waiting > 0 ? "hand.raised.fill" : "bolt.fill")
-                    .font(.caption2)
-                Text(s.map { "\(waiting > 0 ? waiting : $0.active)" } ?? "–")
-                    .font(.title3.bold()).widgetAccentable()
+            if let row = entry.top, case .session = entry.scope, let pct = row.percent {
+                Gauge(value: Double(pct), in: 0...100) {
+                    Image(systemName: entry.stale ? "exclamationmark.triangle" : row.state.symbol)
+                } currentValueLabel: {
+                    Text("\(pct)%")
+                }
+                .gaugeStyle(.accessoryCircularCapacity)
+            } else {
+                let waiting = entry.summary?.waiting ?? 0
+                VStack(spacing: 0) {
+                    Image(systemName: entry.stale ? "exclamationmark.triangle" :
+                            (waiting > 0 ? "hand.raised.fill" : "bolt.fill"))
+                        .font(.caption2)
+                    Text(entry.summary.map { "\(waiting > 0 ? waiting : $0.active)" } ?? "–")
+                        .font(.title3.bold())
+                }
             }
         }
-        .widgetURL(urlForTop(entry))
+        .widgetURL(entry.destination)
     }
 }
 
-/// Rectangulaire : compteurs, session la plus urgente, compte à rebours de
-/// reprise ou âge de la donnée.
 struct RectangularView: View {
     let entry: SummaryEntry
 
     var body: some View {
-        let s = entry.summary
-        let top = s?.displayed(limit: 1).first
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 3) {
-                Image(systemName: "rectangle.3.group")
-                Text(s.map { "\($0.waiting) attente · \($0.active) actives" } ?? "projview")
-            }
-            .font(.headline).widgetAccentable().lineLimit(1)
-            if let top {
-                Label("\(top.project) · \(top.state.label)", systemImage: top.state.symbol)
-                    .lineLimit(1)
-            }
-            if let s, let r = s.nextResume(after: .now) {
-                HStack(spacing: 3) {
-                    Image(systemName: "hourglass")
-                    Text(timerInterval: Date.now...r).monospacedDigit()
+        VStack(alignment: .leading, spacing: 1) {
+            if let row = entry.top {
+                HStack(spacing: 4) {
+                    Image(systemName: row.state.symbol)
+                    Text(row.project).bold()
+                    if entry.stale { Image(systemName: "exclamationmark.triangle.fill") }
                 }
-            } else if let d = entry.lastFetch {
-                HStack(spacing: 3) {
-                    if entry.error != nil { Image(systemName: "exclamationmark.triangle") }
-                    Text(d, style: .relative)
+                Text("\(row.agent.label) · \(row.statusLabel)")
+                HStack(spacing: 4) {
+                    if let pct = row.percent { ContextBar(percent: pct) }
+                    SessionClock(row: row)
                 }
-                .foregroundStyle(.secondary)
+            } else {
+                Text("projview").bold()
+                Text(entry.emptyLabel)
             }
         }
-        .font(.caption)
+        .font(.caption).lineLimit(1).minimumScaleFactor(0.75)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .widgetURL(urlForTop(entry))
+        .widgetURL(entry.destination)
     }
 }
 
-/// En ligne (au-dessus de l'heure) : une seule ligne de texte.
 struct InlineView: View {
     let entry: SummaryEntry
 
     var body: some View {
-        if let s = entry.summary {
-            Label(s.waiting > 0 ? "\(s.waiting) en attente · \(s.active) actives"
-                                : "\(s.active) sessions actives",
-                  systemImage: s.waiting > 0 ? "hand.raised.fill" : "bolt.fill")
-        } else {
-            Label("projview", systemImage: "rectangle.3.group")
-        }
+        Label(title, systemImage: entry.stale ? "exclamationmark.triangle" :
+                (entry.top?.state.symbol ?? "rectangle.3.group"))
+            .widgetURL(entry.destination)
     }
-}
 
-private func urlForTop(_ entry: SummaryEntry) -> URL {
-    entry.summary?.displayed(limit: 1).first.map { DeepLink.session(id: $0.id).url }
-        ?? DeepLink.home.url
+    private var title: String {
+        guard let s = entry.summary else { return entry.emptyLabel }
+        if case .all = entry.scope {
+            return s.waiting > 0 ? "\(s.waiting) en attente · \(s.active) actives" : "\(s.active) actives"
+        }
+        guard let row = entry.top else { return entry.emptyLabel }
+        return "\(row.project) · \(row.statusLabel)"
+    }
 }

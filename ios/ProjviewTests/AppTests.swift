@@ -106,3 +106,24 @@ struct SecretStoreTests {
         #expect(store.read() == nil)
     }
 }
+
+extension SummaryStoreTests {
+    @Test func onlyReuseSuccessfulRecentReads() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: file)
+        }
+        let store = SummaryStore(defaults: defaults, fileURL: file)
+        let now = Date()
+        store.lastFetch = now
+        #expect(!store.recentRead(now: now))
+        try store.save(SummaryTests.fixture())
+        #expect(store.recentRead(now: now + 1))
+        #expect(!store.recentRead(now: now + 6))
+        store.lastError = "échec"
+        #expect(!store.recentRead(now: now + 1))
+    }
+}

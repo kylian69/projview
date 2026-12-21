@@ -53,3 +53,26 @@ struct SummaryTests {
         #expect(try Summary.decoder.decode(Summary.self, from: data) == summary)
     }
 }
+
+extension SummaryTests {
+    @Test func fractionalDates() throws {
+        let data = try Self.fixture()
+        let original = try Summary.decoder.decode(Summary.self, from: data)
+        let raw = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "Z\"", with: ".125Z\"")
+        let updated = try Summary.decoder.decode(Summary.self, from: Data(raw.utf8))
+        #expect(updated.generatedAt == original.generatedAt.addingTimeInterval(0.125))
+        for (a, b) in zip(original.sessions, updated.sessions) {
+            #expect(b.startedAt == a.startedAt.addingTimeInterval(0.125))
+            #expect(b.lastEventAt == a.lastEventAt.addingTimeInterval(0.125))
+            #expect(b.resumeAt == a.resumeAt?.addingTimeInterval(0.125))
+        }
+    }
+
+    @Test func invalidDate() throws {
+        let raw = String(decoding: try Self.fixture(), as: UTF8.self)
+            .replacingOccurrences(of: "2026-12-18T12:00:00Z", with: "invalide")
+        #expect(throws: DecodingError.self) {
+            try Summary.decoder.decode(Summary.self, from: Data(raw.utf8))
+        }
+    }
+}

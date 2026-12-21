@@ -55,3 +55,37 @@ struct SessionDisplayTests {
         #expect(all.filter(\.needsAction) == [.waiting, .error])
     }
 }
+
+struct WidgetScopeTests {
+    @Test func filtersAndCounts() throws {
+        var summary = try Summary.decoder.decode(Summary.self, from: SummaryTests.fixture())
+        summary.active = 20
+        #expect(WidgetScope.all.apply(to: summary).active == 20)
+        let project = WidgetScope.project("projview").apply(to: summary)
+        #expect(project.active == 2 && project.waiting == 1)
+        let id = summary.sessions[0].id
+        #expect(WidgetScope.session(id).apply(to: summary).sessions == [summary.sessions[0]])
+        #expect(WidgetScope.session("missing").apply(to: summary).sessions.isEmpty)
+        summary.sessions[0].state = .closed
+        let pins = WidgetScope.pinned.apply(to: summary)
+        #expect(pins.sessions.count == 1 && pins.active == 0 && pins.waiting == 0)
+        for option in [WidgetScope.all, .pinned, .project("a/b"), .session(id)] {
+            #expect(WidgetScope(id: option.id) == option)
+        }
+    }
+}
+
+extension SessionDisplayTests {
+    @Test func hidesCodexCostsAndBoundsGauge() throws {
+        var row = try Summary.decoder.decode(Summary.self, from: SummaryTests.fixture()).sessions[0]
+        #expect(row.statusLabel == "permission")
+        row.agent = .codex
+        let label = row.usageLabel
+        row.costUsd = nil
+        #expect(!label.isEmpty && row.usageLabel == label)
+        row.contextPct = -1
+        #expect(row.percent == 0)
+        row.contextPct = 101
+        #expect(row.percent == 100)
+    }
+}

@@ -164,3 +164,55 @@ Essais du 18/12 vers 14 h, depuis l'app sur l'iPhone, en Wi-Fi puis en 4G :
 
 - Ouverture de l'app par un toucher sur la carte de la Live Activity.
 - Heure exacte de disparition de l'activité : le relevé note désormais « aucune connue d'iOS » quand elle a disparu, mais l'app ne voit rien tant qu'elle est suspendue.
+
+## 11.2 — Widgets configurables, partie iOS (21/12/2026)
+
+Le rapport ci-dessus décrit la 11.1. Les indications suivantes s'appliquent à la nouvelle version. La route serveur et l'essai réel en déplacement restent à faire.
+
+### Connexion
+
+Dans projview, ouvrir Réglages. Les adresses autorisées sont celles de la compilation. Utiliser « Rétablir les adresses autorisées » pour remplacer une ancienne adresse de l'étude.
+
+- Réseau local par défaut — `http://192.168.1.21:8090/api/mobile/summary` (2,5 s).
+- Tunnel — `https://projview.lumero.fr/api/mobile/summary` (8 s).
+- Saisir le jeton de lecture projview. Pour le tunnel, renseigner aussi les deux champs Access, une fois que Kylian aura configuré Service Auth sur le chemin du résumé. Les laisser vides pour le réseau local seul.
+- « Essayer » teste les valeurs saisies sans remplacer les réglages ni le résumé. La réponse indique la voie, les octets, les sessions et le temps total. Au premier accès local, autoriser le réseau puis réessayer si nécessaire.
+- « Enregistrer » place les trois valeurs sensibles dans le trousseau partagé et déclenche une lecture. Les adresses et le dernier résumé valide sont dans l'App Group. Le journal ne contient ni en-têtes ni corps de réponse.
+
+L'app, le widget, le bouton et les réveils utilisent SummaryClient.fetch. Le jeton Bearer est transmis aux deux destinations. **Sur le réseau local, HTTP le transporte en clair**. Une IP privée identique peut exister sur un autre Wi-Fi. Réserver cet usage à un réseau de confiance. ATS autorise une seule IP en HTTP par compilation dans les deux cibles. Le client valide aussi le port et le chemin. Les en-têtes CF-Access-Client-Id et CF-Access-Client-Secret sont réservés au tunnel HTTPS. Les redirections ne sont pas suivies.
+
+Une erreur de transport ou une réponse inexploitable déclenche le repli si Access est configuré. Un 401 ou 403 local est signalé directement. Une annulation ou une erreur d'écriture du cache ne déclenche pas de deuxième requête. Le dernier résumé valide reste disponible. Contrat inchangé dans `ios/Shared/Summary.swift`, huit sessions au maximum, moins de 4 096 octets, dates RFC 3339 avec ou sans fractions.
+
+### Essai sans secrets sur le MacBook
+
+Depuis `ios/`, servir uniquement le dossier d'essai sur l'interface Wi-Fi. Adapter l'IP du Mac dans les deux commandes si elle change, sur le sous-réseau 192.168.1.x.
+
+```sh
+python3 -m http.server 8000 --bind 192.168.1.28 --directory fixtures
+```
+
+Dans un autre terminal, depuis `ios/`, lancer le test d'intégration dédié.
+
+```sh
+xcodebuild -project Projview.xcodeproj -scheme ProjviewApp \
+  -configuration Debug -destination 'platform=iOS Simulator,name=iPhone Duo' \
+  INFOPLIST_PREPROCESSOR_DEFINITIONS=PROJVIEW_LOCAL_IP=192.168.1.28 \
+  -only-testing:ProjviewTests/FixtureTests test
+```
+
+Pour l'iPhone, appliquer le même argument de préprocesseur à la compilation Debug signée. Ce mode utilise le fichier /summary.json sur le port 8000, sans jeton ni repli. La compilation normale rétablit l'adresse du serveur. Arrêter le serveur temporaire après les essais.
+
+### Utilisation et contrôles sur l'iPhone Duo
+
+1. Ouvrir l'app, essayer puis enregistrer. Vérifier les quatre sessions et l'attente. Ajouter « Sessions projview ». Remplacer l'ancienne variante expérimentale « projview (réseau) » si elle était installée.
+2. Appui long, « Modifier le widget », puis « Suivre ». Choisir toutes les sessions, les épinglées, un projet ou une session. Les choix proviennent du dernier résumé. Les projets sont regroupés par nom, les sessions par identifiant. Une cible absente reste sélectionnée. Les compteurs filtrés portent uniquement sur les lignes reçues.
+3. Vérifier petit, moyen et grand, plié puis déplié, avec et sans teinte. Vérifier l'ouverture de la bonne session, les boutons, la carte prioritaire du grand format et l'absence de coût Codex. Signaler toute troncature avec le format et une capture.
+4. Sur l'écran verrouillé, placer le cercle et le rectangle sous l'heure, la ligne sur la date. Vérifier les symboles monochromes. Sélectionner une session avec contexte pour la jauge circulaire.
+5. Les dates du fichier sont fixes. Le symbole d'ancienneté est attendu au-delà de 15 minutes. La galerie utilise Summary.preview avec une reprise future. Pour essayer le décompte en réseau, servir une copie temporaire du fichier avec des dates décalées, sans modifier la référence.
+6. Arrêter le serveur et actualiser. Vérifier le maintien du cache avec signal d'échec. Relancer le serveur, actualiser et vérifier la reprise. Laisser ensuite le Mac éveillé et l'app en arrière-plan. Exporter le journal après plusieurs heures en indiquant les plages de veille.
+
+Chaque chronologie demande une nouvelle lecture, sauf succès datant de moins de cinq secondes. Le bouton déclenche directement une lecture. La prochaine chronologie est demandée après 15 minutes, à la discrétion d'iOS. Comparer les lignes getTimeline par famille et les réussites réseau séparément. La médiane de 16 minutes mesurée en 11.1 reste une référence historique.
+
+### Résultats au 21/12
+
+Les 20 tests initiaux passent sur le simulateur iPhone Duo. Huit nouveaux tests couvrent notamment dates, destinations, repli et confidentialité, ATS, cache, filtres et présentation. Un test supplémentaire réservé à la configuration Mac a reçu 1 484 octets par le réseau local, avec un serveur temporaire refusant les trois en-têtes d'authentification. Le tunnel a été simulé. Le rendu physique, la fréquence de cette version et les données réelles restent à valider.

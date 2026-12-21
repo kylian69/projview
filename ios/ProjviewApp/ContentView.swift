@@ -1,18 +1,17 @@
 import SwiftUI
 
-/// Page unique de la preuve de concept : réglages, résumé, journal.
 struct ContentView: View {
     @Bindable var model: AppModel
-    @State private var secretText = ""
-    @State private var message: String?
-
     var body: some View {
         NavigationStack {
             Form {
+                NavigationLink {
+                    SettingsView(model: model)
+                } label: {
+                    Label("Réglages", systemImage: "gearshape")
+                }
                 summarySection
                 activitySection
-                AccessTestsSection(model: model)
-                settingsSection
                 journalSection
             }
             .navigationTitle("projview")
@@ -20,10 +19,7 @@ struct ContentView: View {
                 SessionView(model: model, sessionID: id)
             }
             .refreshable { await model.refresh() }
-            .alert("Réglages", isPresented: Binding(
-                get: { message != nil }, set: { if !$0 { message = nil } })) {
-                Button("OK") {}
-            } message: { Text(message ?? "") }
+
         }
     }
 
@@ -83,29 +79,6 @@ struct ContentView: View {
             Text(model.activitiesEnabled
                  ? "\(model.activityCount) en cours. Mise à jour seulement quand l'application tourne."
                  : "Live Activities désactivées dans Réglages > projview.")
-        }
-    }
-
-    private var settingsSection: some View {
-        Section("Réglages") {
-            TextField("URL du résumé", text: $model.summaryURLText)
-                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-            TextField("URL de projview (PWA)", text: $model.webURLText)
-                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-            Button("Enregistrer les adresses") {
-                message = model.saveSettings() ?? "Adresses enregistrées."
-            }
-            SecureField(model.hasSecret ? "Secret enregistré (remplacer)" : "Secret de l'appareil",
-                        text: $secretText)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-            Button("Enregistrer le secret") {
-                model.saveSecret(secretText)
-                secretText = ""
-            }
-            .disabled(secretText.isEmpty)
-            if model.hasSecret {
-                Button("Effacer le secret", role: .destructive) { model.forgetSecret() }
-            }
         }
     }
 

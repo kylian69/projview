@@ -1,3 +1,6 @@
 // Réglages communs. L'équipe (Team ID du compte Apple gratuit) n'est pas
 // versionnée : copier Local.xcconfig.example en Local.xcconfig.
 #include? "Local.xcconfig"
+
+INFOPLIST_PREPROCESS = YES
+INFOPLIST_PREPROCESSOR_DEFINITIONS = PROJVIEW_LOCAL_IP=192.168.1.21
