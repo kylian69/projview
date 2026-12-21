@@ -16,7 +16,7 @@ struct SummaryWidget: Widget {
     static let kind = "summary"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: Self.kind,
+        AppIntentConfiguration(kind: Self.kind, intent: WidgetSelection.self,
                             provider: SummaryProvider(kind: Self.kind, network: false)) {
             SummaryWidgetView(entry: $0)
         }
@@ -33,7 +33,7 @@ struct NetworkSummaryWidget: Widget {
     static let kind = "summary-network"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: Self.kind,
+        AppIntentConfiguration(kind: Self.kind, intent: WidgetSelection.self,
                             provider: SummaryProvider(kind: Self.kind, network: true)) {
             SummaryWidgetView(entry: $0)
         }

@@ -10,6 +10,7 @@ struct SummaryEntry: TimelineEntry {
     let error: String?
     /// Vrai pour la variante qui fait sa propre requête réseau.
     let network: Bool
+    var scope: WidgetScope = .all
 
     static func preview(network: Bool = false) -> SummaryEntry {
         SummaryEntry(date: .now, summary: .preview, lastFetch: .now, error: nil, network: network)
@@ -22,7 +23,7 @@ struct SummaryEntry: TimelineEntry {
 /// - `network == true` : fait sa propre requête à chaque `getTimeline`,
 ///   pour mesurer ce que iOS laisse faire à une extension.
 /// Chaque `getTimeline` est noté dans le journal, avec la taille demandée.
-struct SummaryProvider: TimelineProvider {
+struct SummaryProvider: AppIntentTimelineProvider {
     let kind: String
     let network: Bool
     var store = SummaryStore()
@@ -34,25 +35,22 @@ struct SummaryProvider: TimelineProvider {
 
     func placeholder(in context: Context) -> SummaryEntry { .preview(network: network) }
 
-    func getSnapshot(in context: Context, completion: @escaping (SummaryEntry) -> Void) {
-        completion(context.isPreview ? .preview(network: network) : current())
+    func snapshot(for configuration: WidgetSelection, in context: Context) async -> SummaryEntry {
+        context.isPreview ? .preview(network: network) : current(configuration.scope)
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<SummaryEntry>) -> Void) {
-        Task {
-            log.append(.widget, "getTimeline \(kind) \(context.family.logName)")
-            if network {
-                _ = try? await SummaryClient(store: store, log: log).fetch(from: .widget)
-            }
-            let entry = current()
-            completion(Timeline(entries: [entry],
-                                policy: .after(entry.date.addingTimeInterval(Self.refreshInterval))))
+    func timeline(for configuration: WidgetSelection, in context: Context) async -> Timeline<SummaryEntry> {
+        log.append(.widget, "getTimeline \(kind) \(context.family.logName)")
+        if network {
+            _ = try? await SummaryClient(store: store, log: log).fetch(from: .widget)
         }
+        let entry = current(configuration.scope)
+        return Timeline(entries: [entry], policy: .after(entry.date.addingTimeInterval(Self.refreshInterval)))
     }
 
-    private func current() -> SummaryEntry {
-        SummaryEntry(date: .now, summary: store.load(), lastFetch: store.lastFetch,
-                     error: store.lastError, network: network)
+    private func current(_ scope: WidgetScope) -> SummaryEntry {
+        SummaryEntry(date: .now, summary: store.load().map(scope.apply), lastFetch: store.lastFetch,
+                     error: store.lastError, network: network, scope: scope)
     }
 }
 
