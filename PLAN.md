@@ -402,6 +402,7 @@ Faite le 18/12/2026, rapport `docs/ios.md`, D44.
 - Le jeton et l'application Access du chemin du résumé sont créés par Kylian avant les essais en déplacement.
 - Côté serveur : `GET /api/mobile/summary` au format de `ios/Shared/Summary.swift` (moins de 4 Ko pour 8 sessions).
 - Vraie mise en page du grand widget.
+- Le widget lit lui-même le serveur (variante « réseau »), sans dépendre des réveils de l'app ; fréquence de référence de 15 à 16 min environ, moins la nuit.
 
 Fini quand : les widgets de chaque format affichent les données réelles de projview, et leur fréquence d'actualisation observée est notée.
 
@@ -413,7 +414,8 @@ Fini quand : les widgets de chaque format affichent les données réelles de pro
 - Données potentiellement périmées signalées clairement (`staleDate`, heure de la dernière donnée).
 - Actualisation quand l'application est active ou quand iOS accorde un temps d'arrière-plan. Aucune promesse de temps réel application suspendue : la PWA assure les alertes distantes.
 - Accès à la session depuis l'activité, dans les limites de navigation d'iOS (voir 11.1).
-- Relance au-delà de 8 h, à décider en 11.1.
+- Pas de relance automatique possible (ni push, ni réveil la nuit) : l'app relance ou propose de relancer le suivi quand Kylian l'ouvre et qu'aucune activité ne tourne.
+- Vérifier l'ouverture de l'app depuis la carte de la Live Activity.
 - Îlot compact sans texte sur l'iPhone Duo (symboles et jauges) ; `staleDate` jamais passée au lancement ; relancer l'activité après chaque réinstallation.
 - Page de session native comme cible des touchers ; Safari en secours, avec sa propre connexion Access.
 
@@ -505,6 +507,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D42 | iPhone | PWA principale avec Web Push (phase 10) ; application compagnon native gratuite, widgets et Live Activities locales, compte Apple gratuit, installée depuis Xcode (phase 11) ; jamais de compte Apple payant, d'App Store ni d'application tierce |
 | D43 | Notifications et confort | Web Push écrit en Go standard (RFC 8291 et 8292), envoi limité aux services de push connus, une notification par attente et par appareil, rien de sensible ; commits rattachés aux sessions par machine, racine et fenêtre de temps ; résumé quotidien sur Discord |
 | D44 | Authentification iOS | réseau local d'abord, puis tunnel avec un jeton de service Access créé par Kylian et gardé dans le trousseau partagé ; îlot compact sans texte, `staleDate` jamais passée, page de session native |
+| D45 | Widgets iOS et résumé mobile | jeton mobile dédié (`PROJVIEW_MOBILE_TOKEN`), valable seulement pour `GET /api/mobile/summary` ; contrat du résumé (tokens totaux, `waiting` comme le badge, `limited_until`, `branch` des worktrees, dates sans fractions, moins de 4 Ko) ; exception ATS sur l'IP locale à vérifier |
 
 ## 6. Risques
 

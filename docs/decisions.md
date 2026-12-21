@@ -419,3 +419,22 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - La `staleDate` d'une Live Activity n'est jamais dans le passé au lancement, et la vue signale elle-même une donnée de plus de 15 min.
   - Un toucher sur un widget ou sur l'activité ouvre une page de session native. « Ouvrir dans projview » mène à Safari, pas à la PWA.
 - Raisons : c'est la seule méthode qui marche en 4G depuis le widget et en arrière-plan, sans modifier le serveur ni affaiblir Access. Le réseau local évite de dépendre du tunnel à la maison. Les choix d'affichage viennent des essais sur l'appareil : texte tronqué, activité invisible avec une échéance passée.
+
+### D45 — Widgets iOS et résumé mobile (21/12/2026)
+
+- Contexte : partie iOS de la 11.2, faite par Codex sur le MacBook (`codex/phase-11-2`). Les widgets doivent lire projview eux-mêmes, en réseau local puis par le tunnel (D44). La relecture a relevé des écarts entre le contrat Swift (`ios/Shared/Summary.swift`) et le serveur.
+- Choix :
+  - Jeton mobile dédié, `PROJVIEW_MOBILE_TOKEN` (Vault : `mobile_token`). `GET /api/mobile/summary` accepte seulement `Authorization: Bearer` avec ce jeton : ni le cookie de l'interface ni le jeton de lecture. Le jeton mobile ne vaut pour aucune autre route. Sans lui, la route répond 404.
+  - Contrat du résumé :
+    - `tokens` est la somme entrée + sortie + cache lu + cache écrit ;
+    - `waiting` est calculé comme le badge (attente, erreur, limite sans reprise prévue ou avec reprise annulée) ;
+    - `resume_at` n'est envoyé que pour une reprise prévue et non annulée (D32), et le nouveau champ `limited_until` donne la fin de la limite ;
+    - `waiting_kind` est transmis tel quel (`permission`, `input`, `elicitation`, `idle`) ;
+    - `project` n'est jamais vide (nom du projet, sinon nom du dossier, 40 caractères au plus), et le nouveau champ `branch` n'est envoyé que pour un worktree ;
+    - dates en UTC, RFC 3339 sans fractions de seconde ;
+    - au plus 8 sessions et moins de 4 096 octets ;
+    - rien de sensible : ni dossier complet, ni prompt, ni commande, ni machine.
+  - Exemple partagé `tests/fixtures/mobile-summary.json`, produit par les tests du serveur et décodé par ceux de l'app.
+  - Exception ATS limitée à l'adresse `192.168.1.21` au lieu de `NSAllowsLocalNetworking`, qui avait été validé pendant l'étude. Apple déconseille peut-être les adresses IP dans `NSExceptionDomains` : c'est à vérifier à la première installation, sinon on revient à `NSAllowsLocalNetworking`.
+  - Côté app : pas de redirection suivie, pas de bascule vers le tunnel sur 401 ou 403, aucun secret dans le journal.
+- Raisons : le jeton de lecture ouvre toute l'API, prompts compris. Un jeton limité au résumé se révoque seul si l'iPhone est perdu. Le chiffre du widget doit égaler celui des notifications. Le `.iso8601` de Swift refuse les fractions de seconde.
