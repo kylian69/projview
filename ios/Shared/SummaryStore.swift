@@ -57,3 +57,11 @@ struct SummaryStore {
         return u
     }
 }
+
+extension SummaryStore {
+    func recentRead(now: Date = .now) -> Bool {
+        guard let lastFetch, lastError == nil, (0..<5).contains(now.timeIntervalSince(lastFetch))
+        else { return false }
+        return load() != nil
+    }
+}

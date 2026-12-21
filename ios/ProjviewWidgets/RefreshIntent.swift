@@ -13,6 +13,7 @@ struct RefreshIntent: AppIntent {
         let log = EventLog()
         log.append(.widget, "bouton actualiser")
         _ = try? await SummaryClient(log: log).fetch(from: .widget)
+        WidgetCenter.shared.reloadTimelines(ofKind: SummaryWidget.kind)
         return .result()
     }
 }

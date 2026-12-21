@@ -146,7 +146,7 @@ struct FreshnessView: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            if entry.error != nil {
+            if entry.stale {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
             }
             if let d = entry.lastFetch {
@@ -154,7 +154,6 @@ struct FreshnessView: View {
             } else {
                 Text("jamais lu")
             }
-            if entry.network { Image(systemName: "network") }
         }
         .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
     }
