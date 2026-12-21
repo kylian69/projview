@@ -19,8 +19,14 @@
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
+		<key>NSExceptionDomains</key>
+        <dict>
+            <key>PROJVIEW_LOCAL_IP</key>
+            <dict>
+                <key>NSExceptionAllowsInsecureHTTPLoads</key>
+                <true/>
+            </dict>
+        </dict>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>projview lit le résumé des sessions sur le serveur du réseau local.</string>
