@@ -15,7 +15,7 @@ Rien n'a été changé sur le serveur, dans Cloudflare Access ni dans Vault. Les
 | Dynamic Island de l'iPhone Duo | Présente sur les deux écrans, en capsule verticale étroite |
 | App Group et trousseau partagé | Marchent, secret lu par l'app et par le widget |
 | Authentification | Choix de Kylian : réseau local par défaut, jeton de service Access en déplacement |
-| Arrière-plan | Réveils accordés ; fréquence sur plusieurs jours à compléter |
+| Arrière-plan | Environ 6 réveils par jour, aucun la nuit ; widgets relus toutes les 15 min environ |
 | Ouverture depuis un widget ou l'activité | Marche par le schéma `projview://session/<id>` |
 
 Aucune incompatibilité bloquante : la phase 11 peut continuer, avec les ajustements de la dernière section.
@@ -66,7 +66,7 @@ xcrun devicectl device copy from --device <UDID> --domain-type appDataContainer 
 - Le widget en ligne ne se place pas sous l'heure avec les deux autres, mais sur la date, au-dessus de l'heure : peu évident à trouver.
 - Le grand widget de la preuve n'est que le moyen avec 7 lignes au lieu de 3.
 
-**Fréquence de la variante « réseau »** : à compléter après l'observation du 19/12.
+**Fréquence observée du 19 au 21/12** (usage normal, sans réinstallation) : la variante « réseau » a demandé une chronologie 145 fois, avec un écart médian de 16 min, et le widget ordinaire 157 fois (écart médian de 15 min). Ces demandes continuent la nuit à un rythme réduit (une à trois par heure, presque aucune entre 3 h et 5 h, avec des trous jusqu'à 11 h). Le widget lit donc le serveur bien plus souvent que l'app en arrière-plan. La plupart des lectures ont échoué parce que le MacBook qui servait le résumé d'essai était en veille : cela ne dit rien du serveur réel.
 
 ## Live Activity
 
@@ -84,7 +84,7 @@ xcrun devicectl device copy from --device <UDID> --domain-type appDataContainer 
 - Après une réinstallation, l'activité précédente reste listée dans `Activity.activities` avec l'état « terminée ». Il faut filtrer sur les états `active` et `stale`, et relancer l'activité après chaque réinstallation (donc au moins tous les 7 jours).
 - Le simulateur crée et rend l'activité, mais n'affiche pas de Dynamic Island sur l'iPhone Duo : seul l'appareil tranche.
 
-**Durée de vie (limite de 8 h)** : à compléter avec l'essai de la nuit du 18 au 19/12. L'app note l'état et l'âge de chaque activité à chaque passage au premier plan.
+**Durée de vie (nuit du 18 au 19/12)** : activité lancée à 22 h 59, mise à jour en arrière-plan à 23 h 15, 23 h 30 et 23 h 45, puis plus rien (aucun réveil accordé avant 11 h 37). À 8 h 15, la carte n'était plus sur l'écran verrouillé, soit moins de 9 h 16 après le lancement : bien avant les 12 h au plus annoncées (8 h, puis 4 h sur l'écran verrouillé). Le 21/12, iOS ne connaissait plus l'activité du tout, pas même comme terminée. L'heure exacte de disparition n'est pas connue : l'app ne voit rien tant qu'elle est suspendue. Il faut donc compter sur une activité qui ne passe pas la nuit.
 
 ## Dynamic Island de l'iPhone Duo
 
@@ -120,12 +120,12 @@ Essais du 18/12 vers 14 h, depuis l'app sur l'iPhone, en Wi-Fi puis en 4G :
 - Premier réveil observé le 18/12 à 13 h 12, 15 min après la demande : résumé lu en 189 ms avec le secret, Live Activity et widgets mis à jour. Un réveil précédent avait échoué sur le délai de 10 s.
 - Les widgets demandent une nouvelle chronologie toutes les 15 min environ tant que l'iPhone est utilisé.
 
-**Fréquence sur plusieurs jours** : à compléter avec le journal exporté après 3 ou 4 jours d'usage normal, sans réinstallation.
+**Fréquence du 18/12 au soir au 21/12** : 21 réveils accordés en 3 jours, soit 6 par jour environ. Ils arrivent par grappes, vers 11 h 30-14 h 30 (réveils espacés de 15 à 90 min) et vers 22 h 30, et **jamais entre minuit et 11 h**. Le réveil dure assez pour lire le résumé et mettre à jour la Live Activity et les widgets. L'arrière-plan de l'app ne suffit donc pas à garder une Live Activity fraîche : seuls le premier plan et les widgets donnent un rythme régulier.
 
 ## Ouverture depuis un widget ou une activité
 
 - Les liens universels étant indisponibles avec le compte gratuit, un toucher passe par le schéma d'URL `projview://session/<id>` (identifiants de 1 à 128 caractères, `A-Z a-z 0-9 - _ .`, tout le reste refusé).
-- Vérifié sur l'appareil : le petit widget ouvre la session la plus urgente, chaque ligne du grand widget ouvre sa session, le widget rectangulaire de l'écran verrouillé ouvre l'app ; chaque ouverture est notée dans le journal. Le toucher sur la carte de la Live Activity est à vérifier le 18/12 au soir.
+- Vérifié sur l'appareil : le petit widget ouvre la session la plus urgente, chaque ligne du grand widget ouvre sa session, le widget rectangulaire de l'écran verrouillé ouvre l'app ; chaque ouverture est notée dans le journal. Le toucher sur la carte de la Live Activity n'a pas été noté dans le journal le 18/12 au soir : non vérifié, à refaire en 11.3.
 - L'app ouvre une page minimale de session : état, agent, chronomètre, compte à rebours, bouton « Suivre cette session » (Live Activity) et bouton « Ouvrir dans projview » vers `https://projview.lumero.fr/#/session/<id>` dans Safari.
 - Safari garde ses propres cookies, distincts de la PWA installée sur l'écran d'accueil : depuis Safari, il faut une connexion Access à part. Vérifié le 18/12 : le bouton ouvre Safari, pas la PWA installée sur l'écran d'accueil. La page s'est affichée sans demande de connexion, car Safari avait déjà une connexion Access valide (dont celle faite par le navigateur intégré à 14 h, qui partage les cookies de Safari) ; à son expiration, Safari redemandera la connexion.
 
@@ -145,14 +145,14 @@ Essais du 18/12 vers 14 h, depuis l'app sur l'iPhone, en Wi-Fi puis en 4G :
 - Création du jeton et de la politique « Service Auth » par Kylian, avant le développement de cette partie.
 - Côté serveur : `GET /api/mobile/summary` au format de `ios/Shared/Summary.swift` (pire cas d'environ 2,9 Ko pour 8 sessions, sous la limite de 4 Ko des Live Activities).
 - Vraie mise en page pour le grand widget, au lieu d'une liste plus longue.
-- Fréquence d'actualisation : celle mesurée pendant l'étude sert de référence au critère « Fini quand ».
+- Fréquence d'actualisation : référence de l'étude, une chronologie toutes les 15 à 16 min environ, moins la nuit. Le widget peut lire le serveur lui-même (variante « réseau ») plutôt que dépendre des réveils de l'app, rares et absents la nuit.
 
 **11.3 — Live Activities et Dynamic Island**
 
 - Îlot compact sans texte sur l'iPhone Duo : symboles et jauges seulement, sur les deux écrans.
 - `staleDate` jamais dans le passé au lancement ; signalement de données vieilles fait aussi par la vue.
 - Relancer l'activité après chaque réinstallation ; filtrer les activités terminées.
-- Relance au-delà de 8 h : à décider avec la durée de vie mesurée dans la nuit du 18 au 19/12.
+- Relance au-delà de 8 h : impossible sans l'app au premier plan (pas de push, aucun réveil la nuit). Proposition : ne pas relancer automatiquement ; l'app relance ou propose de relancer le suivi quand Kylian l'ouvre et qu'aucune activité ne tourne.
 
 **11.4 — Installation et renouvellement**
 
@@ -160,7 +160,7 @@ Essais du 18/12 vers 14 h, depuis l'app sur l'iPhone, en Wi-Fi puis en 4G :
 - Le renouvellement tous les 7 jours doit aussi relancer la Live Activity (ou le rappeler à Kylian).
 - Pour suivre l'état de l'app sans Xcode, garder la copie du journal dans `Documents/`.
 
-## Reste à compléter
+## Reste à vérifier en 11.3
 
-- Durée de vie de la Live Activity et ouverture depuis la carte (nuit du 18 au 19/12).
-- Fréquence de la variante « réseau » du widget et des réveils `BGAppRefreshTask`, sur 3 ou 4 jours.
+- Ouverture de l'app par un toucher sur la carte de la Live Activity.
+- Heure exacte de disparition de l'activité : le relevé note désormais « aucune connue d'iOS » quand elle a disparu, mais l'app ne voit rien tant qu'elle est suspendue.
