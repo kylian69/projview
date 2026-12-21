@@ -36,7 +36,7 @@ struct SummaryClient {
         let bytes: Int
         let milliseconds: Int
         var message: String {
-            "\(route) · \(bytes) octets · \(summary.sessions.count) sessions · \(milliseconds) ms"
+            "\(route) · \(bytes) octets · \(summary.sessions.count.counted("session", "sessions")) · \(milliseconds) ms"
         }
     }
 

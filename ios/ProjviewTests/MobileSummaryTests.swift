@@ -67,5 +67,8 @@ struct WidgetDisplayTests {
         let idle = try #require(s.sessions.first { $0.state == .idle })
         #expect(!idle.showsElapsed(at: now))
         #expect("tour fini".sentenceCased == "Tour fini")
+        #expect(1.counted("active", "actives") == "1 active")
+        #expect(2.counted("active", "actives") == "2 actives")
+        #expect(0.counted("session", "sessions") == "0 session")
     }
 }

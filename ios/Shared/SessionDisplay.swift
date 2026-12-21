@@ -123,3 +123,10 @@ extension String {
     /// Première lettre en majuscule, le reste inchangé (« Tour fini »).
     var sentenceCased: String { prefix(1).uppercased() + dropFirst() }
 }
+
+extension Int {
+    /// « 1 active », « 2 actives », « 0 active » (règle française).
+    func counted(_ singular: String, _ plural: String) -> String {
+        "\(self) " + (abs(self) >= 2 ? plural : singular)
+    }
+}

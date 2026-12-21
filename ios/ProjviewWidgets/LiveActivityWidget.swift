@@ -25,7 +25,7 @@ struct LiveActivityWidget: Widget {
                         .font(.headline)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text("\(s.active) actives").font(.caption).foregroundStyle(.secondary)
+                    Text(s.active.counted("active", "actives")).font(.caption).foregroundStyle(.secondary)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     Text(top?.project ?? "projview").font(.headline).lineLimit(1)
@@ -92,7 +92,7 @@ struct LockScreenCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("projview").font(.headline)
-                Text("· \(state.waiting) en attente · \(state.active) actives")
+                Text("· \(state.waiting) à traiter · " + state.active.counted("active", "actives"))
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
             }

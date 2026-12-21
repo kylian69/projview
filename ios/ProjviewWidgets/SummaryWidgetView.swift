@@ -100,7 +100,7 @@ struct HomeView: View {
         if let s = entry.summary {
             HStack(spacing: 6) {
                 Label("\(s.waiting) à traiter", systemImage: "hand.raised.fill").widgetAccentable()
-                Text("· \(s.active) actives")
+                Text("· " + s.active.counted("active", "actives"))
                 if large {
                     let paused = s.sessions.filter { $0.state == .limited }.count
                     Text("· \(paused) en pause")
