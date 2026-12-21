@@ -72,3 +72,19 @@ struct NetworkTests {
         #expect(ats?["NSAllowsLocalNetworking"] == nil)
     }
 }
+
+struct FixtureTests {
+    @Test(.enabled(if: Connection.local != Connection.server))
+    func readsMacBook() async throws {
+        let log = EventLogTests.tempLog()
+        defer { log.clear() }
+        var config = Connection()
+        config.bearer = UUID().uuidString
+        config.clientID = UUID().uuidString
+        config.clientSecret = UUID().uuidString
+        let client = SummaryClient(log: log)
+        let result = try await client.fetch(from: .widget, trial: config)
+        #expect(result.route == "Réseau local")
+        #expect(result.summary == (try Summary.decoder.decode(Summary.self, from: SummaryTests.fixture())))
+    }
+}
