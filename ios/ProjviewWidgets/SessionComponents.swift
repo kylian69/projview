@@ -22,10 +22,12 @@ struct SessionClock: View {
                 if c.date > now {
                     Text(timerInterval: now...c.date, countsDown: true)
                 } else { Text(c.doneLabel) }
-            } else if row.state == .closed || row.state == .silent {
+            } else if row.showsElapsed(at: now) {
+                Text(row.startedAt, style: .timer)
+            } else if Calendar.current.isDateInToday(row.lastEventAt) {
                 Text(row.lastEventAt, style: .time)
             } else {
-                Text(row.startedAt, style: .timer)
+                Text(row.lastEventAt, format: .dateTime.day().month(.abbreviated))
             }
         }
         .monospacedDigit().multilineTextAlignment(.trailing).frame(width: 76, alignment: .trailing)
@@ -37,7 +39,7 @@ struct FeaturedSession: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Label(row.statusLabel.capitalized, systemImage: row.state.symbol)
+                Label(row.statusLabel.sentenceCased, systemImage: row.state.symbol)
                     .font(.caption.bold()).widgetAccentable()
                 Spacer()
                 SessionClock(row: row)
