@@ -20,6 +20,8 @@ type Config struct {
 	DBPath     string // chemin du fichier SQLite
 	WriteToken string // jeton d'écriture (machines émettrices)
 	ReadToken  string // jeton de lecture (interface, API de lecture)
+	// MobileToken ouvre le seul résumé de l'iPhone (D45) ; vide : route désactivée.
+	MobileToken string
 
 	DiscordWebhook string          // URL du webhook Discord (secret), vide : pas d'alerte
 	PublicURL      string          // URL de l'interface, pour le lien des alertes
@@ -51,14 +53,15 @@ type Config struct {
 // PROJVIEW_ALERT_REASONS, PROJVIEW_CONTEXT_ALERT, PROJVIEW_PRICING_FILE et
 // PROJVIEW_EVENTS_RETENTION_DAYS, PROJVIEW_HISTORY_RETENTION_DAYS, PROJVIEW_TZ,
 // PROJVIEW_PERMISSION_PIN_HASH, PROJVIEW_VAPID_PRIVATE_KEY, PROJVIEW_VAPID_SUBJECT
-// et PROJVIEW_DIGEST_AT.
+// PROJVIEW_DIGEST_AT et PROJVIEW_MOBILE_TOKEN.
 // Les deux jetons sont obligatoires.
 func FromEnv() (Config, error) {
 	c := Config{
-		Addr:       env("PROJVIEW_ADDR", ":8090"),
-		DBPath:     env("PROJVIEW_DB", "/data/projview.db"),
-		WriteToken: strings.TrimSpace(os.Getenv("PROJVIEW_WRITE_TOKEN")),
-		ReadToken:  strings.TrimSpace(os.Getenv("PROJVIEW_READ_TOKEN")),
+		Addr:        env("PROJVIEW_ADDR", ":8090"),
+		DBPath:      env("PROJVIEW_DB", "/data/projview.db"),
+		WriteToken:  strings.TrimSpace(os.Getenv("PROJVIEW_WRITE_TOKEN")),
+		ReadToken:   strings.TrimSpace(os.Getenv("PROJVIEW_READ_TOKEN")),
+		MobileToken: strings.TrimSpace(os.Getenv("PROJVIEW_MOBILE_TOKEN")),
 
 		DiscordWebhook: strings.TrimSpace(os.Getenv("PROJVIEW_DISCORD_WEBHOOK")),
 		PublicURL:      strings.TrimRight(strings.TrimSpace(os.Getenv("PROJVIEW_PUBLIC_URL")), "/"),
@@ -155,6 +158,14 @@ func FromEnv() (Config, error) {
 	}
 	if len(c.ReadToken) < 16 {
 		errs = append(errs, errors.New("PROJVIEW_READ_TOKEN absent ou trop court (16 caractères minimum)"))
+	}
+	if c.MobileToken != "" {
+		if len(c.MobileToken) < 32 {
+			errs = append(errs, errors.New("PROJVIEW_MOBILE_TOKEN trop court (32 caractères minimum)"))
+		}
+		if c.MobileToken == c.ReadToken || c.MobileToken == c.WriteToken {
+			errs = append(errs, errors.New("PROJVIEW_MOBILE_TOKEN doit être différent des jetons de lecture et d'écriture"))
+		}
 	}
 	return c, errors.Join(errs...)
 }

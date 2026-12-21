@@ -141,6 +141,7 @@ Une session arrêtée par une limite d'usage passe « en pause », avec l'heure 
 | `PROJVIEW_TZ` | `Europe/Paris` | fuseau des jours et des heures des statistiques (D38) |
 | `PROJVIEW_HISTORY_RETENTION_DAYS` | `0` | âge au-delà duquel l'historique (prompts, commandes, fichiers) est supprimé ; `0` : jamais (D39) |
 | `PROJVIEW_DIGEST_AT` | vide (désactivé) | heure (`HH:MM`, fuseau `PROJVIEW_TZ`) du résumé quotidien de la veille sur Discord, par exemple `08:30` (phase 10) |
+| `PROJVIEW_MOBILE_TOKEN` | vide (désactivé) | jeton de l'app iOS, valable pour `GET /api/mobile/summary` seulement (Vault : `mobile_token`, 32 caractères minimum, différent des autres jetons) ; iPhone perdu : changer cette seule valeur (D45) |
 
 Le résumé quotidien donne le coût de la veille comparé à la moyenne des sept jours d'avant, le nombre de sessions Claude Code et Codex (Codex sans coût), les prompts, le temps de travail, les limites atteintes, les attentes encore ouvertes, les projets de la journée et l'avancement des projets actifs. Il ne contient ni prompt, ni commande, ni chemin. Il part une seule fois par jour (table `digests`), rien n'est envoyé pour un jour sans activité, et un serveur arrêté à l'heure prévue l'envoie à son démarrage s'il est encore avant midi. Il demande `PROJVIEW_DISCORD_WEBHOOK`.
 
@@ -184,6 +185,7 @@ Le résumé quotidien donne le coût de la veille comparé à la moyenne des sep
 | `PUT /api/push/subscriptions/{id}`, `DELETE …` | lecture + `X-Projview: 1` | `{"label","prefs":{"kinds","quiet_from","quiet_to","neutral"}}` : réglages d'un appareil, ou retrait |
 | `POST /api/push/subscriptions/{id}/test` | lecture + `X-Projview: 1` | notification d'essai ; 410 si l'abonnement a expiré (appareil retiré) |
 | `GET /api/badge` | lecture | `{"todo"}` : nombre de sessions qui demandent une action |
+| `GET /api/mobile/summary` | mobile (Bearer seul) | résumé pour l'app iOS (D45) : `{"generated_at","waiting","active","sessions"}`, 8 sessions au plus, moins de 4 Ko, sans chemin, prompt ni commande ; exemple dans `tests/fixtures/mobile-summary.json` ; 404 sans `PROJVIEW_MOBILE_TOKEN` |
 | `GET /api/me` | lecture | `{"ok", "context_alert"}` : vérifie la connexion, seuil de contexte du serveur |
 | `POST /api/login`, `POST /api/logout` | libre | pose ou efface le cookie de l'interface |
 | `GET /` | libre | interface web |

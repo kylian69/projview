@@ -1,0 +1,90 @@
+{
+  "generated_at": "2026-12-21T10:30:00Z",
+  "waiting": 2,
+  "active": 7,
+  "sessions": [
+    {
+      "id": "0b7c2f4e-6a1d-4c39-9e2a-5f8d1b3c7a90",
+      "agent": "claude",
+      "project": "projview",
+      "state": "waiting",
+      "waiting_kind": "permission",
+      "context_pct": 62.5,
+      "tokens": 184230,
+      "cost_usd": 3.42,
+      "started_at": "2026-12-21T09:12:00Z",
+      "last_event_at": "2026-12-21T10:29:41Z",
+      "pinned": false
+    },
+    {
+      "id": "9f2e1d0c-3b4a-4968-8776-655443322110",
+      "agent": "claude",
+      "project": "archives",
+      "state": "limited",
+      "tokens": 1000,
+      "started_at": "2026-12-21T07:00:00Z",
+      "last_event_at": "2026-12-21T09:50:00Z",
+      "limited_until": "2026-12-21T12:00:00Z",
+      "pinned": false
+    },
+    {
+      "id": "a1b2c3d4-5e6f-4071-8293-a4b5c6d7e8f9",
+      "agent": "claude",
+      "project": "documentation",
+      "state": "idle",
+      "started_at": "2026-12-21T06:00:00Z",
+      "last_event_at": "2026-12-21T10:05:00Z",
+      "pinned": true
+    },
+    {
+      "id": "8e1f0a3b-2c4d-4e5f-9a6b-7c8d9e0f1a2b",
+      "agent": "claude",
+      "project": "outils-maison",
+      "state": "limited",
+      "context_pct": 81,
+      "tokens": 402118,
+      "cost_usd": 7.9,
+      "started_at": "2026-12-21T07:40:00Z",
+      "last_event_at": "2026-12-21T09:58:12Z",
+      "limited_until": "2026-12-21T12:00:00Z",
+      "resume_at": "2026-12-21T12:01:00Z",
+      "pinned": false
+    },
+    {
+      "id": "7a6b5c4d-1111-4222-8333-944455566677",
+      "agent": "claude",
+      "project": "projview",
+      "branch": "worktree-essai",
+      "state": "working",
+      "context_pct": 12.3,
+      "tokens": 4321,
+      "cost_usd": 0.5,
+      "started_at": "2026-12-21T10:10:00Z",
+      "last_event_at": "2026-12-21T10:29:59Z",
+      "pinned": false
+    },
+    {
+      "id": "codex-019b2a7e-5c4d-7e10-8f3a-2b6c9d0e1f23",
+      "agent": "codex",
+      "project": "site-vitrine",
+      "state": "working",
+      "context_pct": 18,
+      "tokens": 41200,
+      "started_at": "2026-12-21T10:05:00Z",
+      "last_event_at": "2026-12-21T10:29:58Z",
+      "pinned": false
+    },
+    {
+      "id": "4d2c1b0a-9f8e-4d7c-b6a5-4f3e2d1c0b9a",
+      "agent": "claude",
+      "project": "projview",
+      "state": "idle",
+      "context_pct": 35,
+      "tokens": 95000,
+      "cost_usd": 1.15,
+      "started_at": "2026-12-21T08:00:00Z",
+      "last_event_at": "2026-12-21T10:20:03Z",
+      "pinned": false
+    }
+  ]
+}

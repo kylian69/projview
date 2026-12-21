@@ -171,3 +171,24 @@ func TestDigestAt(t *testing.T) {
 		}
 	}
 }
+
+func TestMobileToken(t *testing.T) {
+	setTokens(t)
+	if c, err := FromEnv(); err != nil || c.MobileToken != "" {
+		t.Fatalf("défaut : %v", err)
+	}
+	good := strings.Repeat("ab", 32)
+	t.Setenv("PROJVIEW_MOBILE_TOKEN", " "+good+" ")
+	if c, err := FromEnv(); err != nil || c.MobileToken != good {
+		t.Fatalf("jeton valide refusé : %v", err)
+	}
+	t.Setenv("PROJVIEW_MOBILE_TOKEN", "trop-court-xyz")
+	if _, err := FromEnv(); err == nil || strings.Contains(err.Error(), "trop-court-xyz") {
+		t.Fatalf("jeton court : %v", err)
+	}
+	t.Setenv("PROJVIEW_READ_TOKEN", good)
+	t.Setenv("PROJVIEW_MOBILE_TOKEN", good)
+	if _, err := FromEnv(); err == nil || strings.Contains(err.Error(), good) {
+		t.Fatal("jeton de lecture accepté comme jeton mobile, ou jeton dans l'erreur")
+	}
+}

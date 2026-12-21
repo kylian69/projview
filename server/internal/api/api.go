@@ -40,12 +40,14 @@ type Server struct {
 	Store      *store.Store
 	WriteToken string
 	ReadToken  string
-	Version    string
-	UI         fs.FS // contenu web compilé ; nil pour ne servir que l'API
-	Log        *slog.Logger
-	Now        func() time.Time
-	Hub        *live.Hub
-	Alerts     *alerts.Alerter
+	// MobileToken ouvre le seul résumé de l'iPhone (D45) ; vide : route absente.
+	MobileToken string
+	Version     string
+	UI          fs.FS // contenu web compilé ; nil pour ne servir que l'API
+	Log         *slog.Logger
+	Now         func() time.Time
+	Hub         *live.Hub
+	Alerts      *alerts.Alerter
 	// Heartbeat est l'intervalle des battements du flux SSE (25 s par défaut).
 	Heartbeat time.Duration
 	// Pricing calcule le coût des messages (table intégrée par défaut).
@@ -118,6 +120,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/push/subscriptions/{id}", s.requireUIWrite(http.HandlerFunc(s.pushDelete)))
 	mux.Handle("POST /api/push/subscriptions/{id}/test", s.requireUIWrite(http.HandlerFunc(s.pushTest)))
 	mux.Handle("GET /api/badge", read(s.badge))
+	mux.Handle("GET /api/mobile/summary", s.requireMobile(http.HandlerFunc(s.mobileSummary)))
 	mux.Handle("GET /api/stats", read(s.getStats))
 	mux.Handle("GET /api/history", read(s.getHistory))
 	mux.Handle("GET /api/stream", read(s.stream))

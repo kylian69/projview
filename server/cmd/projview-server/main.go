@@ -116,7 +116,7 @@ func serve() error {
 	}
 
 	h := (&api.Server{
-		Store: st, WriteToken: cfg.WriteToken, ReadToken: cfg.ReadToken,
+		Store: st, WriteToken: cfg.WriteToken, ReadToken: cfg.ReadToken, MobileToken: cfg.MobileToken,
 		Version: version, UI: ui.FS(), Log: log, Alerts: al,
 		Pricing: pricing, ContextAlert: cfg.ContextAlert, PIN: cfg.PermissionPIN,
 	}).Handler()
@@ -132,7 +132,7 @@ func serve() error {
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("démarrage", "addr", cfg.Addr, "db", cfg.DBPath, "version", version,
-			"alertes_discord", cfg.DiscordWebhook != "", "resume_quotidien", digestAt(cfg), "push", cfg.VAPID != nil, "delai_alerte", cfg.AlertDelay.String(),
+			"alertes_discord", cfg.DiscordWebhook != "", "resume_quotidien", digestAt(cfg), "push", cfg.VAPID != nil, "mobile", cfg.MobileToken != "", "delai_alerte", cfg.AlertDelay.String(),
 			"alerte_contexte", cfg.ContextAlert, "retention_jours", cfg.RetentionDays,
 			"retention_historique_jours", cfg.HistoryRetentionDays,
 			"tarifs", cfg.PricingFile != "", "pin_autorisations", cfg.PermissionPIN != nil)
