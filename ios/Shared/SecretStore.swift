@@ -36,8 +36,13 @@ struct SecretStore {
     /// synchronisé par iCloud ni restauré sur un autre appareil.
     @discardableResult
     func save(_ secret: String) -> OSStatus {
-        delete()
-        guard !secret.isEmpty else { return errSecSuccess }
+        guard !secret.isEmpty else {
+            let status = delete()
+            return status == errSecItemNotFound ? errSecSuccess : status
+        }
+        let status = SecItemUpdate(baseQuery as CFDictionary,
+                                   [kSecValueData as String: Data(secret.utf8)] as CFDictionary)
+        guard status == errSecItemNotFound else { return status }
         var q = baseQuery
         q[kSecValueData as String] = Data(secret.utf8)
         q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
