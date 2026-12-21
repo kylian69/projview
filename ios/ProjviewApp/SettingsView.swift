@@ -24,7 +24,7 @@ struct SettingsView: View {
             }
             if Connection.local == Connection.server {
                 Section("projview") {
-                    SecureField("Jeton de lecture", text: $draft.bearer)
+                    SecureField("Jeton mobile", text: $draft.bearer)
                 }
                 Section {
                     SecureField("Identifiant du client", text: $draft.clientID)

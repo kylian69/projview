@@ -69,11 +69,11 @@ struct CompactTrailing: View {
     var body: some View {
         if stale {
             Image(systemName: "exclamationmark.arrow.circlepath").foregroundStyle(.yellow)
-        } else if let r = state.top?.resumeAt, r > .now {
-            ProgressView(timerInterval: Date.now...r, countsDown: true) {
+        } else if let c = state.top?.countdown, c.date > .now {
+            ProgressView(timerInterval: Date.now...c.date, countsDown: true) {
                 EmptyView()
             } currentValueLabel: { EmptyView() }
-                .progressViewStyle(.circular).tint(.orange)
+                .progressViewStyle(.circular).tint(c.isResume ? .orange : .red)
         } else if let pct = state.top?.contextPct {
             ProgressView(value: min(pct, 100), total: 100)
                 .progressViewStyle(.circular).tint(.blue)
@@ -118,9 +118,9 @@ struct ActivitySessionRow: View {
             Text(session.project).font(.subheadline.bold()).lineLimit(1)
             Text(session.state.label).font(.caption).foregroundStyle(.secondary)
             Spacer(minLength: 4)
-            if let r = session.resumeAt, r > .now {
-                Label { Text(timerInterval: Date.now...r).monospacedDigit() }
-                    icon: { Image(systemName: "hourglass") }
+            if let c = session.countdown, c.date > .now {
+                Label { Text(timerInterval: Date.now...c.date).monospacedDigit() }
+                    icon: { Image(systemName: c.symbol).accessibilityLabel(c.label) }
                     .font(.caption).frame(maxWidth: 80)
             } else {
                 // Durée depuis le début de la session, calculée par iOS.

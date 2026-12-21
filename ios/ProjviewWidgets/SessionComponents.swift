@@ -17,11 +17,11 @@ struct SessionClock: View {
     var body: some View {
         let now = Date.now
         HStack(spacing: 3) {
-            if let resume = row.resumeAt, row.state == .limited {
-                Image(systemName: "hourglass")
-                if resume > now {
-                    Text(timerInterval: now...resume, countsDown: true)
-                } else { Text("Échue") }
+            if let c = row.countdown, row.state == .limited {
+                Image(systemName: c.symbol).accessibilityLabel(c.label)
+                if c.date > now {
+                    Text(timerInterval: now...c.date, countsDown: true)
+                } else { Text(c.doneLabel) }
             } else if row.state == .closed || row.state == .silent {
                 Text(row.lastEventAt, style: .time)
             } else {
@@ -43,7 +43,7 @@ struct FeaturedSession: View {
                 SessionClock(row: row)
             }
             HStack {
-                Text(row.project).font(.headline)
+                Text(row.title).font(.headline).lineLimit(1)
                 Spacer(minLength: 4)
                 Text(row.agent == .claude ? "Claude Code" : "Codex").foregroundStyle(.secondary)
             }
@@ -64,7 +64,7 @@ struct SessionLine: View {
                 Image(systemName: row.state.symbol).frame(width: 15).widgetAccentable()
                     .accessibilityLabel(row.statusLabel)
                 Text(row.agent.label).font(.caption2).foregroundStyle(.secondary)
-                Text(row.project).bold().layoutPriority(1)
+                Text(detailed ? row.title : row.project).bold().lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
                 if !detailed, let pct = row.percent { ContextBar(percent: pct).frame(width: 62) }
                 SessionClock(row: row)

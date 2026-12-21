@@ -110,8 +110,8 @@ struct SessionRow: View {
             Image(systemName: session.agent == .codex ? "chevron.left.forwardslash.chevron.right"
                                                       : "sparkle")
             VStack(alignment: .leading) {
-                Text(session.project).lineLimit(1)
-                Text(session.state.rawValue + (session.waitingKind.map { " · \($0)" } ?? ""))
+                Text(session.title).lineLimit(1)
+                Text(session.state.label + (session.state == .waiting ? " · \(session.statusLabel)" : ""))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
