@@ -17,6 +17,7 @@ Le projet est décrit dans `PLAN.md`. Le lire en entier avant toute action.
 - On ne déploie que depuis `main` (l'image Docker est construite à partir de `main`), et seule la session principale déploie.
 - « Une phase à la fois » reste valable : les worktrees servent aux tâches indépendantes (correctif, étude, essai), pas à mener deux phases en même temps.
 - `PLAN.md`, `docs/avancement.md` et `docs/decisions.md` sont modifiés par la session principale seulement ; une session de worktree propose ses changements de ces fichiers dans son résumé.
+- `AGENTS.md` reprend ces consignes pour Codex (partie iOS sur le MacBook) : toute modification de `CLAUDE.md` doit y être reportée pour qu'ils restent cohérents ; en cas de contradiction, `CLAUDE.md` l'emporte.
 
 ## Règles impératives
 
