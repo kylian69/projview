@@ -27,6 +27,10 @@ enum ActivityCensus {
                     defaults: UserDefaults = AppGroup.defaults) {
         var starts = defaults.dictionary(forKey: key) as? [String: Double] ?? [:]
         let all = Activity<ProjviewActivityAttributes>.activities
+        if all.isEmpty {
+            log.append(.app, "relevé Live Activity : aucune connue d'iOS"
+                       + (starts.isEmpty ? "" : " (\(starts.count) lancement(s) noté(s) disparu(s))"))
+        }
         for a in all {
             let target = a.attributes.sessionID.map { "session \($0)" } ?? "vue globale"
             let since = starts[a.id].map {
