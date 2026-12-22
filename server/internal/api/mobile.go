@@ -48,6 +48,7 @@ type mobileSession struct {
 	LimitedUntil string   `json:"limited_until,omitempty"`
 	ResumeAt     string   `json:"resume_at,omitempty"`
 	Pinned       bool     `json:"pinned"`
+	RemoteID     string   `json:"remote_id,omitempty"` // lien « Ouvrir dans Claude » (phase 13)
 }
 
 // requireMobile n'accepte que le jeton mobile en Bearer : ni le jeton de
@@ -157,6 +158,7 @@ func toMobile(sess store.Session, now time.Time) mobileSession {
 		ID: sess.ID, Agent: "claude", Project: mobileProject(sess), State: sess.State,
 		Tokens:    sess.TokensIn + sess.TokensOut + sess.CacheWrite,
 		StartedAt: mobileDate(started), LastEventAt: mobileDate(last), Pinned: sess.PinnedAt != "",
+		RemoteID: sess.RemoteID,
 	}
 	if m.State == "" {
 		m.State = string(sessions.Unknown)

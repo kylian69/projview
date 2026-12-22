@@ -61,7 +61,8 @@
       "cost_usd": 0.5,
       "started_at": "2026-12-21T10:10:00Z",
       "last_event_at": "2026-12-21T10:29:59Z",
-      "pinned": false
+      "pinned": false,
+      "remote_id": "session_01ExempleAbCdEfGhIjKlMn"
     },
     {
       "id": "codex-019b2a7e-5c4d-7e10-8f3a-2b6c9d0e1f23",

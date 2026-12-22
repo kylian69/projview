@@ -29,7 +29,7 @@ func mobileCases() []store.Session {
 	return []store.Session{
 		{ID: "4d2c1b0a-9f8e-4d7c-b6a5-4f3e2d1c0b9a", ProjectName: "projview", State: "idle", ContextPct: pct(35),
 			TokensIn: 95000, CostUSD: 1.154, StartedAt: "2026-12-21T08:00:00.000Z", LastEventAt: "2026-12-21T10:20:03.456Z"},
-		{ID: "7a6b5c4d-1111-4222-8333-944455566677", ProjectName: "projview", Branch: "worktree-essai", Worktree: true,
+		{ID: "7a6b5c4d-1111-4222-8333-944455566677", ProjectName: "projview", Branch: "worktree-essai", Worktree: true, RemoteID: "session_01ExempleAbCdEfGhIjKlMn",
 			State: "working", ContextPct: pct(12.34), TokensIn: 1, TokensOut: 20, CacheRead: 300, CacheWrite: 4000, CostUSD: 0.5,
 			StartedAt: "2026-12-21T10:10:00.000Z", LastEventAt: "2026-12-21T10:29:59.000Z"},
 		{ID: "codex-019b2a7e-5c4d-7e10-8f3a-2b6c9d0e1f23", Cwd: "/home/dev/site-vitrine/", State: "working", ContextPct: pct(18),
@@ -122,7 +122,7 @@ func TestMobileSize(t *testing.T) {
 	full := func(name string) []store.Session {
 		var l []store.Session
 		for range 12 {
-			l = append(l, store.Session{ID: "codex-019b2a7e-5c4d-7e10-8f3a-2b6c9d0e1f23", ProjectName: name, Branch: name, Worktree: true,
+			l = append(l, store.Session{ID: "4d2c1b0a-9f8e-4d7c-b6a5-4f3e2d1c0b9a", RemoteID: "session_01ExempleAbCdEfGhIjKlMn", ProjectName: name, Branch: name, Worktree: true,
 				State: "limited", ContextPct: pct(100), TokensIn: 1_234_567_890, StartedAt: "2026-12-21T07:40:00.000Z",
 				LastEventAt: "2026-12-21T09:58:12.000Z", LimitedUntil: "2026-12-21T12:00:00.000Z", ResumeAt: "2026-12-21T12:01:00.000Z",
 				PinnedAt: "2026-12-20T10:00:00.000Z"})

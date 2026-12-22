@@ -23,6 +23,7 @@ import (
 
 	"github.com/kylian69/projview/client/internal/config"
 	"github.com/kylian69/projview/client/internal/queue"
+	"github.com/kylian69/projview/client/internal/remote"
 	"github.com/kylian69/projview/client/internal/transcript"
 	"github.com/kylian69/projview/internal/hookdata"
 	"github.com/kylian69/projview/internal/usagedata"
@@ -61,6 +62,9 @@ type Options struct {
 	// ResumeDir contient les compteurs de reprises automatiques (D32) : celui
 	// de la session est effacé à la fin d'un tour réussi (Stop).
 	ResumeDir string
+	// SessionsDir est le dossier « sessions » de Claude Code, où lire
+	// l'identifiant Remote Control ; vide pour ne pas le chercher.
+	SessionsDir string
 	// Analyse lance l'analyse automatique du projet à SessionEnd (D33),
 	// détachée : elle doit rendre la main tout de suite. nil, ou
 	// Cfg.AnalyseAuto faux, pour ne rien lancer.
@@ -142,7 +146,11 @@ func Run(stdin io.Reader, o Options) {
 		}
 	}
 	sentAt := start.UTC().Format("2006-01-02T15:04:05.000Z07:00")
-	env, err := o.envelope(sentAt, data)
+	head := o.header(sentAt, data)
+	if readTriggers[hookdata.Str(ev, "hook_event_name")] {
+		head.RemoteID = remote.ID(o.SessionsDir, hookdata.Str(ev, "session_id"))
+	}
+	env, err := json.Marshal(head)
 	if err != nil {
 		o.Log.Printf("enveloppe : %v", err)
 		return
@@ -177,9 +185,13 @@ func (o *Options) Envelope(sentAt string, data []byte) ([]byte, error) {
 }
 
 func (o *Options) envelope(sentAt string, data []byte) ([]byte, error) {
-	return json.Marshal(hookdata.Envelope{
+	return json.Marshal(o.header(sentAt, data))
+}
+
+func (o *Options) header(sentAt string, data []byte) hookdata.Envelope {
+	return hookdata.Envelope{
 		UID: newUID(), Machine: o.Cfg.Machine, User: o.Cfg.User, SentAt: sentAt, Event: data,
-	})
+	}
 }
 
 // readTranscript ajoute au lot la consommation lue dans la transcription.

@@ -422,3 +422,34 @@ func TestHookSendsTranscriptHealth(t *testing.T) {
 		t.Fatalf("santé : %+v (envoyés %v)", health, countTypes(fs.all()))
 	}
 }
+
+func TestRemoteIDSent(t *testing.T) {
+	fs := &fakeServer{}
+	srv := httptest.NewServer(fs)
+	defer srv.Close()
+	o := opts(t, srv.URL)
+	o.SessionsDir = t.TempDir()
+	const id = "session_01ExempleAbCdEfGhIjKlMn"
+	file := filepath.Join(o.SessionsDir, "42.json")
+	if err := os.WriteFile(file, []byte(`{"sessionId":"s1","bridgeSessionId":"`+id+`"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ session, event, want string }{
+		{"s1", "SessionStart", id},
+		{"s1", "PreToolUse", ""}, // cherché seulement après les événements de readTriggers
+		{"s2", "SessionStart", ""},
+	} {
+		Run(strings.NewReader(`{"session_id":"`+c.session+`","hook_event_name":"`+c.event+`","cwd":"/home/dev/p"}`), o)
+		got := fs.all()
+		if last := got[len(got)-1]; last.RemoteID != c.want {
+			t.Errorf("%s %s : %q, attendu %q", c.session, c.event, last.RemoteID, c.want)
+		}
+	}
+	if err := os.WriteFile(file, []byte("{abîmé"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	Run(strings.NewReader(`{"session_id":"s1","hook_event_name":"Stop","cwd":"/home/dev/p"}`), o)
+	if got := fs.all(); len(got) != 4 || got[3].RemoteID != "" {
+		t.Errorf("fichier abîmé : %+v", got)
+	}
+}

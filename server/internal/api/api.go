@@ -245,8 +245,12 @@ func (s *Server) ingest(ctx context.Context, env hookdata.Envelope) (store.Inges
 			ts = t
 		}
 	}
+	if !hookdata.ValidRemoteID(env.RemoteID) {
+		env.RemoteID = "" // un identifiant mal formé ne fait pas perdre l'événement
+	}
 	res, err = s.Store.Ingest(ctx, store.NewEvent{
 		UID:        env.UID,
+		RemoteID:   env.RemoteID,
 		SessionID:  hookdata.Truncate(sid, 128),
 		Type:       hookdata.Truncate(typ, 64),
 		TS:         ts,

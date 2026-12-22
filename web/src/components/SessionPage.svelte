@@ -9,6 +9,7 @@
   import ContextGauge from './ContextGauge.svelte';
   import UsageChart from './UsageChart.svelte';
   import { api } from '../lib/api.js';
+  import { externalLink, isStandalone } from '../lib/external.js';
   import {
     clock,
     effectiveState,
@@ -53,6 +54,7 @@
   const session = $derived(live.sessions.find((s) => s.id === id) ?? detail);
   const state = $derived(session ? effectiveState(session, now) : 'unknown');
   const status = $derived(statusOf(session));
+  const external = $derived(session ? externalLink(session, isStandalone()) : null);
 
   async function loadDetail() {
     try {
@@ -157,7 +159,14 @@
         {isCodex(session.id) ? 'Codex · ' : ''}{shortId(session.id.replace(/^codex-/, ''))}
       </span>
     </div>
-    <StateBadge {state} large />
+    <div class="status">
+      <StateBadge {state} large />
+      {#if external}
+        <a class="external" href={external.href} target="_blank" rel="noopener noreferrer">
+          {external.label} <span aria-hidden="true">↗</span>
+        </a>
+      {/if}
+    </div>
     {#if state === 'waiting'}
       <div class="waiting">
         <strong>{reasonLabel(session.waiting_reason)}</strong>
@@ -357,6 +366,25 @@
     align-items: baseline;
     flex-wrap: wrap;
     padding-right: 2.4rem; /* place de l'épingle */
+  }
+  .status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .external {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 44px;
+    padding: 0 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
   }
   h2,
   h3 {
