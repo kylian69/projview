@@ -2,7 +2,13 @@
   import { flushSync } from 'svelte';
   import { isCodex } from '../lib/permissions.js';
   import { live, respondPermission } from '../lib/live.svelte.js';
-  import { pendingFor, pinComplete, remainingLabel, requestText } from '../lib/permissions.js';
+  import {
+    pendingFor,
+    pinComplete,
+    remainingLabel,
+    requestPatch,
+    requestText,
+  } from '../lib/permissions.js';
 
   /** @type {{ session: any, now: number }} */
   let { session, now } = $props();
@@ -17,7 +23,8 @@
   let pinInput = $state();
   const noPin = $derived(live.permissionPin === false);
   const p = $derived(pendingFor(live.permissions, session.id, now));
-  const text = $derived(p ? requestText(p) : '');
+  const patch = $derived(p ? requestPatch(p) : null);
+  const text = $derived(p && !patch ? requestText(p) : '');
 
   /** @param {MouseEvent} e */
   function stop(e) {
@@ -76,6 +83,15 @@
       <p class="note small">Sans réponse, Codex demandera confirmation dans le terminal.</p>
     {/if}
     {#if text}<code class="cmd">{text}</code>{/if}
+    {#if patch}
+      <ul class="files small">
+        {#each patch.files as f (f)}<li class="mono">{f}</li>{/each}
+      </ul>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="cmd patch" role="region" aria-label="Patch complet" tabindex="0">
+        {#each patch.lines as l, i (i)}<div class={l.kind}>{l.text || '\u00a0'}</div>{/each}
+      </div>
+    {/if}
     {#if !choice || selected !== p.id}
       <div class="actions">
         <button type="button" class="allow" disabled={noPin} onclick={(e) => pick(e, 'allow')}>
@@ -154,6 +170,24 @@
     word-break: break-all;
     max-height: 8rem;
     overflow: auto;
+  }
+  .files {
+    margin: 0;
+    padding-left: 1.1rem;
+    overflow-wrap: anywhere;
+  }
+  .patch {
+    max-height: 50vh;
+    font-family: ui-monospace, monospace;
+  }
+  .patch .add {
+    background: var(--idle-bg);
+  }
+  .patch .del {
+    background: var(--error-bg);
+  }
+  .patch .head {
+    font-weight: 600;
   }
   .actions {
     display: flex;

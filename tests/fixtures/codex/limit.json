@@ -1,0 +1,15 @@
+{
+  "kind": "sampling",
+  "request_id": "demande-1",
+  "attempt_number": 1,
+  "session_id": "demo-01",
+  "thread_id": "demo-01",
+  "turn_id": "tour-1",
+  "cwd": "/home/dev/p/sous",
+  "transcript_path": "/home/dev/.codex/exemple.jsonl",
+  "model": "gpt-test",
+  "hook_event_name": "PostModelRequest",
+  "status": "failed",
+  "error": "You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 10:35 AM.",
+  "token_usage": null
+}

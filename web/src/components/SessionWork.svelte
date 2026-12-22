@@ -107,9 +107,12 @@
     {/if}
   {:else if loaded}
     <p class="muted small">
-      {isCodex(id)
-        ? 'Codex modifie les fichiers par ses commandes : la liste n’est pas disponible, voir les commits.'
-        : 'Aucun fichier modifié.'}
+      Aucun fichier modifié{isCodex(id) ? ' par un patch' : ''}.
+    </p>
+  {/if}
+  {#if isCodex(id) && loaded}
+    <p class="muted small">
+      Les fichiers modifiés par une commande shell de Codex n’y figurent pas : voir les commits.
     </p>
   {/if}
 </section>

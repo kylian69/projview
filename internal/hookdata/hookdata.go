@@ -23,6 +23,9 @@ const (
 	MaxResponse = 500
 	// MaxItems est le nombre maximal d'éléments gardés dans un tableau.
 	MaxItems = 100
+	// MaxToolInput est la taille maximale (JSON, en octets) de l'entrée
+	// d'outil gardée avec une demande d'autorisation.
+	MaxToolInput = 8 << 10
 	// MaxDepth est la profondeur d'imbrication au-delà de laquelle tout est remplacé.
 	MaxDepth = 12
 	// MaxEventBytes est la taille maximale d'un événement préparé.
@@ -237,6 +240,15 @@ func toolDetail(in map[string]any) string {
 		if v := Str(in, k); strings.TrimSpace(v) != "" {
 			return v
 		}
+	}
+	if files, ok := in["files"].([]any); ok { // patch de Codex
+		var names []string
+		for _, f := range files {
+			if s, _ := f.(string); s != "" {
+				names = append(names, s)
+			}
+		}
+		return strings.Join(names, ", ")
 	}
 	return ""
 }

@@ -81,6 +81,15 @@ func historyItems(typ string, ev map[string]any, cwd string) []histItem {
 			}
 		}
 	}
+	if typ == "PreToolUse" && hookdata.Str(ev, "tool_name") == "apply_patch" {
+		// Codex : liste des fichiers du patch, préparée par le client.
+		files, _ := hookdata.Obj(ev, "tool_input")["files"].([]any)
+		for _, f := range files {
+			if p, _ := f.(string); p != "" {
+				add(HistFile, clean(relPath(p, cwd), maxHistText))
+			}
+		}
+	}
 	changes, _ := taskChanges(typ, ev)
 	for _, c := range changes {
 		add(HistTask, clean(c.title, maxHistText))

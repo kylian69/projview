@@ -6,6 +6,7 @@ import {
   pinComplete,
   pinErrorText,
   remainingLabel,
+  requestPatch,
   requestText,
 } from './permissions.js';
 
@@ -53,6 +54,23 @@ describe('requestText', () => {
     expect(requestText(p({ tool_input: '{"command":"npm test"}' }))).toBe('npm test');
     expect(requestText(p({ tool_input: '{"file_path":"/a/b"}' }))).toBe('/a/b');
     expect(requestText(p({ tool_input: '{"command":"tron…', summary: 'tronqué' }))).toBe('tronqué');
+  });
+});
+
+describe('requestPatch', () => {
+  it('recolle les morceaux et qualifie les lignes', () => {
+    const tool_input = JSON.stringify({
+      files: ['a.js'],
+      patch: ['*** Update File: a.js\n@@\n-x\n', '+y\n z'],
+    });
+    const r = requestPatch(p({ tool_input }));
+    expect(r?.files).toEqual(['a.js']);
+    expect(r?.lines.map((l) => l.kind)).toEqual(['head', 'head', 'del', 'add', '']);
+    expect(r?.lines.map((l) => l.text).join('\n')).toBe('*** Update File: a.js\n@@\n-x\n+y\n z');
+  });
+  it('rien pour une commande ou une entrée illisible', () => {
+    expect(requestPatch(p({ tool_input: '{"command":"ls"}' }))).toBeNull();
+    expect(requestPatch(p({ tool_input: '{"patch":["tron' }))).toBeNull();
   });
 });
 

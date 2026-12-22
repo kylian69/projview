@@ -117,6 +117,7 @@ func serve() error {
 	if cfg.RetentionDays > 0 {
 		go purgeLoop(ctx, log, "événements", time.Duration(cfg.RetentionDays)*24*time.Hour, st.PurgeEvents)
 	}
+	go purgeLoop(ctx, log, "patchs non traités", time.Hour, st.PurgePatches)
 	go purgeLoop(ctx, log, "connexions de l'interface", api.CookieMaxAge, st.PurgeUISessions)
 	go purgeLoop(ctx, log, "envois push", 30*24*time.Hour, st.PurgePushDeliveries)
 	if cfg.HistoryRetentionDays > 0 {

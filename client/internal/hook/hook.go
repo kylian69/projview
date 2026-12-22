@@ -213,6 +213,9 @@ func (o *Options) readTranscript(ev map[string]any, cwd, sentAt string, batch []
 	for _, c := range res.Compacts {
 		add(c)
 	}
+	if res.Status != nil {
+		add(res.Status)
+	}
 	if res.Unreadable > 0 {
 		add(usagedata.Health{Event: usagedata.EventHealth, SessionID: hookdata.Str(ev, "session_id"), Cwd: cwd,
 			TS: sentAt, Version: res.Version, Read: res.Read, Unreadable: res.Unreadable})

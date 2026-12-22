@@ -37,6 +37,9 @@ type Config struct {
 	Permissions bool
 	// CodexShared active les demandes des tours interactifs du serveur partagé.
 	CodexShared bool
+	// CodexAutoResume relance un fil Codex après une limite d'usage
+	// (PROJVIEW_CODEX_AUTORESUME=1, désactivée par défaut).
+	CodexAutoResume bool
 }
 
 // Load lit la configuration. Une erreur de lecture d'un fichier n'est pas
@@ -82,6 +85,7 @@ func Load() Config {
 		c.Permissions = true
 	}
 	c.CodexShared = get("PROJVIEW_CODEX_SHARED") == "1"
+	c.CodexAutoResume = get("PROJVIEW_CODEX_AUTORESUME") == "1"
 	c.AnalyseModel = get("PROJVIEW_ANALYSE_MODEL")
 	if v, err := strconv.ParseFloat(strings.ReplaceAll(get("PROJVIEW_ANALYSE_BUDGET"), ",", "."), 64); err == nil && v > 0 && v <= 50 {
 		c.AnalyseBudget = v
