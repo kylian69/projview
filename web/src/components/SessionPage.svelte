@@ -20,7 +20,8 @@
     shortId,
     timeAgo,
   } from '../lib/format.js';
-  import { live, onLiveEvent } from '../lib/live.svelte.js';
+  import { live, markRead, onLiveEvent } from '../lib/live.svelte.js';
+  import { seen } from '../lib/notifications.js';
   import { projectHref } from '../lib/router.js';
   import { feedRows, mergeEvents, oldestId, toolDuration, touchesTasks } from '../lib/sessions.js';
   import {
@@ -82,6 +83,29 @@
       loadingMore = false;
     }
   }
+
+  // Notification de cette conversation : lue à l'ouverture de la page, au
+  // retour au premier plan ou au premier geste, pas si la page reste ouverte
+  // sans personne devant.
+  let attention = $state(0);
+  $effect(() => {
+    void id;
+    const look = () => {
+      if (document.visibilityState === 'visible') attention = Date.now();
+    };
+    look();
+    const events = ['focus', 'pointerdown', 'keydown'];
+    document.addEventListener('visibilitychange', look);
+    for (const e of events) window.addEventListener(e, look);
+    return () => {
+      document.removeEventListener('visibilitychange', look);
+      for (const e of events) window.removeEventListener(e, look);
+    };
+  });
+  $effect(() => {
+    const n = live.notifications[id];
+    if (seen(n, attention, Date.now())) markRead(n);
+  });
 
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let taskTimer;

@@ -1,5 +1,15 @@
 // État partagé alimenté par /api/sessions puis par le flux SSE /api/stream.
-import { answerPermission, api, ApiError, AuthError, setAutoresume, setPin } from './api.js';
+import {
+  answerPermission,
+  api,
+  ApiError,
+  AuthError,
+  readNotification,
+  readNotifications,
+  setAutoresume,
+  setPin,
+} from './api.js';
+import { applyNotification, applyReadUntil } from './notifications.js';
 import { applyPermission, pinErrorText } from './permissions.js';
 import { applySession, upsertSession } from './sessions.js';
 import { allowReplay, inQuiet, loadSettings, saveSettings, soundFor } from './settings.js';
@@ -24,6 +34,9 @@ export const live = $state({
   permissions: {},
   /** Le serveur a un PIN pour autoriser (D40) ; null tant que /api/me n'a pas répondu. @type {boolean | null} */
   permissionPin: null,
+  /** Dernière notification de chaque conversation. @type {import('./notifications.js').NotificationMap} */
+  notifications: {},
+  notificationsLoaded: false,
 });
 
 /** Réglages des sons, gardés dans ce navigateur (D30). */
@@ -105,6 +118,49 @@ export async function refreshPermissions() {
   }
 }
 
+export async function refreshNotifications() {
+  try {
+    const r = await api('/api/notifications');
+    // Relecture complète, sans perdre une alerte arrivée pendant la requête.
+    /** @type {import('./notifications.js').NotificationMap} */
+    let m = {};
+    for (const n of r.notifications) m = applyNotification(m, n);
+    for (const n of Object.values(live.notifications)) {
+      if (m[n.session_id]) m = applyNotification(m, n);
+    }
+    live.notifications = m;
+    live.notificationsLoaded = true;
+  } catch {
+    // sans effet : relue à la prochaine reconnexion
+  }
+}
+
+/**
+ * Marque comme lue la notification affichée d'une conversation.
+ * @param {import('./notifications.js').Notification} n
+ */
+export async function markRead(n) {
+  try {
+    live.notifications = applyNotification(
+      live.notifications,
+      await readNotification(n.session_id, n.key),
+    );
+  } catch (e) {
+    if (e instanceof AuthError) live.auth = 'needed';
+  }
+}
+
+/** @param {string} until date de la plus récente notification affichée */
+export async function readAllNotifications(until) {
+  try {
+    const r = await readNotifications(until);
+    live.notifications = applyReadUntil(live.notifications, r.until, r.read_at);
+  } catch (e) {
+    if (e instanceof AuthError) live.auth = 'needed';
+    else notify(`Lecture impossible : ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
 export async function refreshProjects() {
   try {
     const r = await api('/api/projects');
@@ -134,6 +190,7 @@ export function connect() {
     refresh();
     refreshProjects();
     refreshPermissions();
+    refreshNotifications();
     loadMe();
     emit({ type: 'resync' });
   });
@@ -153,6 +210,13 @@ export function connect() {
   es.addEventListener('event', (m) => emit(JSON.parse(m.data)));
   es.addEventListener('permission', (m) => {
     live.permissions = applyPermission(live.permissions, JSON.parse(m.data));
+  });
+  es.addEventListener('notification', (m) => {
+    live.notifications = applyNotification(live.notifications, JSON.parse(m.data));
+  });
+  es.addEventListener('notifications-read', (m) => {
+    const r = JSON.parse(m.data);
+    live.notifications = applyReadUntil(live.notifications, r.until, r.read_at);
   });
   es.onerror = () => {
     live.connected = false;

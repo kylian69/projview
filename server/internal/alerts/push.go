@@ -161,18 +161,18 @@ func pushOptions(n PushNote) webpush.Options {
 }
 
 // Dispatch envoie un épisode à chaque appareil qui l'a choisi, hors heures de
-// silence, une seule fois par appareil.
-func (p *Pusher) Dispatch(ctx context.Context, n PushNote) {
+// silence, une seule fois par appareil. Renvoie le nombre d'appareils servis.
+func (p *Pusher) Dispatch(ctx context.Context, n PushNote) (sent int) {
 	if !p.Enabled() {
-		return
+		return 0
 	}
 	subs, err := p.Store.ListPushSubscriptions(ctx)
 	if err != nil {
 		p.log().Error("push : lecture des appareils", "err", err)
-		return
+		return 0
 	}
 	if len(subs) == 0 {
-		return
+		return 0
 	}
 	now := p.now()
 	loc := p.Location
@@ -195,8 +195,10 @@ func (p *Pusher) Dispatch(ctx context.Context, n PushNote) {
 			_ = p.Store.ReleasePushDelivery(ctx, sub.ID, n.Key)
 			continue
 		}
+		sent++
 		p.log().Info("notification push envoyée", "appareil", sub.ID, "session", n.Session.ID, "type", n.Kind)
 	}
+	return sent
 }
 
 // Test envoie une notification d'essai à un appareil, sans tenir compte de

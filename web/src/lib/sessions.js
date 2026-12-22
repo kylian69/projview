@@ -57,35 +57,37 @@ export function sortSessions(list, now) {
 }
 
 /**
- * Sépare les sessions épinglées (dernière épinglée en tête), puis les autres
- * ouvertes et fermées. Une session épinglée n'apparaît qu'une fois.
+ * Sessions épinglées, la dernière épinglée en tête.
  * @param {Session[]} list
- * @param {number} now
  */
-export function splitSessions(list, now) {
-  const sorted = sortSessions(list, now);
-  const rest = sorted.filter((s) => !s.pinned_at);
-  return {
-    pinned: sorted
-      .filter((s) => s.pinned_at)
-      .sort((a, b) => b.pinned_at.localeCompare(a.pinned_at)),
-    open: rest.filter((s) => s.state !== 'closed'),
-    closed: rest.filter((s) => s.state === 'closed'),
-  };
+export function pinnedSessions(list) {
+  return list.filter((s) => s.pinned_at).sort((a, b) => b.pinned_at.localeCompare(a.pinned_at));
 }
 
 /**
- * Nombre de sessions « à traiter » : en attente, en erreur, ou en pause sans
- * reprise automatique prévue (D32).
+ * Sessions « à traiter » : en attente, en erreur, ou en pause sans reprise
+ * automatique prévue (D32), les plus urgentes d'abord.
+ * @param {Session[]} list
+ * @param {number} now
+ */
+export function todoSessions(list, now) {
+  return sortSessions(
+    list.filter((s) => {
+      const st = effectiveState(s, now);
+      if (st === 'limited') return !s.resume_at || !!s.autoresume_cancelled;
+      return st === 'waiting' || st === 'error';
+    }),
+    now,
+  );
+}
+
+/**
+ * Nombre de sessions « à traiter » (titre de la page et badge).
  * @param {Session[]} list
  * @param {number} now
  */
 export function todoCount(list, now) {
-  return list.filter((s) => {
-    const st = effectiveState(s, now);
-    if (st === 'limited') return !s.resume_at || !!s.autoresume_cancelled;
-    return st === 'waiting' || st === 'error';
-  }).length;
+  return todoSessions(list, now).length;
 }
 
 /**

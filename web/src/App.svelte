@@ -34,6 +34,8 @@
     live.sessions = [];
     live.projects = [];
     live.projectsLoaded = false;
+    live.notifications = {};
+    live.notificationsLoaded = false;
   }
 
   onMount(() => {

@@ -42,6 +42,9 @@ type Alerter struct {
 	Push   *Pusher
 	Client *http.Client
 	Log    *slog.Logger
+	// OnNotification est appelée quand une conversation a une nouvelle
+	// notification (diffusion aux navigateurs) ; facultative.
+	OnNotification func(store.Notification)
 	// MaxAttempts est le nombre d'essais d'envoi (3 par défaut).
 	MaxAttempts int
 	// backoff entre deux essais ; remplacé dans les tests.
@@ -191,6 +194,26 @@ func (a *Alerter) NotifyPush(s store.Session, kind string) {
 	a.enqueue(job{sessionID: s.ID, pushOnly: kind, stateAt: s.StateAt}, s.ID)
 }
 
+// record garde la notification d'une conversation, une fois partie sur un
+// canal. Le même épisode sur un autre canal ne compte pas de nouveau.
+func (a *Alerter) record(ctx context.Context, sessionID, kind, key string) {
+	n, fresh, err := a.Store.RecordNotification(ctx, sessionID, kind, key, time.Now())
+	if err != nil {
+		a.Log.Error("notification : enregistrement", "session", sessionID, "err", err)
+		return
+	}
+	if fresh && a.OnNotification != nil {
+		a.OnNotification(n)
+	}
+}
+
+// push envoie une notification aux appareils et l'enregistre si l'un d'eux l'a reçue.
+func (a *Alerter) push(ctx context.Context, n PushNote) {
+	if a.Push.Dispatch(ctx, n) > 0 {
+		a.record(ctx, n.Session.ID, n.Kind, n.Key)
+	}
+}
+
 func (a *Alerter) handle(ctx context.Context, j job) {
 	if j.text != "" {
 		if sent, err := a.Store.AlertSent(ctx, j.sessionID, j.key); err != nil || sent {
@@ -204,6 +227,11 @@ func (a *Alerter) handle(ctx context.Context, j job) {
 			WaitingSince: j.key, SentAt: time.Now()}); err != nil {
 			a.Log.Error("alerte : enregistrement", "err", err)
 		}
+		kind := store.NoteTranscript
+		if j.reason == "pin_locked" {
+			kind = store.NotePIN
+		}
+		a.record(ctx, j.sessionID, kind, j.key)
 		a.Log.Info("alerte Discord envoyée", "session", j.sessionID, "motif", j.reason)
 		return
 	}
@@ -213,12 +241,15 @@ func (a *Alerter) handle(ctx context.Context, j job) {
 		return
 	}
 	if j.pushOnly != "" {
-		a.Push.Dispatch(ctx, PushNote{Kind: j.pushOnly, Session: s, Key: j.pushOnly + ":" + s.ID + ":" + j.stateAt})
+		a.push(ctx, PushNote{Kind: j.pushOnly, Session: s, Key: j.pushOnly + ":" + s.ID + ":" + j.stateAt})
 		return
 	}
 	if j.resume != "" {
+		// La reprise prévue annonce la limite : même épisode que le push « limit ».
+		note := PushNote{Kind: store.PushLimit, Session: s, Key: store.PushLimit + ":" + s.ID + ":" + s.StateAt}
 		if j.resume == ResumeFired {
-			a.Push.Dispatch(ctx, PushNote{Kind: store.PushResume, Session: s, Key: "resume:" + s.ID + ":" + s.StateAt})
+			note.Kind, note.Key = store.PushResume, "resume:"+s.ID+":"+s.StateAt
+			a.push(ctx, note)
 		}
 		if !a.discord() {
 			return
@@ -227,6 +258,7 @@ func (a *Alerter) handle(ctx context.Context, j job) {
 			a.Log.Error("alerte Discord non envoyée", "session", s.ID, "err", err)
 			return
 		}
+		a.record(ctx, s.ID, note.Kind, note.Key)
 		if err := a.Store.InsertAlert(ctx, store.Alert{SessionID: s.ID, Reason: "resume", Detail: j.resume,
 			WaitingSince: s.StateAt, SentAt: time.Now()}); err != nil {
 			a.Log.Error("alerte : enregistrement", "err", err)
@@ -234,7 +266,8 @@ func (a *Alerter) handle(ctx context.Context, j job) {
 		return
 	}
 	if j.contextPct > 0 {
-		a.Push.Dispatch(ctx, PushNote{Kind: store.PushContext, Session: s, Key: "context:" + s.ID + ":" + s.ContextAt})
+		note := PushNote{Kind: store.PushContext, Session: s, Key: "context:" + s.ID + ":" + s.ContextAt}
+		a.push(ctx, note)
 		if !a.discord() {
 			return
 		}
@@ -242,6 +275,7 @@ func (a *Alerter) handle(ctx context.Context, j job) {
 			a.Log.Error("alerte Discord non envoyée", "session", s.ID, "err", err)
 			return
 		}
+		a.record(ctx, s.ID, note.Kind, note.Key)
 		if err := a.Store.InsertAlert(ctx, store.Alert{SessionID: s.ID, Reason: "context",
 			Detail: fmt.Sprintf("%.0f %%", j.contextPct), WaitingSince: s.ContextAt, SentAt: time.Now()}); err != nil {
 			a.Log.Error("alerte : enregistrement", "err", err)
@@ -263,7 +297,8 @@ func (a *Alerter) handle(ctx context.Context, j job) {
 	if s.WaitingReason == "permission" {
 		kind = store.PushPermission
 	}
-	a.Push.Dispatch(ctx, PushNote{Kind: kind, Session: s, Key: "wait:" + s.ID + ":" + s.WaitingSince})
+	note := PushNote{Kind: kind, Session: s, Key: "wait:" + s.ID + ":" + s.WaitingSince}
+	a.push(ctx, note)
 	if !a.discord() {
 		return
 	}
@@ -278,6 +313,7 @@ func (a *Alerter) handle(ctx context.Context, j job) {
 		a.Log.Error("alerte Discord non envoyée", "session", s.ID, "err", err)
 		return
 	}
+	a.record(ctx, s.ID, note.Kind, note.Key)
 	if err := a.Store.InsertAlert(ctx, store.Alert{SessionID: s.ID, Reason: s.WaitingReason,
 		Detail: s.WaitingDetail, WaitingSince: s.WaitingSince, SentAt: time.Now()}); err != nil {
 		a.Log.Error("alerte : enregistrement", "err", err)
@@ -304,13 +340,7 @@ func PermissionMessage(s store.Session, publicURL string) string {
 }
 
 func message(s store.Session, publicURL, answer string) string {
-	short, codex := strings.CutPrefix(s.ID, "codex-")
-	if len(short) > 8 {
-		short = short[:8]
-	}
-	if codex {
-		short = "Codex " + short
-	}
+	short := shortID(s.ID)
 	folder := path.Base(strings.ReplaceAll(s.Cwd, `\`, "/"))
 	if folder == "." || folder == "/" {
 		folder = s.Cwd
@@ -333,10 +363,7 @@ func message(s store.Session, publicURL, answer string) string {
 
 // ContextMessage compose l'alerte de contexte.
 func ContextMessage(s store.Session, pct float64, publicURL string) string {
-	short := s.ID
-	if len(short) > 8 {
-		short = short[:8]
-	}
+	short := shortID(s.ID)
 	folder := path.Base(strings.ReplaceAll(s.Cwd, `\`, "/"))
 	if folder == "." || folder == "/" {
 		folder = s.Cwd
@@ -351,10 +378,7 @@ func ContextMessage(s store.Session, pct float64, publicURL string) string {
 
 // ResumeMessage compose l'alerte de reprise automatique.
 func ResumeMessage(s store.Session, kind, publicURL string, loc *time.Location) string {
-	short := s.ID
-	if len(short) > 8 {
-		short = short[:8]
-	}
+	short := shortID(s.ID)
 	folder := path.Base(strings.ReplaceAll(s.Cwd, `\`, "/"))
 	if folder == "." || folder == "/" {
 		folder = s.Cwd
@@ -379,6 +403,18 @@ func ResumeMessage(s store.Session, kind, publicURL string, loc *time.Location) 
 		fmt.Fprintf(&b, "\n%s/#/session/%s", strings.TrimRight(publicURL, "/"), url.PathEscape(s.ID))
 	}
 	return hookdata.Truncate(b.String(), 1900)
+}
+
+// shortID abrège l'identifiant d'une session, en nommant Codex.
+func shortID(id string) string {
+	short, codex := strings.CutPrefix(id, "codex-")
+	if len(short) > 8 {
+		short = short[:8]
+	}
+	if codex {
+		short = "Codex " + short
+	}
+	return short
 }
 
 // code entoure de backticks, sans permettre d'en sortir.
@@ -478,10 +514,7 @@ func retryAfter(header string, body []byte) time.Duration {
 
 // sessionLabel donne « `abcd1234` (`dossier`, machine) » pour une alerte.
 func sessionLabel(s store.Session) string {
-	short := s.ID
-	if len(short) > 8 {
-		short = short[:8]
-	}
+	short := shortID(s.ID)
 	folder := path.Base(strings.ReplaceAll(s.Cwd, `\`, "/"))
 	if folder == "." || folder == "/" {
 		folder = s.Cwd

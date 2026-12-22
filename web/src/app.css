@@ -136,6 +136,16 @@ code,
   font-size: 0.78rem;
 }
 
+/* Conversation dont la dernière notification n'a pas été lue. */
+.unread-dot {
+  flex: none;
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--link);
+}
+
 .bar {
   height: 8px;
   border-radius: 4px;
