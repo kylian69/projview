@@ -109,5 +109,24 @@ extension SessionSummary {
         var doneLabel: String { isResume ? "Échue" : "Levée" }
     }
 
+    /// Chronomètre depuis le début seulement pour une session en cours depuis
+    /// moins de 24 h ; sinon l'heure ou la date du dernier événement, plus
+    /// parlante qu'un « 253:08:40 » pour une session au repos.
+    func showsElapsed(at now: Date) -> Bool {
+        [.working, .waiting, .error].contains(state) && now.timeIntervalSince(startedAt) < 24 * 3600
+    }
+
     var percent: Int? { contextPct.map { Int(min(100, max(0, $0)).rounded()) } }
+}
+
+extension String {
+    /// Première lettre en majuscule, le reste inchangé (« Tour fini »).
+    var sentenceCased: String { prefix(1).uppercased() + dropFirst() }
+}
+
+extension Int {
+    /// « 1 active », « 2 actives », « 0 active » (règle française).
+    func counted(_ singular: String, _ plural: String) -> String {
+        "\(self) " + (abs(self) >= 2 ? plural : singular)
+    }
 }

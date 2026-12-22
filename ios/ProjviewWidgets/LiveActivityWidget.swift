@@ -25,7 +25,7 @@ struct LiveActivityWidget: Widget {
                         .font(.headline)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text("\(s.active) actives").font(.caption).foregroundStyle(.secondary)
+                    Text(s.active.counted("active", "actives")).font(.caption).foregroundStyle(.secondary)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     Text(top?.project ?? "projview").font(.headline).lineLimit(1)
@@ -92,7 +92,7 @@ struct LockScreenCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("projview").font(.headline)
-                Text("· \(state.waiting) en attente · \(state.active) actives")
+                Text("· \(state.waiting) à traiter · " + state.active.counted("active", "actives"))
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
             }
@@ -123,8 +123,13 @@ struct ActivitySessionRow: View {
                     icon: { Image(systemName: c.symbol).accessibilityLabel(c.label) }
                     .font(.caption).frame(maxWidth: 80)
             } else {
-                // Durée depuis le début de la session, calculée par iOS.
-                Text(session.startedAt, style: .timer).font(.caption.monospacedDigit())
+                // Durée depuis le début de la session, calculée par iOS ; heure
+                // du dernier événement pour une session au repos ou très longue.
+                Group {
+                    if session.showsElapsed(at: .now) { Text(session.startedAt, style: .timer) }
+                    else { Text(session.lastEventAt, style: .time) }
+                }
+                .font(.caption.monospacedDigit())
                     .multilineTextAlignment(.trailing).frame(maxWidth: 64)
             }
             if let pct = session.contextPct {

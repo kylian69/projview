@@ -216,3 +216,23 @@ Chaque chronologie demande une nouvelle lecture, sauf succès datant de moins de
 ### Résultats au 21/12
 
 Les 20 tests initiaux passent sur le simulateur iPhone Duo. Huit nouveaux tests couvrent notamment dates, destinations, repli et confidentialité, ATS, cache, filtres et présentation. Un test supplémentaire réservé à la configuration Mac a reçu 1 484 octets par le réseau local, avec un serveur temporaire refusant les trois en-têtes d'authentification. Le tunnel a été simulé. Le rendu physique, la fréquence de cette version et les données réelles restent à valider.
+
+### Installation et essais sur données réelles (22/12/2026)
+
+Branche `claude/phase-11-2-installation`, depuis `main` (`0b91957`), serveur en production (`sha-2f8ae7e`) avec le jeton mobile configuré. 33 tests Swift verts sur le simulateur « iPhone Duo ». Installation en Wi-Fi à 0 h 25, puis deux réinstallations de correctifs d'affichage (0 h 41 et 0 h 58). Profils gratuits valables jusqu'au 25/12 à 11 h 57.
+
+- **Connexion** : un premier essai a reçu « HTTP 401 · jeton mobile refusé » (jeton mal collé), le suivant « Réseau local · 547 octets · 2 sessions · 15 ms ». L'exception ATS sur `192.168.1.21` fonctionne sur l'iPhone, sans invite bloquante ; aucun repli vers `NSAllowsLocalNetworking` n'a été nécessaire. Le journal ne contient ni le jeton ni les en-têtes. Champs Access laissés vides (réseau local seul).
+- **Écran d'accueil** (petit, moyen, grand) : vraies sessions (Claude Code et Codex, contexte, tokens, coût pour Claude seulement, « Lu à … »). Le bouton d'actualisation relit le serveur en 23 à 34 ms. Chaque toucher ouvre la bonne session (journal : `ouverture de la session …` pour la session Codex puis la session Claude).
+- **Écran verrouillé** (rond, rectangle, ligne) : corrects ; le rectangle et le rond ouvrent la session.
+- **Configuration « Suivre »** : la liste propose « Toutes les sessions », « Sessions épinglées », un choix par projet et un par session du dernier résumé. « Sessions épinglées » sans épingle affiche « Aucune épingle » ; un projet ou une session ne montrent que la session choisie. Les choix ne contiennent que les projets et sessions présents au moment de la configuration.
+- Deux widgets lus à une minute d'écart peuvent différer (l'un « travaille », l'autre « tour fini ») : chacun lit le serveur de son côté.
+
+Corrections faites pendant l'essai :
+
+- l'en-tête « ✋ 0 2 actives » devient « ✋ 0 à traiter · 2 actives », avec l'accord « 1 active », « 1 session » partout (widgets, Live Activity, journal) ;
+- le chronomètre depuis le début (« 253:08:40 » pour une session ouverte depuis plus de 10 jours) n'est affiché que pour une session en cours (travail, attente, erreur) depuis moins de 24 h ; sinon l'heure du dernier événement, ou sa date ;
+- « Tour Fini » devient « Tour fini ».
+
+Point remonté au serveur : « 407 M tok » pour une session Claude Code, sans doute parce que le total compte les lectures du cache ; exact mais peu parlant à côté du coût.
+
+**Relevé de fréquence des widgets** : début le 22/12/2026 à 1 h 05, usage normal, sans réinstallation, jusqu'au 25/12 au matin (expiration des profils). Comparer les lignes `getTimeline` par format et les lectures `Réseau local` du journal.

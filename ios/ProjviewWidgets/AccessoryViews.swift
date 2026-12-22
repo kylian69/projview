@@ -68,7 +68,8 @@ struct InlineView: View {
     private var title: String {
         guard let s = entry.summary else { return entry.emptyLabel }
         if case .all = entry.scope {
-            return s.waiting > 0 ? "\(s.waiting) en attente · \(s.active) actives" : "\(s.active) actives"
+            let active = s.active.counted("active", "actives")
+            return s.waiting > 0 ? "\(s.waiting) à traiter · \(active)" : active
         }
         guard let row = entry.top else { return entry.emptyLabel }
         return "\(row.project) · \(row.statusLabel)"

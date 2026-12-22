@@ -56,3 +56,19 @@ struct MobileSummaryTests {
         #expect(FetchError.status(404).localizedDescription.contains("pas encore configuré"))
     }
 }
+
+struct WidgetDisplayTests {
+    @Test func elapsedOnlyForRecentActiveSessions() throws {
+        let s = try Summary.decoder.decode(Summary.self, from: MobileSummaryTests.serverFixture())
+        let now = s.generatedAt
+        let working = try #require(s.sessions.first { $0.state == .working })
+        #expect(working.showsElapsed(at: now))
+        #expect(!working.showsElapsed(at: now.addingTimeInterval(2 * 86400)))
+        let idle = try #require(s.sessions.first { $0.state == .idle })
+        #expect(!idle.showsElapsed(at: now))
+        #expect("tour fini".sentenceCased == "Tour fini")
+        #expect(1.counted("active", "actives") == "1 active")
+        #expect(2.counted("active", "actives") == "2 actives")
+        #expect(0.counted("session", "sessions") == "0 session")
+    }
+}
