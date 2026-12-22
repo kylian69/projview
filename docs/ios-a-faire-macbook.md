@@ -4,6 +4,24 @@ Noté le 22/12/2026 depuis la VM .27, MacBook inaccessible. À lire en premier �
 
 Les points marqués **Proposition** complètent le plan validé le 22/12 : les confirmer avec Kylian dans le plan de la session, avant de coder.
 
+## Règles pour tout ce document
+
+- Ne toucher qu'à `ios/`, `docs/ios.md` et aux cases de ce fichier. Ni serveur, ni client, ni web, ni `tests/fixtures/mobile-summary.json` (produit par les tests Go).
+- Rien dans Cloudflare Access ni dans Vault. Aucun jeton, Team ID ni UDID dans le dépôt ou les journaux.
+- Une branche par partie, tests Swift verts sur le simulateur « iPhone Duo », puis branche poussée. Seule la session principale fusionne dans `main`.
+- Répondre à la session principale avec le commit, le nombre de tests, les constats et les textes proposés pour les documents réservés.
+- **Aucune installation sur l'iPhone avant la fin du relevé de fréquence** (étape 4), et toujours en demandant à Kylian avant.
+
+## Dates à tenir
+
+| Quand | Quoi | Qui |
+|---|---|---|
+| 25/12 au matin, avant 11 h 57 | Exporter le journal depuis l'app (étape 4). Ne dépend ni du MacBook ni des étapes 1 à 3 | Kylian |
+| 25/12 à 11 h 57 | Les profils expirent : l'app installée ne s'ouvre plus jusqu'à la réinstallation | — |
+| Après l'export, une fois les étapes 1 à 3 fusionnées | Installation unique (étape 5) | MacBook et Kylian |
+
+Si le MacBook revient après le 25/12, l'ordre ne change pas. Si la 11.3 ou la phase 13 tarde, demander à Kylian s'il veut installer d'abord ce qui est fusionné, au moins le HTTPS.
+
 ## Constat du 22/12/2026 sur l'iPhone
 
 Version installée : celle de la 11.2 (Live Activity de l'étude 11.1). Kylian signale une carte bloquée sur « Données périmées, du 11:35 ».
@@ -28,17 +46,26 @@ Ce qu'on en tire :
 
 ### 0. Avant tout
 
-- [ ] Chercher sur le MacBook du travail 11.3 ou HTTPS non poussé (`git status`, `git branch -vv`, worktrees). Aucune branche 11.3 sur GitHub le 22/12 : le pousser avant de continuer.
-- [ ] Repartir de `origin/main` à jour (phases 12 et 13 fusionnées).
+- [ ] Chercher sur le MacBook du travail non poussé (`git status`, `git branch -vv`, worktrees), surtout la branche locale `claude/phase-11-2-https` : le HTTPS a été interrompu en cours de route le 22/12. Aucune branche HTTPS ni 11.3 sur GitHub à cette date. Pousser ce qui existe avant de continuer.
+- [ ] Récupérer `origin/main` (phases 12 et 13 fusionnées) et l'intégrer à la branche HTTPS si elle existe, sinon en partir.
+- [ ] Lire les messages en attente de la session principale. En cas d'écart, ce document est plus récent.
 
 ### 1. HTTPS local à clé épinglée (D46)
 
-- [ ] Réseau local en `https://192.168.1.21:8443/api/mobile/summary`, dans l'app et l'extension. Empreinte SHA-256 de la clé publique (SubjectPublicKeyInfo, base64) : `XhxT7vM86BQYjB49mba4+xA4b722EFtKrk+h/NYV7tc=`.
-- [ ] Toute autre clé est refusée avant l'envoi de la requête, puis passage par le tunnel.
-- [ ] Retirer l'exception ATS pour HTTP si elle ne sert plus.
-- [ ] Pousser et faire fusionner cette partie par la session principale avant de coder la 11.3 (ordre fixé par la session principale). L'installation reste unique, à l'étape 4.
+Branche `claude/phase-11-2-https`. La partie serveur est en production : TLS 1.3, certificat auto-signé refait à chaque démarrage, même jeton mobile, même contrat, 404 sur toute autre route.
+
+- [ ] `Connection.swift` : réseau local en `https://192.168.1.21:8443/api/mobile/summary`, pour l'app et l'extension. Empreinte en constante : `XhxT7vM86BQYjB49mba4+xA4b722EFtKrk+h/NYV7tc=`.
+- [ ] Calcul de l'empreinte : SHA-256, en base64, de la clé publique P-256 au format DER SubjectPublicKeyInfo. `SecKeyCopyExternalRepresentation` rend le point X9.63 brut, pas ce format : passer par `P256.Signing.PublicKey(x963Representation:).derRepresentation`.
+- [ ] Migrer l'ancienne adresse `http://…:8090` enregistrée dans l'App Group, sans faire ressaisir le jeton. Sans cela, `validate()` la refuse et l'app comme les widgets ne lisent plus rien.
+- [ ] `SummaryClient.swift` : le délégué qui refuse les redirections vérifie aussi l'empreinte, pour l'adresse locale seulement. Autre clé : connexion annulée avant l'envoi de la requête et du jeton, message « serveur local non reconnu », puis tunnel s'il est configuré. Le tunnel garde la vérification normale d'iOS.
+- [ ] Aucune requête en HTTP, sauf le résumé d'essai des compilations Debug. Vérifier si l'exception ATS sur l'IP reste nécessaire avec un certificat auto-signé, et la réduire ou la retirer selon le résultat.
+- [ ] Tests : calcul de l'empreinte, bonne empreinte acceptée, mauvaise refusée sans envoi du jeton, repli vers le tunnel, migration de l'adresse.
+- [ ] `docs/ios.md` à jour (adresse, empreinte, ATS).
+- [ ] Pousser, répondre, puis **attendre la fusion par la session principale avant de coder la 11.3** : les deux touchent la lecture du résumé. Ne pas installer.
 
 ### 2. Live Activity (11.3)
+
+Branche `claude/phase-11-3`, à partir de `main` après la fusion du HTTPS. Plan validé par Kylian : `PLAN.md`, 11.3. Aucun changement du serveur.
 
 Déjà dans le plan validé :
 
@@ -47,9 +74,10 @@ Déjà dans le plan validé :
 - [ ] À l'ouverture : remplacer une activité de plus de 4 h ; relancer automatiquement après 8 h ou une réinstallation (réglage pour couper) ; sinon proposer « Reprendre le suivi ».
 - [ ] Bouton « Actualiser » sur la carte et dans l'îlot étendu (`LiveActivityIntent`).
 - [ ] Essai limité : mise à jour de la carte à chaque lecture des widgets. Si iOS ne le permet pas, retirer le code et écrire la limite dans `docs/ios.md`.
-- [ ] Îlot compact sans aucun texte : `CompactTrailing` affiche encore `Text("\(state.active)")` en dernier recours.
+- [ ] Carte et îlot étendu : projet et branche, état ou motif d'attente, agent, jauge de contexte, durée ou compte à rebours, heure de la donnée. `ActivitySessionRow` n'affiche aujourd'hui ni la branche ni le motif. Rien de sensible : ni prompt, ni commande, ni chemin.
+- [ ] Îlot compact sans aucun texte : `CompactTrailing` affiche encore `Text("\(state.active)")` en dernier recours, à remplacer par un symbole.
 - [ ] Session suivie absente du résumé : garder le dernier état connu, avec « Plus dans le résumé ».
-- [ ] Toucher sur la carte : ouvre la session suivie, ou celle de la ligne en vue globale ; noté dans le journal. Jamais confirmé sur l'iPhone.
+- [ ] Toucher sur la carte : ouvre la session suivie, ou celle de la ligne en vue globale ; noté dans le journal. Jamais confirmé sur l'iPhone. « Ouvrir dans projview » mène toujours à Safari.
 
 **Proposition**, d'après le constat du 22/12 :
 
@@ -58,31 +86,63 @@ Déjà dans le plan validé :
 - [ ] Remplacer « 0 en cours » par un message clair, par exemple « Suivi arrêté par iOS après 8 h », avec « Reprendre le suivi ».
 - [ ] « Mettre à jour » (section Live Activity) recopie seulement le résumé enregistré : le faire relire le serveur, ou le supprimer au profit d'« Actualiser ».
 
-Tests à prévoir : décision à l'ouverture selon l'état (`active`, `stale`, `ended`, `dismissed`, inconnue), l'âge (moins de 4 h, 4 à 8 h, plus de 8 h), le réglage et un arrêt volontaire.
+Tests à prévoir : décision à l'ouverture selon l'état (`active`, `stale`, `ended`, `dismissed`, inconnue), l'âge (moins de 4 h, 4 à 8 h, plus de 8 h), le réglage et un arrêt volontaire. Aussi : session suivie absente du résumé, `staleDate` jamais passée, état sous 4 Ko dans le pire cas, tests existants toujours verts.
 
-### 3. Relevé de fréquence, avant la réinstallation
+- [ ] Pousser, répondre, puis attendre la fusion. Ne pas installer.
 
-- [ ] Relevé du 22/12 à 1 h 05 au 25/12 au matin : lignes `getTimeline` par format et lectures réussies. Résultats dans `docs/ios.md`.
-- [ ] Ne pas toucher à « Vider le journal ». Kylian exporte le journal depuis l'iPhone avant l'expiration, **le 25/12 à 11 h 57**.
+Hors périmètre : alertes distantes (la PWA les assure), autorisation d'une commande depuis l'activité (elle reste dans projview, avec le PIN).
+
+### 3. Ouvrir la session dans Claude ou ChatGPT (phase 13, D49)
+
+Plan déjà validé par Kylian. Branche `claude/phase-13-ios`, à partir de `main` après la fusion de la 11.3 : les deux touchent la page de session et le résumé.
+
+Contrat : `/api/mobile/summary` contient `remote_id`, facultatif, pour les sessions Claude ouvertes par Remote Control. Exemple dans `tests/fixtures/mobile-summary.json`, même logique dans `web/src/lib/external.js`.
+
+- [ ] `ios/Shared/Summary.swift` : `remoteId` facultatif dans `SessionSummary`. Un ancien résumé en cache, sans ce champ, reste lisible. Ne pas le nommer `remoteID` : le décodeur convertit `remote_id` en `remoteId`, et un autre nom resterait vide sans erreur.
+- [ ] `ios/Shared/DeepLink.swift` : construire l'adresse, ou `nil` si l'identifiant n'a pas exactement la forme attendue :
+  - Claude : `https://claude.ai/code/<remoteId>`, avec `remoteId` conforme à `^session_[A-Za-z0-9]{10,64}$`, sans `#no_universal_links` (réservé au site) ;
+  - Codex : `https://chatgpt.com/codex/open-app?codex_thread_id=<uuid>`, où l'UUID est l'identifiant de session sans le préfixe `codex-`.
+- [ ] `ios/ProjviewApp/SessionView.swift` : bouton « Ouvrir dans Claude » ou « Ouvrir dans ChatGPT » au-dessus de « Ouvrir dans projview ». Ouvrir l'app avec l'option `universalLinksOnly`, avec repli sur Safari si elle n'est pas installée. Sans adresse valide, pas de bouton.
+- [ ] Tests : Claude, Codex, identifiant absent ou piégé, ancien résumé sans `remote_id`, état de la Live Activity toujours sous 4 Ko avec huit sessions.
+- [ ] Documenter le bouton dans `docs/ios.md`.
+- [ ] Pousser, résumer avec les textes proposés pour les documents réservés, puis attendre la fusion. Ne pas installer.
+
+### 4. Relevé de fréquence, avant la réinstallation
+
+À date fixe, même si les étapes 1 à 3 ne sont pas finies.
+
+- [ ] Relevé du 22/12 à 1 h 05 au 25/12 au matin : lignes `getTimeline` par format, comptées à part des lectures réussies, sans les heures de nuit. Écrire dans `docs/ios.md` la fréquence observée et les limites de rafraîchissement (critères de fin de la 11.2 et de la phase 11).
+- [ ] Ne pas toucher à « Vider le journal ».
+- [ ] (**Kylian**) Exporter le journal depuis l'iPhone (« Exporter le journal », en bas de l'app) avant l'expiration, **le 25/12 à 11 h 57**.
 
 Après cette heure, l'app installée ne s'ouvre plus jusqu'à la réinstallation. La PWA et ses notifications ne dépendent pas de cette signature.
 
-### 4. Installation unique (11.3 + HTTPS)
+- [ ] (**Kylian**) App expirée et pas encore réinstallée : constater que la PWA et ses notifications marchent comme avant (critère de fin de la phase 11).
+
+### 5. Installation unique (HTTPS, 11.3 et phase 13)
+
+Après l'export du journal et la fusion des étapes 1 à 3, depuis `main` à jour. Demander à Kylian avant. iPhone déverrouillé, sur le même Wi-Fi que le MacBook.
 
 - [ ] `xcodebuild -allowProvisioningUpdates`, puis `xcrun devicectl device install app`, en Wi-Fi.
 - [ ] Essais sur l'iPhone :
-  - carte et îlot, plié et déplié ;
+  - réglages gardés après la mise à jour : adresse passée en HTTPS, jeton non ressaisi ;
+  - carte, îlot compact, minimal et étendu, plié et déplié ;
   - données relues à l'ouverture ;
-  - bouton « Actualiser » de la carte ;
-  - toucher sur la carte ;
-  - avis de données périmées, app suspendue ;
-  - activité laissée plus de 8 h, puis app ouverte : une seule carte, à jour ;
-  - réseau local en HTTPS, puis tunnel en 4G.
-- [ ] Une fois l'app validée, changer le jeton mobile (D46) : Vault et `.env` par la session principale avec Kylian, puis saisie dans l'app.
+  - bouton « Actualiser » de la carte, écran verrouillé compris, et de l'îlot étendu ;
+  - toucher sur la carte et sur une ligne de la vue globale ;
+  - avis de données périmées après 15 min, app suspendue ;
+  - mise à jour de la carte par les lectures des widgets : garder ou retirer le code selon le résultat ;
+  - activité laissée plus de 8 h ou toute la nuit, puis app ouverte : une seule carte, à jour ;
+  - réseau local en HTTPS, puis tunnel en 4G ;
+  - une session Claude et une session Codex s'ouvrent dans la bonne app, sur la bonne conversation. Si une page web claude.ai s'ouvre à la place, vérifier le réglage d'iOS : appui long sur « Ouvrir dans Claude » dans projview, puis « Ouvrir dans “Claude” ».
+- [ ] (**Kylian**) Sur le MacBook, si l'app ChatGPT y est installée : depuis le site projview, « Ouvrir dans ChatGPT » ouvre le bon fil. Dernier point de la recette web de la phase 13, impossible sur le PC du travail.
+- [ ] Une fois l'app validée, changer le jeton mobile (D46) : la session principale demande l'accord de Kylian et met à jour le `.env` du serveur ; Kylian range la valeur dans Vault et la saisit dans l'app. Pas avant : l'app actuelle enverrait le nouveau jeton en clair.
 
-### 5. Ensuite
+### 6. Installation et renouvellement (11.4)
 
-- [ ] Phase 13, partie iOS : bouton « Ouvrir dans Claude » ou « Ouvrir dans ChatGPT » sur la page de session. Le serveur envoie déjà `remote_id` dans le résumé ; il manque dans `ios/Shared/Summary.swift`. Reprendre les adresses et la validation de `web/src/lib/external.js` (D49). Une page web claude.ai au lieu de l'app sur iPhone vient d'un réglage d'iOS : appui long sur le lien, puis « Ouvrir dans Claude ».
-- [ ] 11.4 : renouvellement tous les 7 jours et essai d'automatisation (`PLAN.md`).
+Voir `PLAN.md`. Présenter d'abord un plan détaillé à Kylian.
+
+- [ ] Documenter dans `docs/ios.md` : première installation, mode développeur, confiance dans le certificat, association avec le MacBook, réinstallation en Wi-Fi, renouvellement manuel tous les 7 jours, Live Activity à relancer ensuite.
+- [ ] Essayer l'automatisation (`launchd`, `xcodebuild`, `devicectl`) sur une échéance réelle, ou expliquer pourquoi elle n'est pas fiable. Le renouvellement manuel suffit alors.
 
 À la fin : pousser la branche et résumer. `PLAN.md`, `docs/avancement.md` et `docs/decisions.md` restent modifiés par la session principale seulement.
