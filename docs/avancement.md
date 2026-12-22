@@ -214,7 +214,7 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
 - [ ] 11.2 Widgets de l'écran d'accueil et de l'écran verrouillé sur les données réelles
   - [x] Partie iOS (Codex sur le MacBook, [branche `codex/phase-11-2`](https://github.com/kylian69/projview/tree/codex/phase-11-2)) — 21/12/2026 : accès réseau local puis tunnel, réglages, widgets des 6 formats configurables, variante « réseau » ; 29 tests Swift verts ; fusionnée sans déploiement
   - [x] Partie serveur : `GET /api/mobile/summary` avec le jeton mobile dédié (D45) — 21/12/2026, `sha-2f8ae7e` (schéma 16) ; jeton ajouté au `.env` ; en production : 200 avec le jeton mobile, 401 sans jeton ou avec le jeton de lecture, `waiting` égal au badge
-  - [ ] Jeton mobile rangé dans Vault, clé `mobile_token` (**Kylian**)
+  - [x] Jeton mobile rangé dans Vault, clé `mobile_token` (**Kylian**) — 22/12/2026
   - [x] Ajustements iOS au résumé réel (`limited_until`, `branch`, motifs d'attente, « Jeton mobile », 404, test sur `tests/fixtures/mobile-summary.json`) — 21/12/2026, branche `claude/phase-11-2-ajustements`, 32 tests Swift verts
   - [x] Installation sur l'iPhone et essai sur données réelles (**Kylian**) — 22/12/2026, branche `claude/phase-11-2-installation`, 33 tests Swift verts : réseau local (15 à 34 ms), six formats, configuration, actualisation et ouverture validés
   - [x] HTTPS local, partie serveur : port 8443 et clé (D46) — 22/12/2026, `sha-732c0f5` ; en production : 200 avec la bonne empreinte, connexion refusée avec une autre, 401 sans jeton, 404 sur les autres routes
