@@ -245,6 +245,16 @@ Détail : `PLAN.md` et `docs/codex.md`. Codée le 22/12/2026 dans un worktree, e
   - [x] Coût et quotas d'une session Codex affichés — constaté par Kylian
 - [ ] Reprise constatée sur une vraie limite, puis activée
 
+## Phase 13 — Ouvrir la session dans Claude ou ChatGPT (D49)
+
+Détail : `PLAN.md` et `docs/installation.md`. Codée le 22/12/2026 dans un worktree.
+
+- [x] Adresses essayées sur l'iPhone depuis Notes (**Kylian**) — 22/12/2026 : Claude app et web, Codex fil partagé et terminal indépendant
+- [x] Client, serveur et site — 22/12/2026, essai local
+- [ ] Déploiement et client de la .27
+- [ ] Recette : ordinateur, Safari sur iPhone, icône de l'écran d'accueil (**Kylian**)
+- [ ] App iOS, après la 11.3 (session du MacBook)
+
 ## Améliorations hors phase
 
 - [x] Curseur placé dans le champ du PIN au tap sur « Autoriser », et replacé après un PIN refusé (demande de Kylian) : essai au format téléphone sur un serveur local (focus sur le champ numérique, mauvais PIN puis bon PIN, décision `allow` reçue par le hook), 88 tests web, CI verte ; déployé `sha-33f0d31` — 17/12/2026

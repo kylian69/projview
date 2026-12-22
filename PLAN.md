@@ -475,6 +475,16 @@ Ajoutée le 22/12/2026, menée en parallèle de la phase 11, sans toucher à `io
 
 Fini quand : un patch est autorisé puis un autre refusé depuis le téléphone ; une notification lue sur un appareil l'est sur l'autre ; le coût et les quotas de Codex s'affichent ; une limite met la session en pause.
 
+### Phase 13 — Ouvrir la session dans Claude ou ChatGPT
+
+Ajoutée le 22/12/2026. Mode d'emploi : `docs/installation.md`. Décision : D49.
+
+- Un bouton sur la page Session ouvre la conversation d'origine.
+- App iOS et icône de l'écran d'accueil : app Claude ou ChatGPT.
+- Site dans un navigateur : page claude.ai, ou page chatgpt.com qui lance l'app ChatGPT.
+
+Fini quand : le bouton ouvre la bonne conversation au bon endroit depuis un ordinateur, Safari sur iPhone, l'icône de l'écran d'accueil et l'app iOS.
+
 ## 5. Décisions
 
 Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisions.md`.
@@ -529,6 +539,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D46 | HTTPS local pour l'app iOS | port 8443 en TLS 1.3, réservé au résumé mobile ; clé publique du serveur épinglée dans l'app, sinon passage par le tunnel ; jeton mobile changé ensuite |
 | D47 | Codex complet | coût en équivalent API au tarif public ; patchs autorisables avec le PIN s'ils sont affichables en entier, contenu effacé à la clôture ; limite détectée par `PostModelRequest` ; reprise par `codex queue --resume`, désactivée par défaut |
 | D48 | Notifications lues partagées | une ligne par conversation, un même épisode ne compte qu'une fois ; lire une notification ne répond à aucune demande et ne change pas le badge |
+| D49 | Liens vers Claude et ChatGPT | identifiant Remote Control lu dans `~/.claude/sessions/<pid>.json` (format non documenté), sans lien en cas de doute ; seul l'identifiant circule, l'adresse est construite à l'affichage ; `#no_universal_links` garde le lien Claude dans le navigateur ; Codex par `chatgpt.com/codex/open-app` |
 
 ## 6. Risques
 

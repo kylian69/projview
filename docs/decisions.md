@@ -473,3 +473,13 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - Lire une notification ne répond à aucune demande et ne change pas le badge.
   - Une page laissée ouverte sans activité ne marque rien comme lu.
 - Raisons : ne pas relire la même alerte sur chaque appareil, sans masquer une demande encore ouverte.
+
+### D49 — Liens vers Claude et ChatGPT (22/12/2026)
+
+- Contexte : phase 13. La page Session ne permettait pas de rejoindre la conversation d'origine.
+- Choix :
+  - L'identifiant Remote Control est lu par le client dans `~/.claude/sessions/<pid>.json` (`bridgeSessionId`), un format non documenté. En cas de doute, pas de lien et aucune erreur.
+  - Seul l'identifiant circule, validé par le client, le serveur et l'interface. L'adresse est construite à l'affichage.
+  - Le fragment `#no_universal_links` garde le lien Claude dans le navigateur. Sans lui, iOS ouvre l'app.
+  - Codex : `chatgpt.com/codex/open-app?codex_thread_id=…`, car ChatGPT n'a pas de page web pour lire un fil local.
+- Limite : un terminal Claude sans Remote Control n'a pas de bouton.
