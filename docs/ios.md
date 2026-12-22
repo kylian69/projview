@@ -1,5 +1,7 @@
 # Application iOS : rapport de l'étude de faisabilité (phase 11.1)
 
+À la reprise sur le MacBook, commencer par `docs/ios-a-faire-macbook.md` (tâches notées le 22/12/2026).
+
 Étude menée le 18/12/2026 sur le MacBook (macOS 27.3, Xcode 27.3) et l'iPhone Duo de Kylian (iPhone pliant, `iPhone19,4`, iOS 27.3), avec le compte Apple gratuit. Code de la preuve de concept : dossier `ios/`, branche `claude/phase-11`. Le journal détaillé des essais est dans `docs/ios-etude.md`.
 
 Rien n'a été changé sur le serveur, dans Cloudflare Access ni dans Vault. Les données venaient d'un résumé fictif servi depuis le MacBook sur le Wi-Fi.
