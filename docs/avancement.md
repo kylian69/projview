@@ -216,8 +216,9 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [x] Partie serveur : `GET /api/mobile/summary` avec le jeton mobile dédié (D45) — 21/12/2026, `sha-2f8ae7e` (schéma 16) ; jeton ajouté au `.env` ; en production : 200 avec le jeton mobile, 401 sans jeton ou avec le jeton de lecture, `waiting` égal au badge
   - [ ] Jeton mobile rangé dans Vault, clé `mobile_token` (**Kylian**)
   - [x] Ajustements iOS au résumé réel (`limited_until`, `branch`, motifs d'attente, « Jeton mobile », 404, test sur `tests/fixtures/mobile-summary.json`) — 21/12/2026, branche `claude/phase-11-2-ajustements`, 32 tests Swift verts
-  - [ ] Installation sur l'iPhone, exception ATS et widgets de chaque format sur les données réelles en Wi-Fi (**Kylian**)
-  - [ ] Essai en 4G par le tunnel, après création du jeton de service Access (**Kylian**), et fréquence d'actualisation notée
+  - [x] Installation sur l'iPhone et essai sur données réelles (**Kylian**) — 22/12/2026, branche `claude/phase-11-2-installation`, 33 tests Swift verts : réseau local (15 à 34 ms), six formats, configuration, actualisation et ouverture validés
+  - [ ] Essai du tunnel en 4G avec le jeton de service Access (**Kylian**)
+  - [ ] Fréquence observée sur données réelles (relevé du 22/12 à 1 h 05 au 25/12 au matin)
 - [ ] 11.3 Live Activities locales et Dynamic Island
 - [ ] 11.4 Installation, réinstallation en Wi-Fi, renouvellement manuel documenté
 - [ ] 11.4 Renouvellement automatique (`launchd`, `xcodebuild`, `devicectl`) essayé sur une échéance réelle, ou non-faisabilité expliquée

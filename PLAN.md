@@ -403,6 +403,7 @@ Faite le 18/12/2026, rapport `docs/ios.md`, D44.
 - Côté serveur : `GET /api/mobile/summary` au format de `ios/Shared/Summary.swift` (moins de 4 Ko pour 8 sessions).
 - Vraie mise en page du grand widget.
 - Le widget lit lui-même le serveur (variante « réseau »), sans dépendre des réveils de l'app ; fréquence de référence de 15 à 16 min environ, moins la nuit.
+- Installée et validée sur l'iPhone le 22/12/2026. Reste : tunnel avec le jeton de service Access, fréquence observée jusqu'au 25/12.
 - Risque à traiter : jeton mobile envoyé en clair sur le réseau local (Wi-Fi de la maison seulement, ou HTTPS local), voir D45.
 
 Fini quand : les widgets de chaque format affichent les données réelles de projview, et leur fréquence d'actualisation observée est notée.
