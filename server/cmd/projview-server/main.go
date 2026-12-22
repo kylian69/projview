@@ -109,6 +109,11 @@ func serve() error {
 	if err != nil {
 		return err
 	}
+	if n, err := st.Reprice(ctx, pricing.Cost); err != nil {
+		return fmt.Errorf("recalcul des coûts : %w", err)
+	} else if n > 0 {
+		log.Info("coûts recalculés", "messages", n)
+	}
 	if cfg.RetentionDays > 0 {
 		go purgeLoop(ctx, log, "événements", time.Duration(cfg.RetentionDays)*24*time.Hour, st.PurgeEvents)
 	}

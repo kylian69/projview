@@ -162,7 +162,7 @@ func toMobile(sess store.Session, now time.Time) mobileSession {
 		m.State = string(sessions.Unknown)
 	}
 	if store.IsCodexSession(sess.ID) {
-		m.Agent = "codex" // jamais de coût pour Codex (D41)
+		m.Agent = "codex" // contrat de l'app iOS (D45) : pas de coût pour Codex
 	} else {
 		m.CostUSD = math.Round(sess.CostUSD*100) / 100
 	}

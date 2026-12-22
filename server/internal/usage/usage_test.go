@@ -51,6 +51,26 @@ func TestCost(t *testing.T) {
 	}
 }
 
+func TestOpenAI(t *testing.T) {
+	pr := New(Defaults())
+	// 272 000 tokens d'entrée, cache compris : tarif court ; un de plus : long.
+	for _, c := range []struct {
+		tk   Tokens
+		want float64
+	}{
+		{Tokens{Input: 72_000, CacheRead: 200_000, Output: 1000}, (72_000*8 + 200_000*0.40 + 1000*40) / 1e6},
+		{Tokens{Input: 72_001, CacheRead: 200_000, Output: 1000}, (72_001*16 + 200_000*0.80 + 1000*60) / 1e6},
+		{Tokens{CacheWrite: 1000}, 1000 * 10 / 1e6},
+	} {
+		if got, ok := pr.Cost("gpt-6.3-astra", c.tk); !ok || !near(got, c.want) {
+			t.Errorf("%+v : %v, attendu %v", c.tk, got, c.want)
+		}
+	}
+	if _, ok := pr.Lookup("codex-auto-review"); ok {
+		t.Error("modèle sans tarif public trouvé")
+	}
+}
+
 func TestLoad(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "p.json")

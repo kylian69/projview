@@ -6,8 +6,8 @@ export function shortHash(hash) {
 }
 
 /**
- * Coût de la session réparti sur ses commits ; null si inconnu (Codex,
- * tarif absent) ou sans commit.
+ * Coût de la session réparti sur ses commits ; null si inconnu
+ * (tarif absent) ou sans commit.
  * @param {any} session
  * @param {number} n
  */

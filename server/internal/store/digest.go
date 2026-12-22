@@ -15,7 +15,7 @@ type Digest struct {
 	AvgSessions float64
 	AvgPrompts  float64
 	Claude      int64          // sessions Claude Code actives dans la journée
-	Codex       int64          // sessions Codex actives dans la journée (sans coût)
+	Codex       int64          // sessions Codex actives dans la journée
 	Limits      int64          // limites d'usage atteintes
 	Open        int            // attentes encore ouvertes au moment du calcul
 	Projects    []ProjectStats // projets de la journée, les plus chers d'abord

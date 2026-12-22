@@ -29,10 +29,20 @@ func p(in, out, read float64) Price {
 	return Price{Input: in, Output: out, CacheRead: read, CacheWrite5m: in * 1.25, CacheWrite1h: in * 2}
 }
 
+// openAI est un tarif d'OpenAI : au-delà de 272 000 tokens d'entrée, cache
+// compris, toute la requête passe au tarif long (entrée et cache × 2, sortie
+// × 1,5). Écritures du cache : 1,25 × l'entrée (30 min) et 2 × (12 h).
+func openAI(in, out, read float64) Price {
+	v, long := p(in, out, read), p(in*2, out*1.5, read*2)
+	v.LongAbove, v.Long = 272_000, &long
+	return v
+}
+
 // Defaults est la table intégrée : tarifs publics de l'API Anthropic
 // (première partie), relevés le 2026-12-11 dans la documentation de l'API
 // (données du 2026-11-03). Écritures du cache : 1,25 × l'entrée (5 min) et
-// 2 × l'entrée (1 h). Remplaçable par PROJVIEW_PRICING_FILE.
+// 2 × l'entrée (1 h). Modèles de Codex : tarif standard de l'API OpenAI,
+// relevé le 2026-12-22 (developers.openai.com/api/docs/pricing). Remplaçable par PROJVIEW_PRICING_FILE.
 func Defaults() map[string]Price {
 	haiku55 := p(0.10, 0.50, 0.01)
 	long := p(0.50, 2.50, 0.05)
@@ -54,6 +64,14 @@ func Defaults() map[string]Price {
 		"claude-sonnet-4-6": p(3, 15, 0.30),
 		"claude-haiku-5-5":  haiku55,
 		"claude-haiku-4-5":  p(1, 5, 0.10),
+		"gpt-6.3-astra":     openAI(8, 40, 0.40),
+		"gpt-6.2-astra":     openAI(8, 40, 0.40),
+		"gpt-6.2-sol":       openAI(2, 10, 0.10),
+		"gpt-6.1-sol":       openAI(2, 10, 0.10),
+		"gpt-6.1-terra":     openAI(1, 5, 0.05),
+		"gpt-6-astra":       openAI(10, 50, 1),
+		"gpt-6-sol":         openAI(2, 10, 0.20),
+		"gpt-6-luna":        openAI(0.10, 0.50, 0.01),
 	}
 }
 
