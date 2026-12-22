@@ -145,7 +145,7 @@ Une session arrêtée par une limite d'usage passe « en pause », avec l'heure 
 | `PROJVIEW_MOBILE_TLS_KEY` | vide (port fermé) | clé du port HTTPS local de l'app iOS (Vault : `mobile_tls_key`), produite par `projview-server mobile-key` ; demande `PROJVIEW_MOBILE_TOKEN`. Ce port ne sert que `GET /api/mobile/summary` ; l'app vérifie l'empreinte publique, écrite dans le journal de démarrage (`mobile_tls`). Changer la clé oblige à réinstaller l'app (D46) |
 | `PROJVIEW_MOBILE_TLS_ADDR` | `:8443` | adresse d'écoute de ce port |
 
-Le résumé quotidien donne le coût de la veille comparé à la moyenne des sept jours d'avant, le nombre de sessions Claude Code et Codex (Codex sans coût), les prompts, le temps de travail, les limites atteintes, les attentes encore ouvertes, les projets de la journée et l'avancement des projets actifs. Il ne contient ni prompt, ni commande, ni chemin. Il part une seule fois par jour (table `digests`), rien n'est envoyé pour un jour sans activité, et un serveur arrêté à l'heure prévue l'envoie à son démarrage s'il est encore avant midi. Il demande `PROJVIEW_DISCORD_WEBHOOK`.
+Le résumé quotidien donne le coût de la veille comparé à la moyenne des sept jours d'avant, le nombre de sessions Claude Code et Codex (coût de Codex en équivalent API), les prompts, le temps de travail, les limites atteintes, les attentes encore ouvertes, les projets de la journée et l'avancement des projets actifs. Il ne contient ni prompt, ni commande, ni chemin. Il part une seule fois par jour (table `digests`), rien n'est envoyé pour un jour sans activité, et un serveur arrêté à l'heure prévue l'envoie à son démarrage s'il est encore avant midi. Il demande `PROJVIEW_DISCORD_WEBHOOK`.
 
 ## API
 
@@ -164,6 +164,9 @@ Le résumé quotidien donne le coût de la veille comparé à la moyenne des sep
 | `GET /api/sessions/{id}/commits` | lecture | `{"commits":[…]}` : commits faits pendant la session (même machine, même dépôt de travail, de 1 min avant le début à 2 min après le dernier événement) |
 | `GET /api/sessions/{id}/usage` | lecture | courbe de consommation (un point par message API, 5 000 au plus, cumuls exacts) et compactions |
 | `PUT /api/sessions/{id}/pin`, `DELETE …/pin` | lecture + `X-Projview: 1` | épingle ou désépingle une session (D29) ; 403 sans l'en-tête ou depuis une autre origine |
+| `GET /api/notifications` | lecture | dernière notification de chaque conversation, non lues d'abord |
+| `PUT /api/notifications/{session}/read` | lecture + `X-Projview: 1` | `{"key"}` : marque comme lue la notification vue ; une plus récente reste non lue |
+| `PUT /api/notifications/read` | lecture + `X-Projview: 1` | `{"until"}` : marque comme lues celles créées jusqu'à cette date |
 | `PUT /api/sessions/{id}/autoresume`, `DELETE …/autoresume` | lecture + `X-Projview: 1` | rétablit ou annule la reprise automatique d'une session en pause (D32) |
 | `GET /api/sessions/{id}/autoresume` | écriture | `{"cancelled"}` : consultée par `projview resume-wait` avant de réveiller la session |
 | `POST /api/analyses` | écriture | enregistre une analyse de `projview analyse` (enveloppe contenant un `projview:analysis`) ; 404 si le projet est inconnu (D33) |
@@ -324,7 +327,7 @@ Réglages facultatifs dans `~/.config/projview/env` :
 - Le hook lit aussi la transcription de la session (`~/.claude/projects/…`) : il n'en envoie que des chiffres (tokens par message, appels d'outils, compactions, modèle, version de Claude Code), jamais le texte. Position de lecture : `~/.cache/projview/transcripts/`.
 - `projview statusline` affiche la barre enveloppée, ou `projview · ctx 9 % · 0,01 $ · <modèle>`, et envoie au plus toutes les 5 s un instantané (coût, contexte, quotas). Elle ne tourne que dans le terminal interactif : les sessions Remote Control n'en ont pas, leur jauge vient de la transcription.
 - La fenêtre d'auto-compaction réglée (`autoCompactWindow` dans `settings.json` ou `CLAUDE_CODE_AUTO_COMPACT_WINDOW`) est transmise pour que la jauge suive `/context`.
-- `projview resume-wait` : après une limite d'usage, attend sa levée (plus 1 min), vérifie auprès du serveur que la reprise n'a pas été annulée, puis sort avec le code 2. Claude Code réveille alors la session avec un message de reprise. Pas de reprise au-delà de 24 h ni après 3 reprises de suite. `PROJVIEW_AUTORESUME=0` dans `~/.config/projview/env` la coupe sur la machine (D32).
+- `projview resume-wait` : après une limite d'usage, attend sa levée (plus 1 min), vérifie auprès du serveur que la reprise n'a pas été annulée, puis sort avec le code 2. Claude Code réveille alors la session avec un message de reprise. Pas de reprise au-delà de 24 h ni après 3 reprises de suite. `PROJVIEW_AUTORESUME=0` dans `~/.config/projview/env` la coupe sur la machine (D32). Pour Codex, la reprise est désactivée sauf avec `PROJVIEW_CODEX_AUTORESUME=1` ([docs/codex.md](codex.md)).
 - `projview permission` : sort toujours avec le code 0 ; n'écrit une décision que si elle vient de projview. Rien ne se passe sans `PROJVIEW_PERMISSIONS=1`, pour un dossier exclu, ou avec `PROJVIEW_DISABLE=1`.
 - `PROJVIEW_DISABLE=1` : rien n'est envoyé (sessions lancées par `projview analyse`).
 - `projview status` : configuration (sans afficher le jeton), santé du serveur, taille de la file d'attente, qu'il envoie si le serveur répond.

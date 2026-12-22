@@ -1,6 +1,6 @@
 # Suivre Codex CLI dans projview
 
-Testé le 16 décembre 2026 avec Codex CLI 0.178.0 sous Linux. Les conversations de
+Testé les 16 et 22 décembre 2026 avec Codex CLI 0.178.0 sous Linux. Les conversations de
 l’application ChatGPT sans processus Codex sur la machine ne remontent pas.
 
 ## Activer après fusion
@@ -69,6 +69,23 @@ tokens de la dernière réponse, entrée comprise, à la fenêtre indiquée par
 Codex. Le total de la carte cumule les réponses de la session. Sans tarif
 connu, le détail ne présente pas un coût nul comme un montant facturé.
 
+Le coût est un équivalent API, au tarif public d'OpenAI relevé le
+22 décembre 2026 : ce n'est pas ce que facture l'abonnement. Au-delà de
+272 000 tokens d'entrée, le tarif long s'applique. `codex-auto-review` n'a pas
+de tarif publié et reste sans coût. Au démarrage, le serveur calcule le coût des
+réponses déjà enregistrées dont le modèle a reçu un tarif.
+
+Les quotas 5 h et 7 jours viennent des mêmes relevés et s'affichent sur la page
+Session, comme pour Claude Code.
+
+### Fichiers modifiés
+
+La page Session et l'historique listent les fichiers touchés par `apply_patch`.
+Les fichiers modifiés par une commande shell n'y figurent pas, et les sessions
+antérieures au client de la phase 12 restent sans liste. Pour le suivi, le
+client n'envoie que les chemins et une empreinte SHA-256 du patch, sans les
+chemins des dossiers exclus.
+
 La lecture incrémentale reste limitée aux fichiers réguliers
 `$CODEX_HOME/sessions/**/rollout-*-<session_id>.jsonl` sans lien symbolique.
 Les sessions éphémères sans trace ne fournissent pas de compteurs. Le format
@@ -80,7 +97,13 @@ Une demande Bash compatible affiche la machine, le dossier et la commande.
 Relire la commande en entier. Confirmer le refus ou saisir le PIN pour autoriser
 la demande courante. Une demande remplacée nécessite une nouvelle sélection.
 Les commandes trop longues, à caractères de contrôle ambigus ou modifiées par
-le masquage, les demandes MCP et les modifications par patch restent locales.
+le masquage et les demandes MCP restent locales.
+
+Une demande `apply_patch` affiche les fichiers et le patch entier. Elle reste
+dans Codex si le patch dépasse 8 Kio, contient une ligne de plus de
+2 000 caractères, un secret reconnu ou un caractère invisible, ou touche un
+dossier exclu. Le serveur efface le contenu du patch dès que la demande est
+close ; celui d'une demande abandonnée part à la purge suivante.
 
 Par défaut, seul le lanceur `projview codex` propose ces demandes au
 téléphone (D41). Il pose `PROJVIEW_CODEX_TERMINAL=1` pour son processus.
@@ -150,6 +173,27 @@ sessions Codex :
 - seule la fin de la commande demandée clôt sa demande, comme une réponse
   donnée dans le terminal.
 
+### Limite d'usage et reprise
+
+Codex n'envoie pas de `Stop` quand une limite d'usage arrête un tour. Le hook
+`PostModelRequest` la signale : la session passe « En pause » jusqu'à l'heure
+annoncée et les alertes habituelles partent.
+
+La reprise automatique est désactivée par défaut. Pour l'activer, ajouter
+`PROJVIEW_CODEX_AUTORESUME=1` dans `~/.config/projview/env`. Le hook attend la
+levée (plus 1 min), vérifie que la reprise n'a pas été annulée dans projview,
+puis lance `codex queue --thread <id> --message <consigne> --resume`. Les
+limites sont celles de Claude Code : 3 reprises de suite et 24 h d'attente au
+plus. Une heure illisible donne un essai après 30 min. Si le fil a repris
+entre-temps, la relance est abandonnée.
+
+Essayé le 22 décembre 2026 avec un faux serveur de modèle : `codex queue`
+relance un fil du démon partagé et un terminal `--no-daemon` ; la chaîne
+complète a été suivie sur le terminal `--no-daemon`. Dans ce second cas, Codex
+écrit un avertissement (« already has an active writer »), puis le terminal
+traite le message en quelques secondes. Fermer le terminal annule l'attente.
+Une vraie limite d'usage n'a pas encore été observée.
+
 ## Recette
 
 1. Vérifier `go test -v ./server/internal/api -run TestCodexMobile` sous Linux.
@@ -178,7 +222,10 @@ sessions Codex :
 6. Vérifier aussi le retour natif si le réglage est coupé ou si le serveur
    est inaccessible à la création. Vérifier qu'un nouveau `codex exec` ne
    crée aucune demande mobile et ne subit pas l'attente de 10 minutes.
-7. Créer un fil de test depuis le terminal classique avec `codex`, puis le
+7. Demander une petite modification de fichier par patch. Vérifier la liste des
+   fichiers et le patch affiché, un mauvais PIN, puis le bon. Refuser un second
+   patch et vérifier que rien n'est écrit.
+8. Créer un fil de test depuis le terminal classique avec `codex`, puis le
    fermer et le reprendre avec `codex exec resume <ID_DU_FIL> "<consigne>"`.
    Demander une commande inoffensive nécessitant une confirmation. Relever
    localement le `turn_attribution.turn_trigger` du nouveau `task_started`,
