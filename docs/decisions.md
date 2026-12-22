@@ -447,7 +447,7 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Choix :
   - Un second port, 8443, en HTTPS (TLS 1.3), ouvert seulement avec `PROJVIEW_MOBILE_TLS_KEY`. Il ne sert que `GET /api/mobile/summary`, avec le même jeton mobile. Le port 8090 ne change pas, et le tunnel ne passe pas par 8443.
   - Certificat auto-signé, refait à chaque démarrage. L'app compare l'empreinte SHA-256 de la clé publique (format SubjectPublicKeyInfo, en base64) à celle inscrite dans son code, et refuse toute autre clé avant d'envoyer la requête. Elle passe alors par le tunnel.
-  - L'empreinte est publique et peut être dans le dépôt. La clé privée est dans Vault (`mobile_tls_key`) et dans le `.env`.
+  - Empreinte en service depuis le 22/12/2026 : `XhxT7vM86BQYjB49mba4+xA4b722EFtKrk+h/NYV7tc=`. Elle est publique et peut être dans le dépôt. La clé privée est dans Vault (`mobile_tls_key`) et dans le `.env`.
   - Une fois la nouvelle app installée, le jeton mobile est changé.
 - Raisons : ni nom de domaine, ni autorité de certification, ni service tiers, et rien à renouveler. Limiter l'essai local au Wi-Fi de la maison demanderait de lire le nom du réseau (autorisation et localisation sur iOS), et un nom de Wi-Fi s'imite.
 - Limite : changer la clé oblige à réinstaller l'app avec la nouvelle empreinte.
