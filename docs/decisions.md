@@ -452,6 +452,7 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - Une fois la nouvelle app installée, le jeton mobile est changé.
 - Raisons : ni nom de domaine, ni autorité de certification, ni service tiers, et rien à renouveler. Limiter l'essai local au Wi-Fi de la maison demanderait de lire le nom du réseau (autorisation et localisation sur iOS), et un nom de Wi-Fi s'imite.
 - Limite : changer la clé oblige à réinstaller l'app avec la nouvelle empreinte.
+- Complément du 22/12/2026 : l'exception ATS sur l'IP locale (D45) est retirée, inutile avec la clé épinglée d'après l'essai sur le simulateur. À confirmer sur l'iPhone.
 
 ### D47 — Codex complet (22/12/2026, complète D41)
 

@@ -61,7 +61,7 @@ Branche `claude/phase-11-2-https`. La partie serveur est en production : TLS 1.3
 - [x] Aucune requête en HTTP, sauf le résumé d'essai des compilations Debug. Vérifier si l'exception ATS sur l'IP reste nécessaire avec un certificat auto-signé, et la réduire ou la retirer selon le résultat.
 - [x] Tests : calcul de l'empreinte, bonne empreinte acceptée, mauvaise refusée sans envoi du jeton, repli vers le tunnel, migration de l'adresse.
 - [x] `docs/ios.md` à jour (adresse, empreinte, ATS).
-- [ ] Pousser, répondre, puis **attendre la fusion par la session principale avant de coder la 11.3** : les deux touchent la lecture du résumé. Ne pas installer.
+- [x] Pousser, répondre, puis **attendre la fusion par la session principale avant de coder la 11.3** : les deux touchent la lecture du résumé. Ne pas installer. Fusionné le 22/12/2026.
 
 ### 2. Live Activity (11.3)
 
@@ -133,7 +133,7 @@ Après l'export du journal et la fusion des étapes 1 à 3, depuis `main` à jou
   - avis de données périmées après 15 min, app suspendue ;
   - mise à jour de la carte par les lectures des widgets : garder ou retirer le code selon le résultat ;
   - activité laissée plus de 8 h ou toute la nuit, puis app ouverte : une seule carte, à jour ;
-  - réseau local en HTTPS, puis tunnel en 4G ;
+  - réseau local en HTTPS sans exception ATS (« Essayer » doit afficher « Réseau local », pas « Tunnel » ; sinon, remettre l'exception sur l'IP), puis tunnel en 4G ;
   - une session Claude et une session Codex s'ouvrent dans la bonne app, sur la bonne conversation. Si une page web claude.ai s'ouvre à la place, vérifier le réglage d'iOS : appui long sur « Ouvrir dans Claude » dans projview, puis « Ouvrir dans “Claude” ».
 - [ ] (**Kylian**) Sur le MacBook, si l'app ChatGPT y est installée : depuis le site projview, « Ouvrir dans ChatGPT » ouvre le bon fil. Dernier point de la recette web de la phase 13, impossible sur le PC du travail.
 - [ ] Une fois l'app validée, changer le jeton mobile (D46) : la session principale demande l'accord de Kylian et met à jour le `.env` du serveur ; Kylian range la valeur dans Vault et la saisit dans l'app. Pas avant : l'app actuelle enverrait le nouveau jeton en clair.
