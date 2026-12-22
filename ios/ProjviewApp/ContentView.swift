@@ -65,21 +65,29 @@ struct ContentView: View {
             Button("Suivre toutes les sessions", systemImage: "dot.radiowaves.left.and.right") {
                 Task { await model.startActivity(sessionID: nil) }
             }
-            Button("Mettre à jour", systemImage: "arrow.triangle.2.circlepath") {
-                Task { await model.updateActivities() }
+            if model.paused {
+                Button("Reprendre le suivi", systemImage: "arrow.counterclockwise") {
+                    Task { await model.resumeActivities() }
+                }
             }
-            .disabled(model.activityCount == 0)
             Button("Arrêter", systemImage: "stop.circle", role: .destructive) {
                 Task { await model.endActivities() }
             }
-            .disabled(model.activityCount == 0)
+            .disabled(model.activityCount == 0 && model.follows.isEmpty)
+            Toggle("Relancer automatiquement", isOn: $model.autoResume)
         } header: {
             Text("Live Activity")
         } footer: {
-            Text(model.activitiesEnabled
-                 ? "\(model.activityCount) en cours. Mise à jour seulement quand l'application tourne."
-                 : "Live Activities désactivées dans Réglages > projview.")
+            Text(activityStatus)
         }
+    }
+
+    private var activityStatus: String {
+        guard model.activitiesEnabled else { return "Live Activities désactivées dans Réglages > projview." }
+        if let message = ActivityFollow.message(for: model.follows) { return message }
+        guard model.activityCount > 0 else { return "Aucun suivi en cours." }
+        return "\(model.activityCount.counted("suivi", "suivis")) en cours. Relu à l’ouverture de l’app "
+            + "et avec « Actualiser » sur la carte. iOS arrête un suivi après 8 h."
     }
 
     private var journalSection: some View {

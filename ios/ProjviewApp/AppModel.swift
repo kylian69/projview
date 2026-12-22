@@ -16,10 +16,18 @@ final class AppModel {
     /// Live Activities en cours et autorisation donnée par l'utilisateur.
     var activityCount = 0
     var activitiesEnabled = true
+    /// Suivis mémorisés, dont ceux qui attendent « Reprendre le suivi ».
+    var follows: [ActivityFollow] = []
+    var paused: Bool { follows.contains { $0.pause != nil } }
+    var autoResume = true {
+        didSet { if autoResume != oldValue { followStore.autoResume = autoResume } }
+    }
+    private var opening = false
 
     let store: SummaryStore
     let secrets: SecretStore
     let log: EventLog
+    private var followStore: FollowStore { FollowStore(defaults: store.defaults) }
 
     init(store: SummaryStore = SummaryStore(), secrets: SecretStore = SecretStore(),
          log: EventLog = EventLog()) {
@@ -38,6 +46,21 @@ final class AppModel {
         mirrorLog()
         activityCount = LiveActivityController.running.count
         activitiesEnabled = LiveActivityController.enabled
+        follows = followStore.all
+        autoResume = followStore.autoResume
+    }
+
+    /// Passage au premier plan : relit le serveur, puis met à jour, remplace
+    /// ou relance la Live Activity, et recharge les widgets.
+    func didBecomeActive() async {
+        guard !opening else { return }
+        opening = true
+        loading = true
+        defer { opening = false; loading = false }
+        _ = try? await SummaryClient(store: store, secrets: secrets, log: log).fetch(from: .app)
+        await LiveActivityController.reconcile(store: store, follows: followStore, log: log)
+        WidgetCenter.shared.reloadAllTimelines()
+        reloadFromStore()
     }
 
     func refresh() async {
@@ -60,29 +83,31 @@ final class AppModel {
             log.append(.link, "lien refusé")
             return
         }
+        let origin = DeepLink.isFromActivity(url) ? " (Live Activity)" : ""
         switch link {
         case .home:
             openedSession = nil
-            log.append(.link, "ouverture de l'accueil")
+            log.append(.link, "ouverture de l'accueil\(origin)")
         case .session(let id):
             openedSession = id
-            log.append(.link, "ouverture de la session \(id)")
+            log.append(.link, "ouverture de la session \(id)\(origin)")
         }
         reloadFromStore()
     }
 
     func startActivity(sessionID: String?) async {
-        _ = try? await LiveActivityController.start(sessionID: sessionID, store: store, log: log)
+        _ = try? await LiveActivityController.start(sessionID: sessionID, store: store,
+                                                       follows: followStore, log: log)
         reloadFromStore()
     }
 
-    func updateActivities() async {
-        await LiveActivityController.updateAll(store: store, log: log)
+    func resumeActivities() async {
+        await LiveActivityController.resume(store: store, follows: followStore, log: log)
         reloadFromStore()
     }
 
     func endActivities() async {
-        await LiveActivityController.endAll(log: log)
+        await LiveActivityController.endAll(follows: followStore, log: log)
         reloadFromStore()
     }
 

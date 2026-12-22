@@ -37,6 +37,12 @@ struct SummaryProvider: AppIntentTimelineProvider {
         if !store.recentRead() {
             _ = try? await SummaryClient(store: store, log: log).fetch(from: .widget)
         }
+        // Essai de la 11.3 : iOS laisse-t-il l'extension mettre la carte à jour ?
+        // À retirer si le journal de l'iPhone montre toujours 0.
+        if FollowStore().all.contains(where: { $0.pause == nil }) {
+            let seen = await LiveActivityController.updateAll(store: store, log: log, source: .widget)
+            if seen == 0 { log.append(.widget, "essai carte depuis le widget : 0 activité visible") }
+        }
         let entry = current(configuration.scope)
         return Timeline(entries: [entry], policy: .after(entry.date.addingTimeInterval(Self.refreshInterval)))
     }

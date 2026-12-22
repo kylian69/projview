@@ -14,6 +14,9 @@ struct ProjviewActivityAttributes: ActivityAttributes {
         var waiting: Int
         var active: Int
         var sessions: [SessionSummary]
+        /// Session suivie absente du résumé. Facultatif : une activité lancée
+        /// par une version précédente reste lisible.
+        var gone: Bool?
 
         static let maxSessions = 3
     }
@@ -21,16 +24,24 @@ struct ProjviewActivityAttributes: ActivityAttributes {
 
 extension ProjviewActivityAttributes.ContentState {
     /// Construit l'état à partir du résumé. Une session suivie qui a disparu
-    /// du résumé donne une liste vide (l'activité affiche « absente »).
-    init(summary: Summary?, sessionID: String?) {
+    /// du résumé garde son dernier état connu (`previous`), marqué `gone`.
+    init(summary: Summary?, sessionID: String?, previous: Self? = nil) {
+        if summary == nil, let previous {
+            self = previous
+            return
+        }
         let s = summary ?? Summary(generatedAt: .now, waiting: 0, active: 0, sessions: [])
         generatedAt = s.generatedAt
         waiting = s.waiting
         active = s.active
-        if let sessionID {
-            sessions = s.sessions.filter { $0.id == sessionID }
-        } else {
+        guard let sessionID else {
             sessions = s.displayed(limit: Self.maxSessions)
+            return
+        }
+        sessions = s.sessions.filter { $0.id == sessionID }
+        if sessions.isEmpty, summary != nil {
+            sessions = previous?.sessions ?? []
+            gone = true
         }
     }
 

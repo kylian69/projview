@@ -14,6 +14,10 @@ enum ActivityCensus {
         defaults.set(starts, forKey: key)
     }
 
+    static func start(id: String, defaults: UserDefaults = AppGroup.defaults) -> Date? {
+        (defaults.dictionary(forKey: key) as? [String: Double])?[id].map(Date.init(timeIntervalSince1970:))
+    }
+
     /// « 3 h 05 », « 12 min ».
     static func age(_ seconds: TimeInterval) -> String {
         let minutes = max(0, Int(seconds / 60))
