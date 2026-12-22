@@ -251,7 +251,7 @@ Détail : `PLAN.md` et `docs/installation.md`. Codée le 22/12/2026 dans un work
 
 - [x] Adresses essayées sur l'iPhone depuis Notes (**Kylian**) — 22/12/2026 : Claude app et web, Codex fil partagé et terminal indépendant
 - [x] Client, serveur et site — 22/12/2026, essai local
-- [ ] Déploiement et client de la .27
+- [x] Déploiement et client de la .27 — 22/12/2026 : serveur `sha-e6a653d` (schéma 19, migration d'abord essayée sur une copie de la base : aucune ligne perdue, 13 anciennes sessions de worktree reliées), client `v0.6.0-128-ge6a653d` ; identifiant reçu dans l'API pour une session active hors worktree
 - [ ] Recette : ordinateur, Safari sur iPhone, icône de l'écran d'accueil (**Kylian**)
 - [ ] App iOS, après la 11.3 (session du MacBook)
 
