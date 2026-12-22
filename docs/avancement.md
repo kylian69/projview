@@ -238,8 +238,11 @@ Détail : `PLAN.md` et `docs/codex.md`. Codée le 22/12/2026 dans un worktree, e
 - [x] Patchs autorisables avec le PIN — 22/12/2026, essai local
 - [x] Pause et reprise après une limite — 22/12/2026, limite simulée
 - [x] Accueil et notifications partagées — 22/12/2026, essai local
-- [ ] Déploiement, client de la .27 et réapprobation dans `/hooks` (**Kylian**)
+- [x] Déploiement, client de la .27 et réapprobation dans `/hooks` (**Kylian**) — 22/12/2026 : serveur `sha-0eb85f3` (schéma 18, migrations d'abord essayées sur une copie de la base), client `v0.6.0-123-g0eb85f3`, hook `PostModelRequest` ajouté et approuvé ; coût de 3 250 anciennes réponses Codex recalculé
 - [ ] Recette au téléphone (**Kylian**)
+  - [x] Patch autorisé avec le PIN, puis un autre refusé — 22/12/2026, par le tunnel : premier fichier créé, second absent, contenu des patchs effacé de la base après la réponse
+  - [ ] Notification lue sur le téléphone, passée en « lue » sur l'ordinateur
+  - [ ] Coût et quotas d'une session Codex affichés
 - [ ] Reprise constatée sur une vraie limite, puis activée
 
 ## Améliorations hors phase
