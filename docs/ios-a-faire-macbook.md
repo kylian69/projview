@@ -88,7 +88,7 @@ Déjà dans le plan validé :
 
 Tests à prévoir : décision à l'ouverture selon l'état (`active`, `stale`, `ended`, `dismissed`, inconnue), l'âge (moins de 4 h, 4 à 8 h, plus de 8 h), le réglage et un arrêt volontaire. Aussi : session suivie absente du résumé, `staleDate` jamais passée, état sous 4 Ko dans le pire cas, tests existants toujours verts.
 
-- [ ] Pousser, répondre, puis attendre la fusion. Ne pas installer.
+- [x] Pousser, répondre, puis attendre la fusion. Ne pas installer. Fusionné le 22/12/2026.
 
 Hors périmètre : alertes distantes (la PWA les assure), autorisation d'une commande depuis l'activité (elle reste dans projview, avec le PIN).
 

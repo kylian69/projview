@@ -226,6 +226,8 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [x] Jeton de service rangé dans Vault, clés `access_client_id` et `access_client_secret` (**Kylian**) — 22/12/2026
   - [ ] Fréquence observée sur données réelles (relevé du 22/12 à 1 h 05 au 25/12 au matin)
 - [ ] 11.3 Live Activities locales et Dynamic Island
+  - [x] Code et tests — 22/12/2026, branche `claude/phase-11-3`, 49 tests Swift dans la suite (2 sautés par défaut) : relance à l'ouverture, bouton « Actualiser », affichage complété
+  - [ ] Installation et essais sur l'iPhone (étape 5 de `docs/ios-a-faire-macbook.md`)
 - [ ] 11.4 Installation, réinstallation en Wi-Fi, renouvellement manuel documenté
 - [ ] 11.4 Renouvellement automatique (`launchd`, `xcodebuild`, `devicectl`) essayé sur une échéance réelle, ou non-faisabilité expliquée
 - [ ] Fini quand : limites de rafraîchissement identifiées et écrites
