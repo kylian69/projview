@@ -16,6 +16,9 @@ services:
       # Réseau local : les machines émettrices et le navigateur à la maison.
       # L'accès depuis Internet passe seulement par le tunnel ci-dessous (D34).
       - "8090:8090"
+      # HTTPS de l'app iOS (D46), réseau local seulement : le résumé mobile, rien d'autre.
+      # Fermé tant que PROJVIEW_MOBILE_TLS_KEY est vide.
+      - "8443:8443"
     volumes:
       - projview-data:/data
     healthcheck:

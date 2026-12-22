@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kylian69/projview/server/internal/mobiletls"
 	"github.com/kylian69/projview/server/internal/pin"
 	"github.com/kylian69/projview/server/internal/webpush"
 )
@@ -190,5 +191,28 @@ func TestMobileToken(t *testing.T) {
 	t.Setenv("PROJVIEW_MOBILE_TOKEN", good)
 	if _, err := FromEnv(); err == nil || strings.Contains(err.Error(), good) {
 		t.Fatal("jeton de lecture accepté comme jeton mobile, ou jeton dans l'erreur")
+	}
+}
+
+func TestMobileTLS(t *testing.T) {
+	setTokens(t)
+	if c, err := FromEnv(); err != nil || c.MobileTLS != nil || c.MobileTLSAddr != ":8443" {
+		t.Fatalf("défaut : %v", err)
+	}
+	key, err := mobiletls.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PROJVIEW_MOBILE_TLS_KEY", key)
+	if _, err := FromEnv(); err == nil || strings.Contains(err.Error(), key) {
+		t.Fatalf("clé acceptée sans jeton mobile : %v", err)
+	}
+	t.Setenv("PROJVIEW_MOBILE_TOKEN", strings.Repeat("ab", 32))
+	if c, err := FromEnv(); err != nil || c.MobileTLS == nil {
+		t.Fatalf("clé valide refusée : %v", err)
+	}
+	t.Setenv("PROJVIEW_MOBILE_TLS_KEY", "cle-illisible-xyz")
+	if _, err := FromEnv(); err == nil || strings.Contains(err.Error(), "cle-illisible-xyz") {
+		t.Fatalf("clé illisible : %v", err)
 	}
 }

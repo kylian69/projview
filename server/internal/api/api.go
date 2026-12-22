@@ -64,8 +64,8 @@ const MaxUsagePoints = 5000
 // ContextRearm est l'écart sous le seuil qui réarme l'alerte de contexte.
 const ContextRearm = 10
 
-// Handler construit le routeur.
-func (s *Server) Handler() http.Handler {
+// defaults complète les dépendances facultatives.
+func (s *Server) defaults() {
 	if s.Now == nil {
 		s.Now = time.Now
 	}
@@ -81,6 +81,11 @@ func (s *Server) Handler() http.Handler {
 	if s.Pricing == nil {
 		s.Pricing = usage.New(usage.Defaults())
 	}
+}
+
+// Handler construit le routeur.
+func (s *Server) Handler() http.Handler {
+	s.defaults()
 	write := func(h http.HandlerFunc) http.Handler { return s.requireToken(s.WriteToken, h) }
 	read := func(h http.HandlerFunc) http.Handler { return s.requireRead(h) }
 

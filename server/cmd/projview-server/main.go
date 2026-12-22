@@ -27,6 +27,7 @@ import (
 	"github.com/kylian69/projview/server/internal/alerts"
 	"github.com/kylian69/projview/server/internal/api"
 	"github.com/kylian69/projview/server/internal/config"
+	"github.com/kylian69/projview/server/internal/mobiletls"
 	"github.com/kylian69/projview/server/internal/pin"
 	"github.com/kylian69/projview/server/internal/store"
 	"github.com/kylian69/projview/server/internal/ui"
@@ -54,6 +55,8 @@ func main() {
 		os.Exit(pinHash(os.Stdin, os.Stdout, os.Stderr))
 	case "vapid-keys":
 		os.Exit(vapidKeys(os.Stdout, os.Stderr))
+	case "mobile-key":
+		os.Exit(mobileKey(os.Stdout, os.Stderr))
 	case "backup":
 		if len(os.Args) != 4 {
 			fmt.Fprintln(os.Stderr, "usage : projview-server backup <base> <copie>")
@@ -66,7 +69,7 @@ func main() {
 	case "version", "--version", "-v":
 		fmt.Println(version)
 	default:
-		fmt.Fprintf(os.Stderr, "commande inconnue : %s (serve, healthcheck, pin-hash, vapid-keys, backup, version)\n", cmd)
+		fmt.Fprintf(os.Stderr, "commande inconnue : %s (serve, healthcheck, pin-hash, vapid-keys, mobile-key, backup, version)\n", cmd)
 		os.Exit(2)
 	}
 }
@@ -115,11 +118,12 @@ func serve() error {
 		go purgeLoop(ctx, log, "historique", time.Duration(cfg.HistoryRetentionDays)*24*time.Hour, st.PurgeHistory)
 	}
 
-	h := (&api.Server{
+	app := &api.Server{
 		Store: st, WriteToken: cfg.WriteToken, ReadToken: cfg.ReadToken, MobileToken: cfg.MobileToken,
 		Version: version, UI: ui.FS(), Log: log, Alerts: al,
 		Pricing: pricing, ContextAlert: cfg.ContextAlert, PIN: cfg.PermissionPIN,
-	}).Handler()
+	}
+	h := app.Handler()
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
@@ -132,12 +136,30 @@ func serve() error {
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("démarrage", "addr", cfg.Addr, "db", cfg.DBPath, "version", version,
-			"alertes_discord", cfg.DiscordWebhook != "", "resume_quotidien", digestAt(cfg), "push", cfg.VAPID != nil, "mobile", cfg.MobileToken != "", "delai_alerte", cfg.AlertDelay.String(),
+			"alertes_discord", cfg.DiscordWebhook != "", "resume_quotidien", digestAt(cfg), "push", cfg.VAPID != nil, "mobile", cfg.MobileToken != "", "mobile_tls", mobilePin(cfg), "delai_alerte", cfg.AlertDelay.String(),
 			"alerte_contexte", cfg.ContextAlert, "retention_jours", cfg.RetentionDays,
 			"retention_historique_jours", cfg.HistoryRetentionDays,
 			"tarifs", cfg.PricingFile != "", "pin_autorisations", cfg.PermissionPIN != nil)
 		errc <- srv.ListenAndServe()
 	}()
+	var mobile *http.Server
+	if cfg.MobileTLS != nil {
+		tlsConf, err := cfg.MobileTLS.Config(time.Now())
+		if err != nil {
+			return err
+		}
+		mobile = &http.Server{
+			Addr: cfg.MobileTLSAddr, Handler: app.MobileHandler(), TLSConfig: tlsConf,
+			ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
+			WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second,
+		}
+		go func() {
+			// Port facultatif : son échec n'arrête pas projview.
+			if err := mobile.ListenAndServeTLS("", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Error("port HTTPS de l'app", "addr", cfg.MobileTLSAddr, "err", err)
+			}
+		}()
+	}
 	select {
 	case err := <-errc:
 		return err
@@ -146,6 +168,9 @@ func serve() error {
 	log.Info("arrêt demandé")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	if mobile != nil {
+		_ = mobile.Shutdown(shutdownCtx)
+	}
 	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
@@ -242,6 +267,31 @@ func vapidKeys(stdout, stderr io.Writer) int {
 	}
 	_, _ = fmt.Fprintf(stdout, "PROJVIEW_VAPID_PRIVATE_KEY=%s\n# clé publique (pour information) : %s\n", priv, pub)
 	return 0
+}
+
+// mobileKey affiche une clé pour le port HTTPS local de l'app iOS (D46) : la
+// clé va dans Vault puis dans le .env du serveur, l'empreinte dans l'app.
+func mobileKey(stdout, stderr io.Writer) int {
+	priv, err := mobiletls.GenerateKey()
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "clé du port HTTPS :", err)
+		return 1
+	}
+	id, err := mobiletls.Parse(priv)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "clé du port HTTPS :", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "PROJVIEW_MOBILE_TLS_KEY=%s\n# empreinte publique, à inscrire dans l'app : %s\n", priv, id.Pin())
+	return 0
+}
+
+// mobilePin donne l'empreinte publique du port HTTPS pour le journal de démarrage.
+func mobilePin(cfg config.Config) string {
+	if cfg.MobileTLS == nil {
+		return "désactivé"
+	}
+	return cfg.MobileTLS.Pin()
 }
 
 // digestAt donne l'heure du résumé quotidien pour le journal de démarrage.

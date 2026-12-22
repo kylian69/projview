@@ -29,7 +29,7 @@ COPY --from=build /out/projview-server /projview-server
 COPY --from=build --chown=65532:65532 /out/data /data
 ENV PROJVIEW_ADDR=:8090 \
     PROJVIEW_DB=/data/projview.db
-EXPOSE 8090
+EXPOSE 8090 8443
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["/projview-server", "healthcheck"]

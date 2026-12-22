@@ -62,6 +62,18 @@ func (s *Server) requireMobile(next http.Handler) http.Handler {
 	return s.requireToken(s.MobileToken, next)
 }
 
+// MobileHandler est le routeur du port HTTPS local de l'app (D46) : le résumé,
+// et rien d'autre. À construire après Handler, qui partage ce Server.
+func (s *Server) MobileHandler() http.Handler {
+	s.defaults()
+	mux := http.NewServeMux()
+	mux.Handle("GET /api/mobile/summary", s.requireMobile(http.HandlerFunc(s.mobileSummary)))
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusNotFound, "route inconnue")
+	})
+	return s.logRequests(securityHeaders(mux))
+}
+
 func (s *Server) mobileSummary(w http.ResponseWriter, r *http.Request) {
 	now := s.Now()
 	list, err := s.Store.ListSessions(r.Context(), now, 200)

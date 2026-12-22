@@ -438,5 +438,16 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - Exception ATS limitée à l'adresse `192.168.1.21` au lieu de `NSAllowsLocalNetworking`, qui avait été validé pendant l'étude. D'après la documentation d'Apple relevée par la session du MacBook, `NSExceptionDomains` accepte une adresse IP depuis iOS 17. Confirmé par l'essai réel du 22/12/2026 : elle fonctionne sur l'iPhone, sans repli vers `NSAllowsLocalNetworking`.
   - Les widgets affichent un chronomètre seulement pour une session en cours depuis moins de 24 h, sinon l'heure ou la date du dernier événement (22/12/2026).
   - Côté app : pas de redirection suivie, pas de bascule vers le tunnel sur 401, 403 ou 404 (404 : jeton mobile non configuré), aucun secret dans le journal.
-  - Risque connu, à trancher : l'app essaie d'abord `http://192.168.1.21` et y envoie le jeton mobile en clair, même sur un autre Wi-Fi qui utilise la même plage d'adresses. Portée limitée au résumé, jeton révocable. Pistes : réseau local seulement sur le Wi-Fi de la maison, ou HTTPS sur le réseau local.
+  - Risque connu, tranché par D46 : l'app essaie d'abord `http://192.168.1.21` et y envoie le jeton mobile en clair, même sur un autre Wi-Fi qui utilise la même plage d'adresses. Portée limitée au résumé, jeton révocable. Pistes : réseau local seulement sur le Wi-Fi de la maison, ou HTTPS sur le réseau local.
 - Raisons : le jeton de lecture ouvre toute l'API, prompts compris. Un jeton limité au résumé se révoque seul si l'iPhone est perdu. Le chiffre du widget doit égaler celui des notifications. Le `.iso8601` de Swift refuse les fractions de seconde.
+
+### D46 — HTTPS local avec clé épinglée pour l'app iOS (22/12/2026)
+
+- Contexte : l'app et les widgets essaient d'abord le réseau local, en HTTP, et y envoyaient le jeton mobile en clair (D45). Sur un autre Wi-Fi aux mêmes adresses, un appareil pouvait le recevoir.
+- Choix :
+  - Un second port, 8443, en HTTPS (TLS 1.3), ouvert seulement avec `PROJVIEW_MOBILE_TLS_KEY`. Il ne sert que `GET /api/mobile/summary`, avec le même jeton mobile. Le port 8090 ne change pas, et le tunnel ne passe pas par 8443.
+  - Certificat auto-signé, refait à chaque démarrage. L'app compare l'empreinte SHA-256 de la clé publique (format SubjectPublicKeyInfo, en base64) à celle inscrite dans son code, et refuse toute autre clé avant d'envoyer la requête. Elle passe alors par le tunnel.
+  - L'empreinte est publique et peut être dans le dépôt. La clé privée est dans Vault (`mobile_tls_key`) et dans le `.env`.
+  - Une fois la nouvelle app installée, le jeton mobile est changé.
+- Raisons : ni nom de domaine, ni autorité de certification, ni service tiers, et rien à renouveler. Limiter l'essai local au Wi-Fi de la maison demanderait de lire le nom du réseau (autorisation et localisation sur iOS), et un nom de Wi-Fi s'imite.
+- Limite : changer la clé oblige à réinstaller l'app avec la nouvelle empreinte.

@@ -404,7 +404,7 @@ Faite le 18/12/2026, rapport `docs/ios.md`, D44.
 - Vraie mise en page du grand widget.
 - Le widget lit lui-même le serveur (variante « réseau »), sans dépendre des réveils de l'app ; fréquence de référence de 15 à 16 min environ, moins la nuit.
 - Installée et validée sur l'iPhone le 22/12/2026. Reste : tunnel avec le jeton de service Access, fréquence observée jusqu'au 25/12.
-- Risque à traiter : jeton mobile envoyé en clair sur le réseau local (Wi-Fi de la maison seulement, ou HTTPS local), voir D45.
+- Risque ouvert jusqu'à l'installation de la nouvelle app : jeton mobile envoyé en clair sur le réseau local. Solution : HTTPS local à clé épinglée (D46), puis changement du jeton.
 
 Fini quand : les widgets de chaque format affichent les données réelles de projview, et leur fréquence d'actualisation observée est notée.
 
@@ -510,6 +510,7 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D43 | Notifications et confort | Web Push écrit en Go standard (RFC 8291 et 8292), envoi limité aux services de push connus, une notification par attente et par appareil, rien de sensible ; commits rattachés aux sessions par machine, racine et fenêtre de temps ; résumé quotidien sur Discord |
 | D44 | Authentification iOS | réseau local d'abord, puis tunnel avec un jeton de service Access créé par Kylian et gardé dans le trousseau partagé ; îlot compact sans texte, `staleDate` jamais passée, page de session native |
 | D45 | Widgets iOS et résumé mobile | jeton mobile dédié (`PROJVIEW_MOBILE_TOKEN`), valable seulement pour `GET /api/mobile/summary` ; contrat du résumé (tokens sans les lectures du cache, `waiting` comme le badge, `limited_until`, `branch` des worktrees, dates sans fractions, moins de 4 Ko) ; exception ATS sur l'IP locale |
+| D46 | HTTPS local pour l'app iOS | port 8443 en TLS 1.3, réservé au résumé mobile ; clé publique du serveur épinglée dans l'app, sinon passage par le tunnel ; jeton mobile changé ensuite |
 
 ## 6. Risques
 

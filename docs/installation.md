@@ -142,6 +142,8 @@ Une session arrêtée par une limite d'usage passe « en pause », avec l'heure 
 | `PROJVIEW_HISTORY_RETENTION_DAYS` | `0` | âge au-delà duquel l'historique (prompts, commandes, fichiers) est supprimé ; `0` : jamais (D39) |
 | `PROJVIEW_DIGEST_AT` | vide (désactivé) | heure (`HH:MM`, fuseau `PROJVIEW_TZ`) du résumé quotidien de la veille sur Discord, par exemple `08:30` (phase 10) |
 | `PROJVIEW_MOBILE_TOKEN` | vide (désactivé) | jeton de l'app iOS, valable pour `GET /api/mobile/summary` seulement (Vault : `mobile_token`, 32 caractères minimum, différent des autres jetons) ; iPhone perdu : changer cette seule valeur (D45) |
+| `PROJVIEW_MOBILE_TLS_KEY` | vide (port fermé) | clé du port HTTPS local de l'app iOS (Vault : `mobile_tls_key`), produite par `projview-server mobile-key` ; demande `PROJVIEW_MOBILE_TOKEN`. Ce port ne sert que `GET /api/mobile/summary` ; l'app vérifie l'empreinte publique, écrite dans le journal de démarrage (`mobile_tls`). Changer la clé oblige à réinstaller l'app (D46) |
+| `PROJVIEW_MOBILE_TLS_ADDR` | `:8443` | adresse d'écoute de ce port |
 
 Le résumé quotidien donne le coût de la veille comparé à la moyenne des sept jours d'avant, le nombre de sessions Claude Code et Codex (Codex sans coût), les prompts, le temps de travail, les limites atteintes, les attentes encore ouvertes, les projets de la journée et l'avancement des projets actifs. Il ne contient ni prompt, ni commande, ni chemin. Il part une seule fois par jour (table `digests`), rien n'est envoyé pour un jour sans activité, et un serveur arrêté à l'heure prévue l'envoie à son démarrage s'il est encore avant midi. Il demande `PROJVIEW_DISCORD_WEBHOOK`.
 

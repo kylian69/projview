@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kylian69/projview/server/internal/mobiletls"
 	"github.com/kylian69/projview/server/internal/pin"
 	"github.com/kylian69/projview/server/internal/webpush"
 )
@@ -22,6 +23,10 @@ type Config struct {
 	ReadToken  string // jeton de lecture (interface, API de lecture)
 	// MobileToken ouvre le seul résumé de l'iPhone (D45) ; vide : route désactivée.
 	MobileToken string
+	// MobileTLS est la clé du port HTTPS local de l'app (D46), écouté sur
+	// MobileTLSAddr ; nil : port fermé.
+	MobileTLS     *mobiletls.Identity
+	MobileTLSAddr string
 
 	DiscordWebhook string          // URL du webhook Discord (secret), vide : pas d'alerte
 	PublicURL      string          // URL de l'interface, pour le lien des alertes
@@ -53,15 +58,17 @@ type Config struct {
 // PROJVIEW_ALERT_REASONS, PROJVIEW_CONTEXT_ALERT, PROJVIEW_PRICING_FILE et
 // PROJVIEW_EVENTS_RETENTION_DAYS, PROJVIEW_HISTORY_RETENTION_DAYS, PROJVIEW_TZ,
 // PROJVIEW_PERMISSION_PIN_HASH, PROJVIEW_VAPID_PRIVATE_KEY, PROJVIEW_VAPID_SUBJECT
-// PROJVIEW_DIGEST_AT et PROJVIEW_MOBILE_TOKEN.
+// PROJVIEW_DIGEST_AT, PROJVIEW_MOBILE_TOKEN, PROJVIEW_MOBILE_TLS_KEY et
+// PROJVIEW_MOBILE_TLS_ADDR.
 // Les deux jetons sont obligatoires.
 func FromEnv() (Config, error) {
 	c := Config{
-		Addr:        env("PROJVIEW_ADDR", ":8090"),
-		DBPath:      env("PROJVIEW_DB", "/data/projview.db"),
-		WriteToken:  strings.TrimSpace(os.Getenv("PROJVIEW_WRITE_TOKEN")),
-		ReadToken:   strings.TrimSpace(os.Getenv("PROJVIEW_READ_TOKEN")),
-		MobileToken: strings.TrimSpace(os.Getenv("PROJVIEW_MOBILE_TOKEN")),
+		Addr:          env("PROJVIEW_ADDR", ":8090"),
+		DBPath:        env("PROJVIEW_DB", "/data/projview.db"),
+		WriteToken:    strings.TrimSpace(os.Getenv("PROJVIEW_WRITE_TOKEN")),
+		ReadToken:     strings.TrimSpace(os.Getenv("PROJVIEW_READ_TOKEN")),
+		MobileToken:   strings.TrimSpace(os.Getenv("PROJVIEW_MOBILE_TOKEN")),
+		MobileTLSAddr: env("PROJVIEW_MOBILE_TLS_ADDR", ":8443"),
 
 		DiscordWebhook: strings.TrimSpace(os.Getenv("PROJVIEW_DISCORD_WEBHOOK")),
 		PublicURL:      strings.TrimRight(strings.TrimSpace(os.Getenv("PROJVIEW_PUBLIC_URL")), "/"),
@@ -166,6 +173,16 @@ func FromEnv() (Config, error) {
 		if c.MobileToken == c.ReadToken || c.MobileToken == c.WriteToken {
 			errs = append(errs, errors.New("PROJVIEW_MOBILE_TOKEN doit être différent des jetons de lecture et d'écriture"))
 		}
+	}
+	if v := strings.TrimSpace(os.Getenv("PROJVIEW_MOBILE_TLS_KEY")); v != "" {
+		id, err := mobiletls.Parse(v)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("PROJVIEW_MOBILE_TLS_KEY : %w (à produire avec « projview-server mobile-key »)", err))
+		}
+		if c.MobileToken == "" {
+			errs = append(errs, errors.New("PROJVIEW_MOBILE_TLS_KEY demande PROJVIEW_MOBILE_TOKEN"))
+		}
+		c.MobileTLS = id
 	}
 	return c, errors.Join(errs...)
 }
