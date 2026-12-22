@@ -3,4 +3,5 @@
 #include? "Local.xcconfig"
 
 INFOPLIST_PREPROCESS = YES
-INFOPLIST_PREPROCESSOR_DEFINITIONS = PROJVIEW_LOCAL_IP=192.168.1.21
+// Aucune exception ATS par défaut. Résumé d'essai (Debug) : passer
+// INFOPLIST_PREPROCESSOR_DEFINITIONS=PROJVIEW_LOCAL_IP=<IP du MacBook>.

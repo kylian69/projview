@@ -35,13 +35,16 @@ struct SummaryClient {
     var store = SummaryStore()
     var secrets = SecretStore()
     var log = EventLog()
-    var send: (URLRequest) async throws -> (Data, Int) = { request in
+    var send: (URLRequest) async throws -> (Data, Int) = { try await live($0) }
+
+    /// Requête réelle : ni cookies, ni cache, ni redirection, clé locale vérifiée.
+    static func live(_ request: URLRequest,
+                     delegate: SummarySessionDelegate = SummarySessionDelegate()) async throws -> (Data, Int) {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
         config.urlCache = nil
         config.timeoutIntervalForResource = request.timeoutInterval
-        let delegate = SummarySessionDelegate()
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         do {

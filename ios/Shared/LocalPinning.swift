@@ -43,9 +43,13 @@ enum LocalPinning {
 final class SummarySessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private var refused = false
+    private let endpoint: (host: String, port: Int)?
     private let pin: String
 
-    init(pin: String = Connection.localPin) { self.pin = pin }
+    init(endpoint: (host: String, port: Int)? = Connection.pinnedEndpoint, pin: String = Connection.localPin) {
+        self.endpoint = endpoint
+        self.pin = pin
+    }
     var rejectedLocalServer: Bool { lock.withLock { refused } }
 
     func urlSession(_ session: URLSession, task: URLSessionTask,
@@ -65,7 +69,7 @@ final class SummarySessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked
             return
         }
         switch LocalPinning.decide(host: space.host, port: space.port, hash: LocalPinning.spkiHash(of: trust),
-                                   pin: pin) {
+                                   endpoint: endpoint, pin: pin) {
         case .systemDefault:
             completionHandler(.performDefaultHandling, nil)
         case .accept:

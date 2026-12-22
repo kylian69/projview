@@ -175,15 +175,15 @@ Le rapport ci-dessus décrit la 11.1. Les indications suivantes s'appliquent à 
 
 Dans projview, ouvrir Réglages. Les adresses autorisées sont celles de la compilation. Utiliser « Rétablir les adresses autorisées » pour remplacer une ancienne adresse de l'étude.
 
-- Réseau local par défaut — `http://192.168.1.21:8090/api/mobile/summary` (2,5 s).
+- Réseau local par défaut — `https://192.168.1.21:8443/api/mobile/summary` (2,5 s), clé du serveur épinglée (voir « HTTPS local à clé épinglée »).
 - Tunnel — `https://projview.lumero.fr/api/mobile/summary` (8 s).
 - Saisir le jeton mobile projview (`PROJVIEW_MOBILE_TOKEN` du serveur, accepté sur `/api/mobile/summary` seulement ; le jeton de lecture y est refusé en 401, et la route répond 404 tant que le jeton mobile n'est pas configuré sur le serveur). Pour le tunnel, renseigner aussi les deux champs Access, une fois que Kylian aura configuré Service Auth sur le chemin du résumé. Les laisser vides pour le réseau local seul.
 - « Essayer » teste les valeurs saisies sans remplacer les réglages ni le résumé. La réponse indique la voie, les octets, les sessions et le temps total. Au premier accès local, autoriser le réseau puis réessayer si nécessaire.
 - « Enregistrer » place les trois valeurs sensibles dans le trousseau partagé et déclenche une lecture. Les adresses et le dernier résumé valide sont dans l'App Group. Le journal ne contient ni en-têtes ni corps de réponse.
 
-L'app, le widget, le bouton et les réveils utilisent SummaryClient.fetch. Le jeton Bearer est transmis aux deux destinations. **Sur le réseau local, HTTP le transporte en clair**. Une IP privée identique peut exister sur un autre Wi-Fi. Réserver cet usage à un réseau de confiance. ATS autorise une seule IP en HTTP par compilation dans les deux cibles. Une adresse IP est une clé valide de `NSExceptionDomains` depuis iOS 17 (cible minimale du projet : iOS 18), d'après la documentation d'Apple (Information Property List > NSAppTransportSecurity > NSExceptionDomains : « In iOS 17, iPadOS 17, and macOS 14, you can use an IPv4 address… ») ; depuis iOS 17, ATS refuse aussi par défaut les connexions vers une IP. `NSAllowsLocalNetworking` reste le repli si l'essai sur l'iPhone échoue. Le client valide aussi le port et le chemin. Les en-têtes CF-Access-Client-Id et CF-Access-Client-Secret sont réservés au tunnel HTTPS. Les redirections ne sont pas suivies.
+L'app, le widget, le bouton et les réveils utilisent SummaryClient.fetch. Le jeton Bearer est transmis aux deux destinations, toujours en HTTPS. Le client valide aussi le port et le chemin. Les en-têtes CF-Access-Client-Id et CF-Access-Client-Secret sont réservés au tunnel HTTPS. Les redirections ne sont pas suivies.
 
-Une erreur de transport ou une réponse inexploitable déclenche le repli si Access est configuré. Un 401 ou 403 local est signalé directement. Une annulation ou une erreur d'écriture du cache ne déclenche pas de deuxième requête. Le dernier résumé valide reste disponible. Contrat inchangé dans `ios/Shared/Summary.swift`, huit sessions au maximum, moins de 4 096 octets, dates RFC 3339 avec ou sans fractions.
+Une erreur de transport, un serveur local non reconnu ou une réponse inexploitable déclenche le repli si Access est configuré. Un 401 ou 403 local est signalé directement. Une annulation ou une erreur d'écriture du cache ne déclenche pas de deuxième requête. Le dernier résumé valide reste disponible. Contrat inchangé dans `ios/Shared/Summary.swift`, huit sessions au maximum, moins de 4 096 octets, dates RFC 3339 avec ou sans fractions.
 
 ### Essai sans secrets sur le MacBook
 
@@ -202,7 +202,7 @@ xcodebuild -project Projview.xcodeproj -scheme ProjviewApp \
   -only-testing:ProjviewTests/FixtureTests test
 ```
 
-Pour l'iPhone, appliquer le même argument de préprocesseur à la compilation Debug signée. Ce mode utilise le fichier /summary.json sur le port 8000, sans jeton ni repli. La compilation normale rétablit l'adresse du serveur. Arrêter le serveur temporaire après les essais.
+Pour l'iPhone, appliquer le même argument de préprocesseur à la compilation Debug signée. Ce mode utilise le fichier /summary.json sur le port 8000, en HTTP, sans jeton ni repli. C'est la seule compilation qui contient une exception ATS, limitée à l'IP du MacBook. La compilation normale rétablit l'adresse du serveur. Arrêter le serveur temporaire après les essais.
 
 ### Utilisation et contrôles sur l'iPhone Duo
 
@@ -238,3 +238,21 @@ Corrections faites pendant l'essai :
 Point remonté au serveur : « 407 M tok » pour une session Claude Code, sans doute parce que le total compte les lectures du cache ; exact mais peu parlant à côté du coût.
 
 **Relevé de fréquence des widgets** : début le 22/12/2026 à 1 h 05, usage normal, sans réinstallation, jusqu'au 25/12 au matin (expiration des profils). Comparer les lignes `getTimeline` par format et les lectures `Réseau local` du journal.
+
+### HTTPS local à clé épinglée (22/12/2026, D46)
+
+Branche `claude/phase-11-2-https`. Pas encore installée sur l'iPhone.
+
+- **Adresse** : `https://192.168.1.21:8443/api/mobile/summary`, pour l'app et l'extension. Aucune requête en HTTP, sauf le résumé d'essai des compilations Debug.
+- **Empreinte** : `XhxT7vM86BQYjB49mba4+xA4b722EFtKrk+h/NYV7tc=` (`Connection.localPin`). C'est le SHA-256, en base64, de la clé publique P-256 au format DER SubjectPublicKeyInfo. Elle est publique. Changer la clé du serveur oblige à changer cette constante et à réinstaller l'app. Pour la vérifier sans jeton (réponse attendue : 401) :
+
+```sh
+curl -sk -o /dev/null -w '%{http_code}\n' \
+  --pinnedpubkey 'sha256//XhxT7vM86BQYjB49mba4+xA4b722EFtKrk+h/NYV7tc=' \
+  https://192.168.1.21:8443/api/mobile/summary
+```
+
+- **Contrôle** : `SummarySessionDelegate` (`ios/Shared/LocalPinning.swift`) compare la clé pendant la négociation TLS, pour cette adresse et ce port seulement. Autre clé : connexion annulée avant l'envoi de la requête et du jeton, « Serveur local non reconnu », puis tunnel s'il est configuré. Le tunnel garde la vérification normale d'iOS. Le nom et les dates du certificat local ne sont pas vérifiés : il est refait à chaque démarrage, seule la clé compte.
+- **Migration** : l'ancienne adresse `http://192.168.1.21:8090/…` de l'App Group est remplacée à la première lecture des réglages, par l'app ou par un widget. Le jeton reste dans le trousseau.
+- **ATS** : aucune exception n'est nécessaire, elle est retirée des deux cibles. Essai sur le simulateur « iPhone Duo » (iOS 27.3) contre le vrai serveur : 401 avec la bonne empreinte, refus avec une autre, avec ou sans exception. À confirmer sur l'iPhone à l'installation.
+- **Tests** : `PinnedTLSTests` lance un vrai serveur TLS sur la boucle locale et vérifie qu'il ne reçoit rien quand la clé n'est pas la bonne. L'essai contre le serveur de production, sans jeton, est désactivé par défaut ; préfixer la commande de test par `TEST_RUNNER_PROJVIEW_LIVE=1` pour l'activer.

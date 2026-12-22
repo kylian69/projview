@@ -46,21 +46,21 @@ Ce qu'on en tire :
 
 ### 0. Avant tout
 
-- [ ] Chercher sur le MacBook du travail non poussé (`git status`, `git branch -vv`, worktrees), surtout la branche locale `claude/phase-11-2-https` : le HTTPS a été interrompu en cours de route le 22/12. Aucune branche HTTPS ni 11.3 sur GitHub à cette date. Pousser ce qui existe avant de continuer.
-- [ ] Récupérer `origin/main` (phases 12 et 13 fusionnées) et l'intégrer à la branche HTTPS si elle existe, sinon en partir.
-- [ ] Lire les messages en attente de la session principale. En cas d'écart, ce document est plus récent.
+- [x] Chercher sur le MacBook du travail non poussé (`git status`, `git branch -vv`, worktrees), surtout la branche locale `claude/phase-11-2-https` : le HTTPS a été interrompu en cours de route le 22/12. Aucune branche HTTPS ni 11.3 sur GitHub à cette date. Pousser ce qui existe avant de continuer.
+- [x] Récupérer `origin/main` (phases 12 et 13 fusionnées) et l'intégrer à la branche HTTPS si elle existe, sinon en partir.
+- [x] Lire les messages en attente de la session principale. En cas d'écart, ce document est plus récent.
 
 ### 1. HTTPS local à clé épinglée (D46)
 
 Branche `claude/phase-11-2-https`. La partie serveur est en production : TLS 1.3, certificat auto-signé refait à chaque démarrage, même jeton mobile, même contrat, 404 sur toute autre route.
 
-- [ ] `Connection.swift` : réseau local en `https://192.168.1.21:8443/api/mobile/summary`, pour l'app et l'extension. Empreinte en constante : `XhxT7vM86BQYjB49mba4+xA4b722EFtKrk+h/NYV7tc=`.
-- [ ] Calcul de l'empreinte : SHA-256, en base64, de la clé publique P-256 au format DER SubjectPublicKeyInfo. `SecKeyCopyExternalRepresentation` rend le point X9.63 brut, pas ce format : passer par `P256.Signing.PublicKey(x963Representation:).derRepresentation`.
-- [ ] Migrer l'ancienne adresse `http://…:8090` enregistrée dans l'App Group, sans faire ressaisir le jeton. Sans cela, `validate()` la refuse et l'app comme les widgets ne lisent plus rien.
-- [ ] `SummaryClient.swift` : le délégué qui refuse les redirections vérifie aussi l'empreinte, pour l'adresse locale seulement. Autre clé : connexion annulée avant l'envoi de la requête et du jeton, message « serveur local non reconnu », puis tunnel s'il est configuré. Le tunnel garde la vérification normale d'iOS.
-- [ ] Aucune requête en HTTP, sauf le résumé d'essai des compilations Debug. Vérifier si l'exception ATS sur l'IP reste nécessaire avec un certificat auto-signé, et la réduire ou la retirer selon le résultat.
-- [ ] Tests : calcul de l'empreinte, bonne empreinte acceptée, mauvaise refusée sans envoi du jeton, repli vers le tunnel, migration de l'adresse.
-- [ ] `docs/ios.md` à jour (adresse, empreinte, ATS).
+- [x] `Connection.swift` : réseau local en `https://192.168.1.21:8443/api/mobile/summary`, pour l'app et l'extension. Empreinte en constante : `XhxT7vM86BQYjB49mba4+xA4b722EFtKrk+h/NYV7tc=`.
+- [x] Calcul de l'empreinte : SHA-256, en base64, de la clé publique P-256 au format DER SubjectPublicKeyInfo. `SecKeyCopyExternalRepresentation` rend le point X9.63 brut, pas ce format : passer par `P256.Signing.PublicKey(x963Representation:).derRepresentation`.
+- [x] Migrer l'ancienne adresse `http://…:8090` enregistrée dans l'App Group, sans faire ressaisir le jeton. Sans cela, `validate()` la refuse et l'app comme les widgets ne lisent plus rien.
+- [x] `SummaryClient.swift` : le délégué qui refuse les redirections vérifie aussi l'empreinte, pour l'adresse locale seulement. Autre clé : connexion annulée avant l'envoi de la requête et du jeton, message « serveur local non reconnu », puis tunnel s'il est configuré. Le tunnel garde la vérification normale d'iOS.
+- [x] Aucune requête en HTTP, sauf le résumé d'essai des compilations Debug. Vérifier si l'exception ATS sur l'IP reste nécessaire avec un certificat auto-signé, et la réduire ou la retirer selon le résultat.
+- [x] Tests : calcul de l'empreinte, bonne empreinte acceptée, mauvaise refusée sans envoi du jeton, repli vers le tunnel, migration de l'adresse.
+- [x] `docs/ios.md` à jour (adresse, empreinte, ATS).
 - [ ] Pousser, répondre, puis **attendre la fusion par la session principale avant de coder la 11.3** : les deux touchent la lecture du résumé. Ne pas installer.
 
 ### 2. Live Activity (11.3)
