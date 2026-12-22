@@ -64,8 +64,9 @@ var rules = []rule{
 }
 
 // Affectations nom=valeur ou nom: valeur dont le nom désigne un secret
-// (fichiers .env, YAML, lignes de commande, JSON aplati).
-var assignRe = regexp.MustCompile(`(?im)(?:^|[\s"'{,;&?]|--)(` + secretName + `)("?\s*[:=]\s*"?)([^\s"',;&]{3,})`)
+// (fichiers .env, YAML, lignes de commande, JSON aplati), y compris sur une
+// ligne ajoutée d'un diff (« +DB_PASS=… »).
+var assignRe = regexp.MustCompile(`(?im)(?:^\+?|[\s"'{,;&?]|--)(` + secretName + `)("?\s*[:=]\s*"?)([^\s"',;&]{3,})`)
 
 // String masque les secrets d'un texte.
 func String(s string) string {

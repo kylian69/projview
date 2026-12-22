@@ -67,6 +67,8 @@ type Reader struct {
 type Result struct {
 	Usages   []usagedata.Usage
 	Compacts []usagedata.Compact
+	// Status porte les derniers quotas lus dans une trace Codex.
+	Status *usagedata.Status
 	// Progress est le nombre d'octets avancés par cette lecture, Remaining
 	// ce qui restait à lire ensuite (lignes incomplètes comprises).
 	Progress, Remaining int64

@@ -1,0 +1,13 @@
+{
+  "session_id": "demo-01",
+  "turn_id": "tour-1",
+  "transcript_path": "/home/dev/.codex/exemple.jsonl",
+  "cwd": "/home/dev/p/sous",
+  "hook_event_name": "PermissionRequest",
+  "model": "gpt-test",
+  "permission_mode": "default",
+  "tool_name": "apply_patch",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Add File: essai.txt\n+bonjour\n*** End Patch"
+  }
+}

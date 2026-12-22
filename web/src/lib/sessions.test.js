@@ -5,8 +5,9 @@ import {
   oldestId,
   sortSessions,
   applySession,
-  splitSessions,
+  pinnedSessions,
   todoCount,
+  todoSessions,
   toolDuration,
   touchesTasks,
   upsertSession,
@@ -40,9 +41,7 @@ describe('sessions', () => {
       'old',
       'fin',
     ]);
-    const { open, closed } = splitSessions(list, now);
-    expect(open).toHaveLength(5);
-    expect(closed.map((x) => x.id)).toEqual(['fin']);
+    expect(todoSessions(list, now).map((x) => x.id)).toEqual(['wait']);
   });
 
   it('retire une session fermée depuis plus de 24 h une fois désépinglée', () => {
@@ -61,10 +60,7 @@ describe('sessions', () => {
       { ...s('c', 'idle'), pinned_at: '2026-12-11T10:00:00Z' },
       s('d', 'closed'),
     ];
-    const { pinned, open, closed } = splitSessions(list, now);
-    expect(pinned.map((x) => x.id)).toEqual(['c', 'b']);
-    expect(open.map((x) => x.id)).toEqual(['a']);
-    expect(closed.map((x) => x.id)).toEqual(['d']);
+    expect(pinnedSessions(list).map((x) => x.id)).toEqual(['c', 'b']);
   });
 
   it('compte les sessions à traiter', () => {

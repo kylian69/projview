@@ -80,6 +80,17 @@ h2 prompt "corriger le bug de pagination" 1
 	}
 }
 
+func TestHistoryPatchFiles(t *testing.T) {
+	s, _ := openTest(t)
+	in := map[string]any{"files": []any{"/p/a.go", "b.go"}, "patch_sha256": "aa"}
+	ingestMap(t, s, "codex-h", base, ev("PreToolUse", "tool_name", "apply_patch", "tool_input", in))
+	ingestMap(t, s, "codex-h", base.Add(time.Second), ev("PostToolUse", "tool_name", "apply_patch", "tool_input", in))
+	want := "codex-h file \"a.go\" 1\ncodex-h file \"b.go\" 1\n"
+	if got := historyRows(t, s); got != want {
+		t.Fatalf("obtenu :\n%s", got)
+	}
+}
+
 func TestFTSQuery(t *testing.T) {
 	for q, want := range map[string]string{
 		"deployer":            `"deployer"*`,

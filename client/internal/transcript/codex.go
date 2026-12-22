@@ -32,7 +32,49 @@ type codexLine struct {
 			Total  *codexCounts `json:"total_token_usage"`
 			Window int64        `json:"model_context_window"`
 		} `json:"info"`
+		Limits *codexLimits `json:"rate_limits"`
 	} `json:"payload"`
+}
+
+type codexWindow struct {
+	Used    float64 `json:"used_percent"`
+	Minutes int64   `json:"window_minutes"`
+	Resets  int64   `json:"resets_at"`
+}
+
+type codexLimits struct {
+	ID        string       `json:"limit_id"`
+	Primary   *codexWindow `json:"primary"`
+	Secondary *codexWindow `json:"secondary"`
+}
+
+// status traduit les quotas de Codex dans ceux de la barre d'état ; nil sans
+// fenêtre de 5 h ni de 7 jours, ou pour la limite d'un autre produit.
+func (l *codexLimits) status(session, cwd, ts string) *usagedata.Status {
+	if l == nil || (l.ID != "" && l.ID != "codex") {
+		return nil
+	}
+	st := &usagedata.Status{Event: usagedata.EventStatus, SessionID: session, Cwd: cwd, TS: ts}
+	for _, w := range []*codexWindow{l.Primary, l.Secondary} {
+		if w == nil {
+			continue
+		}
+		q := &usagedata.RateLimit{UsedPercentage: w.Used, ResetsAt: w.Resets}
+		switch w.Minutes {
+		case 300:
+			st.FiveHour = q
+		case 7 * 24 * 60:
+			st.SevenDay = q
+		}
+	}
+	if st.FiveHour == nil && st.SevenDay == nil {
+		return nil
+	}
+	data, _ := json.Marshal(st)
+	if _, err := usagedata.ParseStatus(data); err != nil {
+		return nil
+	}
+	return st
 }
 
 func (rd *Reader) parseCodex(raw []byte, fs *FileState, session, cwd string, res *Result) bool {
@@ -56,6 +98,11 @@ func (rd *Reader) parseCodex(raw []byte, fs *FileState, session, cwd string, res
 		}
 		last, total = p.Usage, p.Total
 	case "event_msg":
+		if p.Type == "token_count" {
+			if st := p.Limits.status(session, cwd, line.Timestamp); st != nil {
+				res.Status = st
+			}
+		}
 		if p.Type != "token_count" || p.Info == nil {
 			return true
 		}

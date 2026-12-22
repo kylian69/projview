@@ -87,6 +87,43 @@ export async function setPin(id, pinned, fetcher = fetch) {
 }
 
 /**
+ * Marque comme lue la notification vue (key) d'une conversation ; renvoie la
+ * notification actuelle, qui peut être plus récente et non lue.
+ * @param {string} sessionId
+ * @param {string} key
+ * @param {typeof fetch} [fetcher]
+ */
+export async function readNotification(sessionId, key, fetcher = fetch) {
+  const r = await api(
+    `/api/notifications/${encodeURIComponent(sessionId)}/read`,
+    {
+      method: 'PUT',
+      headers: { 'X-Projview': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key }),
+    },
+    fetcher,
+  );
+  return r.notification;
+}
+
+/**
+ * Marque comme lues les notifications créées jusqu'à until compris.
+ * @param {string} until
+ * @param {typeof fetch} [fetcher]
+ */
+export async function readNotifications(until, fetcher = fetch) {
+  return api(
+    '/api/notifications/read',
+    {
+      method: 'PUT',
+      headers: { 'X-Projview': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ until }),
+    },
+    fetcher,
+  );
+}
+
+/**
  * Répond à une demande d'autorisation (D36) ; même autorisation que
  * l'épingle (D29). Autoriser exige le PIN, refuser non (D40). Renvoie la
  * demande à jour.

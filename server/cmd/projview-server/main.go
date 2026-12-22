@@ -27,6 +27,7 @@ import (
 	"github.com/kylian69/projview/server/internal/alerts"
 	"github.com/kylian69/projview/server/internal/api"
 	"github.com/kylian69/projview/server/internal/config"
+	"github.com/kylian69/projview/server/internal/live"
 	"github.com/kylian69/projview/server/internal/mobiletls"
 	"github.com/kylian69/projview/server/internal/pin"
 	"github.com/kylian69/projview/server/internal/store"
@@ -102,6 +103,8 @@ func serve() error {
 		al.Push = &alerts.Pusher{Store: st, Sender: &webpush.Sender{VAPID: cfg.VAPID},
 			PublicURL: cfg.PublicURL, Location: cfg.Location, Log: log}
 	}
+	hub := live.NewHub()
+	al.OnNotification = func(n store.Notification) { hub.Publish("notification", n) }
 	go al.Run(ctx)
 	go al.RunDigest(ctx, cfg.DigestAt, cfg.Location)
 
@@ -109,9 +112,15 @@ func serve() error {
 	if err != nil {
 		return err
 	}
+	if n, err := st.Reprice(ctx, pricing.Cost); err != nil {
+		return fmt.Errorf("recalcul des coûts : %w", err)
+	} else if n > 0 {
+		log.Info("coûts recalculés", "messages", n)
+	}
 	if cfg.RetentionDays > 0 {
 		go purgeLoop(ctx, log, "événements", time.Duration(cfg.RetentionDays)*24*time.Hour, st.PurgeEvents)
 	}
+	go purgeLoop(ctx, log, "patchs non traités", time.Hour, st.PurgePatches)
 	go purgeLoop(ctx, log, "connexions de l'interface", api.CookieMaxAge, st.PurgeUISessions)
 	go purgeLoop(ctx, log, "envois push", 30*24*time.Hour, st.PurgePushDeliveries)
 	if cfg.HistoryRetentionDays > 0 {
@@ -120,7 +129,7 @@ func serve() error {
 
 	app := &api.Server{
 		Store: st, WriteToken: cfg.WriteToken, ReadToken: cfg.ReadToken, MobileToken: cfg.MobileToken,
-		Version: version, UI: ui.FS(), Log: log, Alerts: al,
+		Version: version, UI: ui.FS(), Log: log, Alerts: al, Hub: hub,
 		Pricing: pricing, ContextAlert: cfg.ContextAlert, PIN: cfg.PermissionPIN,
 	}
 	h := app.Handler()

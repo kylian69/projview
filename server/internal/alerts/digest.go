@@ -109,7 +109,7 @@ func DigestMessage(d store.Digest, publicURL string) string {
 	fmt.Fprintf(&b, "Coût : %s%s\n", dollars(d.Totals.CostUSD), versus(d.Totals.CostUSD, d.AvgCost, dollars))
 	sessions := fmt.Sprintf("%d Claude Code", d.Claude)
 	if d.Codex > 0 {
-		sessions += fmt.Sprintf(", %d Codex (sans coût)", d.Codex)
+		sessions += fmt.Sprintf(", %d Codex", d.Codex)
 	}
 	fmt.Fprintf(&b, "Sessions : %s · prompts : %d%s\n", sessions, d.Totals.Prompts,
 		versus(float64(d.Totals.Prompts), d.AvgPrompts, func(v float64) string { return fmt.Sprintf("%.0f", v) }))

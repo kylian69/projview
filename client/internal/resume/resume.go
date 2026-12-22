@@ -67,6 +67,9 @@ type Options struct {
 	Stderr io.Writer
 	Now    func() time.Time
 	Sleep  func(time.Duration)
+	// Stale, si elle est fournie, dit que cette attente n'a plus lieu d'être
+	// (le fil a repris, ou une limite plus récente a pris le relais).
+	Stale func() bool
 }
 
 // Run traite l'événement StopFailure lu sur stdin et renvoie le code de
@@ -148,6 +151,9 @@ func Run(stdin io.Reader, o Options) (code int) {
 
 	for {
 		now := o.Now()
+		if o.Stale != nil && o.Stale() {
+			return 0
+		}
 		if !now.Before(target) {
 			break
 		}

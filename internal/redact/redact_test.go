@@ -32,6 +32,7 @@ func TestStringMasque(t *testing.T) {
 		{"password=", "mysql --password=hunter2xyz -u root", "hunter2xyz", "--password="},
 		{"env file", "DB_HOST=localhost\nDB_PASSWORD=s3cr3t!\nAPI_KEY=zzz999", "s3cr3t!", "DB_HOST=localhost"},
 		{"env api key", "DB_PASSWORD=s3cr3t!\nAPI_KEY=zzz999", "zzz999", "API_KEY="},
+		{"ligne ajoutée d'un diff", "@@\n+DB_PASS=hunter2xyz", "hunter2xyz", "+DB_PASS="},
 		{"yaml", "client_secret: abcdef123", "abcdef123", "client_secret:"},
 		{"json aplati", `{"token":"abcdefgh"}`, "abcdefgh", `"token"`},
 		{"url avec identifiants", "postgres://app:motdepasse@db:5432/x", "motdepasse", "postgres://app:"},

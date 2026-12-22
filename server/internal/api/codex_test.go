@@ -140,6 +140,51 @@ func TestCodexMobile(t *testing.T) {
 		}
 		t.Logf("Codex reçoit %s", decision)
 	}
+	// Un patch : montré en entier dans la demande, jamais dans l'activité.
+	const src = "/home/dev/.codex/exemple.jsonl"
+	if data, err = os.ReadFile("../../../tests/fixtures/codex/permission_patch.json"); err != nil {
+		t.Fatal(err)
+	}
+	data = []byte(strings.Replace(string(data), src, trace, 1))
+	done := start("PROJVIEW_CODEX_TERMINAL=1")
+	var p map[string]any
+	waitUntil(t, func() bool {
+		_, resp := do(t, "GET", ts.URL+"/api/permissions", readTok, nil)
+		list, _ := resp["permissions"].([]any)
+		if len(list) == 0 {
+			return false
+		}
+		p = list[0].(map[string]any)
+		return true
+	})
+	var shown struct {
+		Files []string
+		Patch []string
+	}
+	if err := json.Unmarshal([]byte(p["tool_input"].(string)), &shown); err != nil || len(shown.Files) != 1 || shown.Files[0] != "essai.txt" ||
+		strings.Join(shown.Patch, "") != "*** Begin Patch\n*** Add File: essai.txt\n+bonjour\n*** End Patch" {
+		t.Fatalf("patch : %v %v", err, p)
+	}
+	if _, detail := do(t, "GET", ts.URL+"/api/sessions/codex-demo-01", readTok, nil); strings.Contains(fmt.Sprint(detail), "+bonjour") {
+		t.Fatal("contenu du patch dans l'activité")
+	}
+	if c, _ := uiDo(t, "PUT", ts.URL+"/api/permissions/"+p["id"].(string), []byte(`{"decision":"allow","pin":"`+testPIN+`"}`), nil); c != 200 {
+		t.Fatal(c)
+	}
+	if out := <-done; !strings.Contains(out, `"allow"`) {
+		t.Fatalf("sortie : %q", out)
+	}
+	// Une limite d'usage met la session en pause ; Codex n'envoie pas de Stop.
+	if data, err = os.ReadFile("../../../tests/fixtures/codex/limit.json"); err != nil {
+		t.Fatal(err)
+	}
+	if out := <-start("PROJVIEW_CODEX_TERMINAL=1"); out != "" {
+		t.Fatalf("limite : %q", out)
+	}
+	_, detail := do(t, "GET", ts.URL+"/api/sessions/codex-demo-01", readTok, nil)
+	if s := detail["session"].(map[string]any); s["state"] != "limited" || s["limited_until"] == nil {
+		t.Fatalf("limite : %v", s)
+	}
 	testCodexUsage(t, exe, home, ts.URL)
 	testCodexAlerts(t, exe)
 }

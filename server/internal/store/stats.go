@@ -21,7 +21,17 @@ type StatsFilter struct {
 	To        string
 	ProjectID int64 // 0 : tous ; -1 : sessions hors projet
 	Machine   string
+	Agent     string // vide : tous ; claude ou codex
 }
+
+// Agents sont les agents suivis, dans l'ordre d'affichage.
+var Agents = []string{AgentClaude, AgentCodex}
+
+// Agents d'une session (colonne sessions.agent).
+const (
+	AgentClaude = "claude"
+	AgentCodex  = "codex"
+)
 
 // StatsTotals sont les chiffres des tuiles.
 type StatsTotals struct {
@@ -71,6 +81,15 @@ type ModelStats struct {
 	Messages int64   `json:"messages"`
 }
 
+// AgentStats est la part d'un agent.
+type AgentStats struct {
+	Agent    string  `json:"agent"`
+	CostUSD  float64 `json:"cost_usd"`
+	Sessions int64   `json:"sessions"`
+	Messages int64   `json:"messages"`
+	Tokens   int64   `json:"tokens"`
+}
+
 // ToolStats compte les appels d'un outil.
 type ToolStats struct {
 	Tool     string `json:"tool"`
@@ -112,6 +131,7 @@ type Stats struct {
 	Heatmap      [7][24]int64   `json:"heatmap"` // lundi d'abord, messages par heure
 	Waits        []WaitStats    `json:"waits"`
 	Models       []ModelStats   `json:"models"`
+	Agents       []AgentStats   `json:"agents"`
 	SubagentCost float64        `json:"subagent_cost_usd"`
 	Tools        []ToolStats    `json:"tools"`
 	Highlights   Highlights     `json:"highlights"`
@@ -134,13 +154,19 @@ type statsRange struct {
 	bucketIdx map[string]int
 	projectID int64
 	machine   string
+	agent     string
 	loc       *time.Location
 }
 
-// sessionFilter restreint les sessions s au projet et à la machine du filtre
-// (paramètres : statsRange.args).
+// sessionFilter restreint les sessions s au projet, à la machine et à l'agent
+// du filtre (paramètres : filterArgs).
 const sessionFilter = `(? = 0 OR (? > 0 AND s.project_id = ?) OR (? < 0 AND s.project_id IS NULL))
-	AND (? = '' OR s.machine = ?)`
+	AND (? = '' OR s.machine = ?) AND (? = '' OR s.agent = ?)`
+
+// filterArgs ajoute à first les paramètres de sessionFilter.
+func filterArgs(first []any, project int64, machine, agent string) []any {
+	return append(first, project, project, project, project, machine, machine, agent, agent)
+}
 
 func (r *statsRange) bucketOf(t time.Time) int {
 	d := t.In(r.loc)
@@ -161,7 +187,7 @@ func weekStart(d time.Time) time.Time {
 }
 
 func (s *Store) newRange(from, to time.Time, f StatsFilter) *statsRange {
-	r := &statsRange{from: from, to: to, loc: s.loc, projectID: f.ProjectID, machine: f.Machine,
+	r := &statsRange{from: from, to: to, loc: s.loc, projectID: f.ProjectID, machine: f.Machine, agent: f.Agent,
 		fromDay: from.Format(time.DateOnly), toDay: to.Format(time.DateOnly), bucketIdx: map[string]int{}}
 	days := int(to.Sub(from).Hours()/24 + 0.5)
 	r.bucket = "day"
@@ -184,8 +210,7 @@ func (s *Store) newRange(from, to time.Time, f StatsFilter) *statsRange {
 }
 
 func (r *statsRange) args(first ...any) []any {
-	p := r.projectID
-	return append(first, p, p, p, p, r.machine, r.machine)
+	return filterArgs(first, r.projectID, r.machine, r.agent)
 }
 
 // Stats calcule les statistiques de la période et du filtre.
@@ -283,6 +308,7 @@ func median(v []float64) float64 {
 }
 
 func (s *Store) fillStats(ctx context.Context, r *statsRange, out *Stats) error {
+	out.Agents = []AgentStats{}
 	projects, err := s.statsProjects(ctx)
 	if err != nil {
 		return err
@@ -305,7 +331,7 @@ func (s *Store) fillStats(ctx context.Context, r *statsRange, out *Stats) error 
 
 	// Consommation : coût, tokens, modèles, sous-agents, heures de travail.
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT u.ts, u.session_id, COALESCE(s.project_id, 0), u.model, u.sidechain, u.cost_usd,
+		SELECT u.ts, u.session_id, s.agent, COALESCE(s.project_id, 0), u.model, u.sidechain, u.cost_usd,
 			u.input_tokens, u.output_tokens, u.cache_read_tokens, u.cache_write_tokens
 		FROM usage u JOIN sessions s ON s.id = u.session_id
 		WHERE u.ts >= ? AND u.ts < ? AND `+sessionFilter,
@@ -316,21 +342,29 @@ func (s *Store) fillStats(ctx context.Context, r *statsRange, out *Stats) error 
 	sessionsSeen := map[string]bool{}
 	projectSessions := map[int64]map[string]bool{}
 	models := map[string]*ModelStats{}
+	agents := map[string]*AgentStats{}
+	for _, a := range Agents {
+		agents[a] = &AgentStats{Agent: a}
+	}
 	for rows.Next() {
-		var ts, sid, model string
+		var ts, sid, agent, model string
 		var pid, side, in, outTok, cr, cw int64
 		var cost sql.NullFloat64
-		if err := rows.Scan(&ts, &sid, &pid, &model, &side, &cost, &in, &outTok, &cr, &cw); err != nil {
+		if err := rows.Scan(&ts, &sid, &agent, &pid, &model, &side, &cost, &in, &outTok, &cr, &cw); err != nil {
 			_ = rows.Close()
 			return err
 		}
 		p := project(pid)
 		at := parseTime(ts)
 		t.Messages++
+		ag := agents[agent]
+		ag.Messages++
+		ag.Tokens += in + outTok + cr + cw
 		t.TokensIn, t.TokensOut, t.CacheRead, t.CacheWrite = t.TokensIn+in, t.TokensOut+outTok, t.CacheRead+cr, t.CacheWrite+cw
 		if !sessionsSeen[sid] {
 			sessionsSeen[sid] = true
 			t.Sessions++
+			ag.Sessions++
 			if projectSessions[pid] == nil {
 				projectSessions[pid] = map[string]bool{}
 			}
@@ -353,6 +387,7 @@ func (s *Store) fillStats(ctx context.Context, r *statsRange, out *Stats) error 
 			t.CostUSD += cost.Float64
 			p.CostUSD += cost.Float64
 			m.CostUSD += cost.Float64
+			ag.CostUSD += cost.Float64
 			if side != 0 {
 				out.SubagentCost += cost.Float64
 			}
@@ -373,6 +408,11 @@ func (s *Store) fillStats(ctx context.Context, r *statsRange, out *Stats) error 
 	}
 	if in := t.TokensIn + t.CacheRead + t.CacheWrite; in > 0 {
 		t.CacheRate = float64(t.CacheRead) / float64(in)
+	}
+	for _, a := range Agents {
+		if agents[a].Messages > 0 {
+			out.Agents = append(out.Agents, *agents[a])
+		}
 	}
 	for _, m := range models {
 		out.Models = append(out.Models, *m)

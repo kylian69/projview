@@ -6,10 +6,13 @@
   import StateBadge from './StateBadge.svelte';
   import ContextGauge from './ContextGauge.svelte';
   import { effectiveState, modelName, placeName, reasonLabel, timeAgo } from '../lib/format.js';
+  import { live } from '../lib/live.svelte.js';
+  import { isUnread } from '../lib/notifications.js';
   import { sessionHref } from '../lib/router.js';
 
   /** @type {{ session: any, now: number }} */
   let { session, now } = $props();
+  const unread = $derived(isUnread(live.notifications[session.id]));
   const state = $derived(effectiveState(session, now));
   const task = $derived(session.current_task || session.title || session.last_prompt);
   // Branche d'un worktree, sinon nom du dossier (phase 10, F5).
@@ -22,6 +25,7 @@
   <a
     class="card session tone-{state}"
     class:pinned={!!session.pinned_at}
+    class:unread
     href={sessionHref(session.id)}
   >
     <div class="top">
@@ -29,6 +33,7 @@
       <span class="muted small">{timeAgo(session.last_event_at, now)}</span>
     </div>
     <div class="title">
+      {#if unread}<span class="unread-dot" role="img" aria-label="Non lue"></span>{/if}
       <strong>{name}</strong>
       {#if isCodex(session.id)}<span class="small mono">Codex</span>{/if}
       <span class="muted small">
@@ -79,6 +84,9 @@
   .session.tone-waiting {
     border-color: var(--waiting-strong);
     border-width: 2px;
+  }
+  .session.unread {
+    box-shadow: inset 3px 0 0 var(--link);
   }
   .pause-slot {
     margin-top: 0.35rem;

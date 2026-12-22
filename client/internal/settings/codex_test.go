@@ -37,6 +37,9 @@ func TestCodexMerge(t *testing.T) {
 	if !cfg.Hooks["SessionStart"][0].Hooks[0].Async || cfg.Hooks["SessionEnd"][0].Hooks[0].Async {
 		t.Fatal("mode des hooks")
 	}
+	if h := cfg.Hooks["PostModelRequest"][0].Hooks[0]; !h.Async || h.Timeout != ResumeTimeout {
+		t.Fatal(h)
+	}
 	off, err := MergeCodex(got, exe, true, false)
 	if err != nil || strings.Contains(string(off), "--permissions") {
 		t.Fatal("désactivation")

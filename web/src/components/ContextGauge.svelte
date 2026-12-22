@@ -34,7 +34,8 @@
         {#if large}<span class="muted">· {info.label}</span>{/if}
       </span>
       {#if codex}<span class="cost" title="Consommation cumulée">
-          {formatTokens(tokenTotal(session))} tokens
+          {formatTokens(tokenTotal(session))} tokens{#if hasCost}
+            · <span title="Équivalent au tarif API">{formatCost(session.cost_usd)}</span>{/if}
         </span>{:else if hasCost}<span class="cost" title="Équivalent au tarif API">
           {formatCost(session.cost_usd)}
         </span>{/if}

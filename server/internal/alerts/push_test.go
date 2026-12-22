@@ -165,3 +165,33 @@ func TestBuildPayloadNoSecrets(t *testing.T) {
 		t.Fatalf("Claude : %+v", p.Notification)
 	}
 }
+
+// Un épisode envoyé à deux appareils et à Discord ne fait qu'une notification ;
+// rien n'est gardé si aucun canal ne l'a reçu.
+func TestNotificationRecorded(t *testing.T) {
+	a, st, fp, base := setupPush(t)
+	discord := &fakeDiscord{}
+	srv := httptest.NewServer(discord)
+	t.Cleanup(srv.Close)
+	ctx := context.Background()
+	b := &Alerter{Store: st, Webhook: srv.URL, Push: a.Push, Reasons: a.Reasons, Log: a.Log, Client: srv.Client()}
+	var got []store.Notification
+	b.OnNotification = func(n store.Notification) { got = append(got, n) }
+	b.init()
+
+	r := ingest(t, st, "PermissionRequest", time.Now(), map[string]any{"tool_name": "Bash"})
+	turn := job{sessionID: r.Session.ID, pushOnly: store.PushTurn, stateAt: "t"}
+	b.handle(ctx, turn)
+	if len(got) != 0 {
+		t.Fatalf("notification sans destinataire : %+v", got)
+	}
+	device(t, st, base, "iphone", nil)
+	device(t, st, base, "pc", nil)
+	b.handle(ctx, job{sessionID: r.Session.ID, waitingSince: r.Session.WaitingSince})
+	if fp.count("/iphone") != 1 || fp.count("/pc") != 1 || discord.count() != 1 {
+		t.Fatal("canaux", fp.count("/iphone"), fp.count("/pc"), discord.count())
+	}
+	if len(got) != 1 || got[0].Kind != store.PushPermission || got[0].ReadAt != "" {
+		t.Fatalf("%+v", got)
+	}
+}

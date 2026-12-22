@@ -15,7 +15,7 @@ type Digest struct {
 	AvgSessions float64
 	AvgPrompts  float64
 	Claude      int64          // sessions Claude Code actives dans la journée
-	Codex       int64          // sessions Codex actives dans la journée (sans coût)
+	Codex       int64          // sessions Codex actives dans la journée
 	Limits      int64          // limites d'usage atteintes
 	Open        int            // attentes encore ouvertes au moment du calcul
 	Projects    []ProjectStats // projets de la journée, les plus chers d'abord
@@ -58,7 +58,7 @@ func (s *Store) BuildDigest(ctx context.Context, day string, now time.Time) (Dig
 
 	end := start.AddDate(0, 0, 1)
 	if err := s.db.QueryRowContext(ctx, `SELECT
-		COALESCE(SUM(id NOT LIKE 'codex-%'), 0), COALESCE(SUM(id LIKE 'codex-%'), 0) FROM sessions
+		COALESCE(SUM(agent = 'claude'), 0), COALESCE(SUM(agent = 'codex'), 0) FROM sessions
 		WHERE last_event_at >= ? AND started_at < ?`,
 		fmtTime(start), fmtTime(end)).Scan(&d.Claude, &d.Codex); err != nil {
 		return d, err

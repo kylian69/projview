@@ -88,7 +88,7 @@ func TestDigestMessage(t *testing.T) {
 		Projects: []store.ProjectStats{{Name: "projview", CostUSD: 9.1, Sessions: 3, Commits: 4}},
 		Progress: []store.Project{{Name: "projview", Checked: 42, Total: 60}}}
 	msg := DigestMessage(d, "https://pv.example/")
-	for _, want := range []string{"mercredi 16 décembre", "12,50 $", "+25 %", "Sessions : 5 Claude Code, 2 Codex (sans coût)", "3 h 20",
+	for _, want := range []string{"mercredi 16 décembre", "12,50 $", "+25 %", "Sessions : 5 Claude Code, 2 Codex", "3 h 20",
 		"Limites d'usage atteintes : 1", "Attentes encore ouvertes : 3", "`projview` : 9,10 $, 3 session(s), 4 commit(s)",
 		"42/60 (70 %)", "https://pv.example/#/stats"} {
 		if !strings.Contains(msg, want) {

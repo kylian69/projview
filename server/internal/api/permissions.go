@@ -268,7 +268,7 @@ func (s *Server) closePermissionsAfter(ctx context.Context, sessionID, typ strin
 	var closed []store.Permission
 	var err error
 	if store.IsCodexSession(sessionID) && (typ == "PostToolUse" || typ == "PostToolUseFailure") {
-		closed, err = s.Store.ClosePermissionsFor(ctx, sessionID, store.PermissionInput(ev), s.Now())
+		closed, err = s.Store.ClosePermissionsFor(ctx, sessionID, ev, s.Now())
 	} else {
 		closed, err = s.Store.ClosePermissions(ctx, sessionID, s.Now())
 	}

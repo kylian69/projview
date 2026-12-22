@@ -17,21 +17,25 @@ import { parseHash, statsHref } from './router.js';
 
 describe('filtres', () => {
   it('lit l’adresse et refuse les valeurs invalides', () => {
-    expect(parseFilters('')).toEqual({ period: '30j', project: '', machine: '' });
+    expect(parseFilters('')).toEqual({ period: '30j', project: '', machine: '', agent: '' });
     expect(parseFilters('periode=7j&projet=3&machine=vm')).toEqual({
       period: '7j',
       project: '3',
       machine: 'vm',
+      agent: '',
     });
     expect(parseFilters('periode=2j&projet=-1')).toEqual({
       period: '30j',
       project: '',
       machine: '',
+      agent: '',
     });
+    expect(parseFilters('agent=codex').agent).toBe('codex');
+    expect(parseFilters('agent=autre').agent).toBe('');
     expect(parseFilters('projet=none').project).toBe('none');
   });
   it('fait l’aller-retour par le routeur', () => {
-    const f = { period: '90j', project: '4', machine: 'mac de K' };
+    const f = { period: '90j', project: '4', machine: 'mac de K', agent: 'codex' };
     const r = parseHash(statsHref(filterParams(f)));
     expect(r.page).toBe('stats');
     expect(parseFilters(/** @type {any} */ (r).query)).toEqual(f);
@@ -44,8 +48,8 @@ describe('filtres', () => {
     expect(statsQuery({ period: '7j', project: '', machine: '' }, now)).toBe(
       'from=2026-12-09&to=2026-12-15',
     );
-    expect(statsQuery({ period: '30j', project: '3', machine: 'vm' }, now)).toBe(
-      'from=2026-11-16&to=2026-12-15&project=3&machine=vm',
+    expect(statsQuery({ period: '30j', project: '3', machine: 'vm', agent: 'codex' }, now)).toBe(
+      'from=2026-11-16&to=2026-12-15&project=3&machine=vm&agent=codex',
     );
     expect(statsQuery({ period: 'tout', project: '', machine: '' }, now)).toBe('');
   });

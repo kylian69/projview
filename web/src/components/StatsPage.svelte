@@ -1,6 +1,8 @@
 <script>
+  import AgentFilter from './AgentFilter.svelte';
   import Heatmap from './Heatmap.svelte';
   import StackedBars from './StackedBars.svelte';
+  import { agentLabel } from '../lib/agents.js';
   import { api, AuthError } from '../lib/api.js';
   import { modelName } from '../lib/format.js';
   import { live } from '../lib/live.svelte.js';
@@ -53,7 +55,7 @@
     load(statsQuery(filters, new Date()));
   });
 
-  /** @param {Partial<{ period: string, project: string, machine: string }>} change */
+  /** @param {Partial<{ period: string, project: string, machine: string, agent: string }>} change */
   function go(change) {
     location.hash = statsHref(filterParams({ ...filters, ...change }));
   }
@@ -98,6 +100,7 @@
       </button>
     {/each}
   </div>
+  <AgentFilter value={filters.agent ?? ''} onchange={(agent) => go({ agent })} />
   <label class="small">
     <span class="sr">Projet</span>
     <select value={filters.project} onchange={(e) => go({ project: e.currentTarget.value })}>
@@ -158,14 +161,14 @@
       {@render tile('Sessions', String(t.sessions), t.sessions, prev?.sessions, '')}
       {@render tile('Prompts', String(t.prompts), t.prompts, prev?.prompts, '')}
       {@render tile(
-        'Travail de Claude',
+        "Travail de l'agent",
         formatDuration(t.working_seconds),
         t.working_seconds,
         prev?.working_seconds,
         '',
       )}
       {@render tile(
-        "Claude t'a attendu",
+        "L'agent t'a attendu",
         formatDuration(t.waiting_seconds),
         t.waiting_seconds,
         prev?.waiting_seconds,
@@ -244,7 +247,7 @@
 
     <section class="card">
       <h3>Quand tu travailles</h3>
-      <p class="small muted sub">Messages de Claude par jour de la semaine et par heure.</p>
+      <p class="small muted sub">Messages des agents par jour de la semaine et par heure.</p>
       <Heatmap heatmap={st.heatmap} />
     </section>
 
@@ -280,7 +283,21 @@
     </section>
 
     <section class="card">
-      <h3>Modèles et sous-agents</h3>
+      <h3>Agents, modèles et sous-agents</h3>
+      {#if st.agents.length > 1}
+        <ul class="meters small">
+          {#each st.agents as a (a.agent)}
+            <li>
+              <span class="name">{agentLabel(a.agent)}</span>
+              <span class="bar"><span style:width="{share(a.cost_usd, t.cost_usd)}%"></span></span>
+              <span class="num">
+                {formatCost(a.cost_usd)} · {count(a.sessions, 'session', 'sessions')} ·
+                {formatTokens(a.tokens)}
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
       {#if st.models.length}
         <ul class="meters small">
           {#each st.models as m (m.model)}

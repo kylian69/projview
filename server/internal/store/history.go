@@ -81,6 +81,15 @@ func historyItems(typ string, ev map[string]any, cwd string) []histItem {
 			}
 		}
 	}
+	if typ == "PreToolUse" && hookdata.Str(ev, "tool_name") == "apply_patch" {
+		// Codex : liste des fichiers du patch, préparée par le client.
+		files, _ := hookdata.Obj(ev, "tool_input")["files"].([]any)
+		for _, f := range files {
+			if p, _ := f.(string); p != "" {
+				add(HistFile, clean(relPath(p, cwd), maxHistText))
+			}
+		}
+	}
 	changes, _ := taskChanges(typ, ev)
 	for _, c := range changes {
 		add(HistTask, clean(c.title, maxHistText))
@@ -188,6 +197,7 @@ type HistoryFilter struct {
 	From, To  string
 	Before    string
 	Limit     int
+	Agent     string // vide : tous ; claude ou codex
 }
 
 // HistoryMatch est un extrait trouvé. Les passages trouvés sont entre les
@@ -208,6 +218,7 @@ const (
 // HistorySession est une session du journal ou des résultats.
 type HistorySession struct {
 	ID             string         `json:"id"`
+	Agent          string         `json:"agent"`
 	Title          string         `json:"title"`
 	ProjectID      *int64         `json:"project_id"`
 	ProjectName    string         `json:"project_name"`
@@ -277,7 +288,7 @@ func (s *Store) historyBounds(f HistoryFilter) (string, string, error) {
 	return from, to, nil
 }
 
-const historySessionColumns = `s.id, COALESCE(NULLIF(s.title, ''), s.last_prompt), s.project_id,
+const historySessionColumns = `s.id, s.agent, COALESCE(NULLIF(s.title, ''), s.last_prompt), s.project_id,
 	COALESCE((SELECT p.name FROM projects p WHERE p.id = s.project_id), ''), s.machine, s.started_at,
 	s.last_event_at, s.cost_usd, s.imported,
 	COALESCE((SELECT SUM(n) FROM daily_counts d WHERE d.session_id = s.id AND d.kind = 'prompt'), 0),
@@ -286,7 +297,7 @@ const historySessionColumns = `s.id, COALESCE(NULLIF(s.title, ''), s.last_prompt
 func scanHistorySession(r scanner) (HistorySession, error) {
 	var h HistorySession
 	var pid sql.NullInt64
-	err := r.Scan(&h.ID, &h.Title, &pid, &h.ProjectName, &h.Machine, &h.StartedAt, &h.LastEventAt,
+	err := r.Scan(&h.ID, &h.Agent, &h.Title, &pid, &h.ProjectName, &h.Machine, &h.StartedAt, &h.LastEventAt,
 		&h.CostUSD, &h.Imported, &h.Prompts, &h.WorkingSeconds)
 	if pid.Valid {
 		h.ProjectID = &pid.Int64
@@ -325,7 +336,7 @@ func (s *Store) journal(ctx context.Context, f HistoryFilter, from, to string) (
 		  AND (s.last_event_at < ? OR (s.last_event_at = ? AND s.id < ?))
 		  AND `+sessionFilter+`
 		ORDER BY s.last_event_at DESC, s.id DESC LIMIT ?`,
-		from, to, beforeAt, beforeAt, beforeID, f.ProjectID, f.ProjectID, f.ProjectID, f.ProjectID, f.Machine, f.Machine, f.Limit+1)
+		append(filterArgs([]any{from, to, beforeAt, beforeAt, beforeID}, f.ProjectID, f.Machine, f.Agent), f.Limit+1)...)
 	if err != nil {
 		return page, err
 	}
@@ -365,7 +376,7 @@ func (s *Store) search(ctx context.Context, f HistoryFilter, match, from, to str
 		JOIN sessions s ON s.id = h.session_id
 		WHERE history_fts MATCH ? AND h.ts >= ? AND h.ts < ? AND `+sessionFilter+`
 		ORDER BY h.ts DESC LIMIT ?`,
-		match, from, to, f.ProjectID, f.ProjectID, f.ProjectID, f.ProjectID, f.Machine, f.Machine, maxSearchRows)
+		append(filterArgs([]any{match, from, to}, f.ProjectID, f.Machine, f.Agent), maxSearchRows)...)
 	if err != nil {
 		if strings.Contains(err.Error(), "fts5") {
 			return page, nil // recherche que FTS5 refuse malgré la neutralisation

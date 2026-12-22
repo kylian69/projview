@@ -131,6 +131,7 @@ func runCodexHook(args []string) {
 	o := options(config.Load())
 	o.Snapshots = &hook.Snapshots{Dir: filepath.Join(cacheDir(), "snapshots")}
 	o.Transcripts = &transcript.Reader{Dir: filepath.Join(cacheDir(), "codex"), Codex: true, MaxRecords: 150}
+	o.ResumeDir = filepath.Join(cacheDir(), "resume")
 	codex.Run(os.Stdin, os.Stdout, o, len(args) == 1 && args[0] == "--permissions")
 }
 

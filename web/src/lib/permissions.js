@@ -62,6 +62,34 @@ export function requestText(p) {
 }
 
 /**
+ * Patch de Codex à relire, ou null : fichiers touchés et lignes, avec leur
+ * nature pour la couleur.
+ * @param {any} p
+ * @returns {{ files: string[], lines: { text: string, kind: '' | 'add' | 'del' | 'head' }[] } | null}
+ */
+export function requestPatch(p) {
+  let input;
+  try {
+    input = JSON.parse(p.tool_input || '{}');
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(input?.patch)) return null;
+  const lines = input.patch
+    .join('')
+    .split('\n')
+    .map((/** @type {string} */ text) => ({ text, kind: lineKind(text) }));
+  return { files: Array.isArray(input.files) ? input.files : [], lines };
+}
+
+/** @param {string} line @returns {'' | 'add' | 'del' | 'head'} */
+function lineKind(line) {
+  if (line.startsWith('+')) return 'add';
+  if (line.startsWith('-')) return 'del';
+  return line.startsWith('*** ') || line.startsWith('@@') ? 'head' : '';
+}
+
+/**
  * Le texte saisi est-il un PIN complet (6 chiffres, D40) ?
  * @param {string} pin
  */

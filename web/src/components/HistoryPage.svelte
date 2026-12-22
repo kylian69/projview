@@ -1,5 +1,6 @@
 <script>
   import { onMount, untrack } from 'svelte';
+  import AgentFilter from './AgentFilter.svelte';
   import { api, AuthError } from '../lib/api.js';
   import {
     groupByDay,
@@ -109,6 +110,13 @@
 </form>
 
 <div class="filters">
+  <AgentFilter
+    value={f.agent ?? ''}
+    onchange={(a) => {
+      f.agent = a;
+      apply();
+    }}
+  />
   <div class="chips" role="group" aria-label="Types">
     {#each KINDS as k (k.key)}
       <button
@@ -174,7 +182,7 @@
         <article class="card session">
           <a class="title" href={sessionHref(s.id)}>{s.title || 'Session sans titre'}</a>
           <p class="meta small muted">
-            {hm(s.at)} · {s.project_name || 'hors projet'} · {s.machine}{s.cost_usd
+            {hm(s.at)} · {s.agent === 'codex' ? 'Codex · ' : ''}{s.project_name || 'hors projet'} · {s.machine}{s.cost_usd
               ? ` · ${formatCost(s.cost_usd)}`
               : ''}{s.prompts
               ? ` · ${s.prompts} prompt${s.prompts > 1 ? 's' : ''}`

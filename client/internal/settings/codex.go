@@ -10,7 +10,7 @@ import (
 	"github.com/kylian69/projview/client/internal/permission"
 )
 
-var codexEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Stop", "Interrupt", "SessionEnd", "PreCompact", "PostCompact", "SubagentStart", "SubagentStop"}
+var codexEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Stop", "Interrupt", "SessionEnd", "PreCompact", "PostCompact", "SubagentStart", "SubagentStop", "PostModelRequest"}
 var codexPath = regexp.MustCompile("^[a-zA-Z0-9_./ +@:-]+$")
 var ownedCodex = regexp.MustCompile("^\"[a-zA-Z0-9_./ +@:-]+\" codex-hook( --permissions)?$")
 
@@ -78,6 +78,9 @@ func MergeCodex(original []byte, exe string, install, remote bool) ([]byte, erro
 					delete(handler, "async")
 					handler["timeout"] = permission.HookTimeout
 				}
+			case "PostModelRequest":
+				// Attend la levée d'une limite si PROJVIEW_CODEX_AUTORESUME=1.
+				handler["timeout"] = ResumeTimeout
 			case "Interrupt":
 				handler["timeout"] = 3
 			case "SessionEnd":

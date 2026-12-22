@@ -9,10 +9,12 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/kylian69/projview/internal/hookdata"
 )
 
 // MaxToolInput borne l'entrée d'outil gardée pour l'affichage.
-const MaxToolInput = 8 << 10
+const MaxToolInput = hookdata.MaxToolInput
 
 // PermissionInput rend l'entrée d'outil d'un événement telle qu'elle est
 // gardée avec une demande d'autorisation : la même forme sert à reconnaître
@@ -23,6 +25,34 @@ func PermissionInput(ev map[string]any) string {
 		input = append(input[:MaxToolInput:MaxToolInput], []byte("…")...)
 	}
 	return string(input)
+}
+
+// permissionKey reconnaît la demande que concerne un événement Codex : la
+// commande telle quelle, ou l'empreinte d'un patch (la demande contient en
+// plus son contenu). À comparer à permissionKeySQL.
+func permissionKey(ev map[string]any) string {
+	if sum := hookdata.Str(hookdata.Obj(ev, "tool_input"), "patch_sha256"); sum != "" {
+		return sum
+	}
+	return PermissionInput(ev)
+}
+
+const permissionKeySQL = `(CASE WHEN json_valid(tool_input)
+	THEN COALESCE(json_extract(tool_input, '$.patch_sha256'), tool_input) ELSE tool_input END)`
+
+// dropPatch efface le contenu d'un patch dès que sa demande est close : il ne
+// sert qu'à décider. Les fichiers et l'empreinte restent.
+const dropPatch = `tool_input = CASE WHEN json_valid(tool_input) AND json_type(tool_input, '$.patch') IS NOT NULL
+	THEN json_remove(tool_input, '$.patch') ELSE tool_input END`
+
+// PurgePatches efface le patch des demandes abandonnées, expirées avant before.
+func (s *Store) PurgePatches(ctx context.Context, before time.Time) (int64, error) {
+	r, err := s.db.ExecContext(ctx, "UPDATE permission_requests SET "+dropPatch+
+		" WHERE expires_at < ? AND json_valid(tool_input) AND json_type(tool_input, '$.patch') IS NOT NULL", fmtTime(before))
+	if err != nil {
+		return 0, err
+	}
+	return r.RowsAffected()
 }
 
 // IsCodexSession dit si l'identifiant est celui d'une session Codex (D41).
@@ -157,7 +187,7 @@ func closeWhere(ctx context.Context, q querier, where, status string, now time.T
 	for i := range list {
 		list[i].Status, list[i].AnsweredAt, list[i].AnsweredVia = status, fmtTime(now), via
 		if _, err := q.ExecContext(ctx,
-			"UPDATE permission_requests SET status = ?, answered_at = ?, answered_via = ? WHERE id = ? AND status = ?",
+			"UPDATE permission_requests SET status = ?, answered_at = ?, answered_via = ?, "+dropPatch+" WHERE id = ? AND status = ?",
 			status, list[i].AnsweredAt, via, list[i].ID, PermPending); err != nil {
 			return nil, err
 		}
@@ -195,7 +225,7 @@ func (s *Store) AnswerPermission(ctx context.Context, id, status, via string, no
 		return p, ErrConflict
 	}
 	r, err := s.db.ExecContext(ctx,
-		"UPDATE permission_requests SET status = ?, answered_at = ?, answered_via = ? WHERE id = ? AND status = ?",
+		"UPDATE permission_requests SET status = ?, answered_at = ?, answered_via = ?, "+dropPatch+" WHERE id = ? AND status = ?",
 		status, fmtTime(now), via, id, PermPending)
 	if err != nil {
 		return p, err
@@ -216,9 +246,9 @@ func (s *Store) ClosePermissions(ctx context.Context, sessionID string, now time
 // ClosePermissionsFor clôt les demandes en attente d'une session Codex pour
 // une commande donnée : Codex exécute d'autres commandes pendant l'attente,
 // seule l'exécution de celle-ci montre que la réponse a été donnée ailleurs.
-func (s *Store) ClosePermissionsFor(ctx context.Context, sessionID, toolInput string, now time.Time) ([]Permission, error) {
-	return closeWhere(ctx, s.db, "session_id = ? AND status = ? AND tool_input = ?",
-		PermAnsweredElsewhere, now, "", sessionID, PermPending, toolInput)
+func (s *Store) ClosePermissionsFor(ctx context.Context, sessionID string, ev map[string]any, now time.Time) ([]Permission, error) {
+	return closeWhere(ctx, s.db, "session_id = ? AND status = ? AND "+permissionKeySQL+" = ?",
+		PermAnsweredElsewhere, now, "", sessionID, PermPending, permissionKey(ev))
 }
 
 // permissionHeld dit si un événement d'outil Codex concerne une autre commande
@@ -235,8 +265,8 @@ func permissionHeld(ctx context.Context, q querier, sessionID, typ string, ev ma
 	}
 	var n int
 	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM permission_requests
-		WHERE session_id = ? AND status = ? AND expires_at > ? AND tool_input != ?`,
-		sessionID, PermPending, fmtTime(now), PermissionInput(ev)).Scan(&n)
+		WHERE session_id = ? AND status = ? AND expires_at > ? AND `+permissionKeySQL+` != ?`,
+		sessionID, PermPending, fmtTime(now), permissionKey(ev)).Scan(&n)
 	return n > 0, err
 }
 

@@ -3,19 +3,24 @@ package api
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/kylian69/projview/server/internal/store"
 )
 
-// getHistory : GET /api/history?q=&kind=&project=&machine=&from=&to=&before=
+// getHistory : GET /api/history?q=&kind=&project=&machine=&agent=&from=&to=&before=
 // (phase 8, D39). Sans q : le journal des sessions ; avec q : les sessions
 // trouvées et leurs extraits. kind : types séparés par des virgules.
 func (s *Server) getHistory(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f := store.HistoryFilter{Query: q.Get("q"), Machine: q.Get("machine"), From: q.Get("from"),
-		To: q.Get("to"), Before: q.Get("before")}
+		To: q.Get("to"), Before: q.Get("before"), Agent: q.Get("agent")}
+	if f.Agent != "" && !slices.Contains(store.Agents, f.Agent) {
+		writeError(w, http.StatusBadRequest, "agent inconnu")
+		return
+	}
 	if len(f.Query) > 200 || len(f.Machine) > 128 || len(f.Before) > 300 {
 		writeError(w, http.StatusBadRequest, "paramètre trop long")
 		return

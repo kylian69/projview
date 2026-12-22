@@ -1,5 +1,6 @@
 // Page Statistiques (phase 7) : filtres, formats et préparation des graphiques
 // (fonctions pures, testées).
+import { parseAgent } from './agents.js';
 
 /** Périodes proposées ; days absent : depuis la première donnée. */
 export const PERIODS = /** @type {const} */ ([
@@ -37,7 +38,7 @@ function isoDay(d) {
 /**
  * Filtres lus dans l'adresse (#/stats?periode=30j&projet=3&machine=vm).
  * @param {string} query
- * @returns {{ period: string, project: string, machine: string }}
+ * @returns {{ period: string, project: string, machine: string, agent?: string }}
  */
 export function parseFilters(query) {
   const q = new URLSearchParams(query ?? '');
@@ -47,24 +48,26 @@ export function parseFilters(query) {
     period: PERIODS.some((p) => p.key === period) ? period : DEFAULT_PERIOD,
     project: /^([1-9][0-9]{0,15}|none)$/.test(project) ? project : '',
     machine: (q.get('machine') ?? '').slice(0, 128),
+    agent: parseAgent(q.get('agent')),
   };
 }
 
 /**
  * Paramètres de l'adresse pour des filtres (les valeurs par défaut sont omises).
- * @param {{ period: string, project: string, machine: string }} f
+ * @param {{ period: string, project: string, machine: string, agent?: string }} f
  */
 export function filterParams(f) {
   return {
     periode: f.period === DEFAULT_PERIOD ? '' : f.period,
     projet: f.project,
     machine: f.machine,
+    agent: f.agent ?? '',
   };
 }
 
 /**
  * Requête de l'API pour des filtres, jours comptés jusqu'à aujourd'hui compris.
- * @param {{ period: string, project: string, machine: string }} f
+ * @param {{ period: string, project: string, machine: string, agent?: string }} f
  * @param {Date} now
  */
 export function statsQuery(f, now) {
@@ -77,6 +80,7 @@ export function statsQuery(f, now) {
   }
   if (f.project) q.set('project', f.project);
   if (f.machine) q.set('machine', f.machine);
+  if (f.agent) q.set('agent', f.agent);
   return q.toString();
 }
 

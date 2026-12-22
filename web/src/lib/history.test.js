@@ -10,17 +10,30 @@ import { parseHash } from './router.js';
 
 describe('filtres de l’historique', () => {
   it('lit l’adresse et refuse les valeurs invalides', () => {
-    expect(parseHistoryFilters('')).toEqual({ q: '', kinds: [], project: '', period: '' });
+    expect(parseHistoryFilters('')).toEqual({
+      q: '',
+      kinds: [],
+      project: '',
+      period: '',
+      agent: '',
+    });
     expect(parseHistoryFilters('q=d%C3%A9ployer&type=file,prompt,x&projet=3&periode=30j')).toEqual({
       q: 'déployer',
       kinds: ['prompt', 'file'],
       project: '3',
       period: '30j',
+      agent: '',
     });
     expect(parseHistoryFilters('projet=abc&periode=2j')).toMatchObject({ project: '', period: '' });
   });
   it('fait l’aller-retour par le routeur', () => {
-    const f = { q: 'git push & co', kinds: ['command'], project: 'none', period: '7j' };
+    const f = {
+      q: 'git push & co',
+      kinds: ['command'],
+      project: 'none',
+      period: '7j',
+      agent: 'claude',
+    };
     const r = parseHash(historyHref(f));
     expect(r.page).toBe('history');
     expect(parseHistoryFilters(/** @type {any} */ (r).query)).toEqual(f);
@@ -33,8 +46,12 @@ describe('filtres de l’historique', () => {
       'q=stats.js',
     );
     expect(
-      historyQuery({ q: '', kinds: ['prompt', 'file'], project: '3', period: '7j' }, now, 'c|1'),
-    ).toBe('kind=prompt%2Cfile&project=3&from=2026-12-10&before=c%7C1');
+      historyQuery(
+        { q: '', kinds: ['prompt', 'file'], project: '3', period: '7j', agent: 'codex' },
+        now,
+        'c|1',
+      ),
+    ).toBe('kind=prompt%2Cfile&project=3&agent=codex&from=2026-12-10&before=c%7C1');
   });
 });
 
