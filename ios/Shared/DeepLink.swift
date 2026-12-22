@@ -53,3 +53,30 @@ enum DeepLink: Equatable {
         return c?.url
     }
 }
+
+/// Lien vers la conversation d'origine, dans l'app Claude ou ChatGPT (D49).
+/// Mêmes règles que `web/src/lib/external.js`.
+struct ExternalLink: Equatable {
+    let url: URL
+    /// « Claude » ou « ChatGPT ».
+    let app: String
+
+    /// `nil` si l'identifiant n'a pas exactement la forme attendue (terminal
+    /// sans Remote Control, valeur suspecte) : pas de bouton.
+    init?(_ session: SessionSummary) {
+        if session.id.hasPrefix("codex-") {
+            let thread = session.id.dropFirst("codex-".count)
+            guard thread.wholeMatch(of: /[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/) != nil,
+                  let url = URL(string: "https://chatgpt.com/codex/open-app?codex_thread_id=\(thread)")
+            else { return nil }
+            self.url = url
+            app = "ChatGPT"
+        } else {
+            guard let remote = session.remoteId,
+                  remote.wholeMatch(of: /session_[A-Za-z0-9]{10,64}/) != nil,
+                  let url = URL(string: "https://claude.ai/code/\(remote)") else { return nil }
+            self.url = url
+            app = "Claude"
+        }
+    }
+}

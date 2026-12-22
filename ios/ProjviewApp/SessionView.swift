@@ -54,6 +54,11 @@ struct SessionView: View {
                 Button("Suivre cette session", systemImage: "dot.radiowaves.left.and.right") {
                     Task { await model.startActivity(sessionID: sessionID) }
                 }
+                if let link = session.flatMap(ExternalLink.init) {
+                    Button("Ouvrir dans \(link.app)", systemImage: "arrow.up.forward.app") {
+                        Task { await model.openExternal(link) }
+                    }
+                }
                 if let url = DeepLink.webURL(base: model.store.webURL, sessionID: sessionID) {
                     Button("Ouvrir dans projview", systemImage: "safari") { openURL(url) }
                 }

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 import WidgetKit
 
 /// État de la page unique de l'application.
@@ -92,6 +93,14 @@ final class AppModel {
             openedSession = id
             log.append(.link, "ouverture de la session \(id)\(origin)")
         }
+        reloadFromStore()
+    }
+
+    /// Ouvre la conversation dans l'app Claude ou ChatGPT, sinon dans Safari.
+    func openExternal(_ link: ExternalLink) async {
+        let inApp = await UIApplication.shared.open(link.url, options: [.universalLinksOnly: true])
+        if !inApp { await UIApplication.shared.open(link.url) }
+        log.append(.link, "ouverture dans \(link.app) : " + (inApp ? "app" : "app absente, Safari"))
         reloadFromStore()
     }
 
