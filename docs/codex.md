@@ -58,6 +58,11 @@ partagé après la déconnexion du terminal. Ne pas déduire une fermeture d'un
 simple silence : la conversation peut encore être ouverte sur un autre client.
 Un arrêt brutal du processus ne garantit pas la livraison de SessionEnd.
 
+### Ouvrir le fil dans ChatGPT
+
+La page Session propose « Ouvrir dans ChatGPT », pour un fil partagé comme pour
+un terminal indépendant. Voir `docs/installation.md` (phase 13).
+
 ### Compteurs
 
 Sous Codex 0.178.0, les relevés `token_usage_record` et

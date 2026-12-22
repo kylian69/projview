@@ -62,6 +62,10 @@ type Session struct {
 	Title       string `json:"title,omitempty"`
 	Imported    bool   `json:"imported,omitempty"`
 
+	// RemoteID est l'identifiant Remote Control (session_…) d'une session
+	// Claude Code : l'interface en fait un lien vers claude.ai (phase 13).
+	RemoteID string `json:"remote_id,omitempty"`
+
 	// Épingle (phase 3 bis) : écrite seulement par SetPinned, jamais par l'ingestion.
 	PinnedAt string `json:"pinned_at,omitempty"`
 
@@ -93,7 +97,7 @@ const sessionColumns = `id, machine, os_user, cwd, model, permission_mode, claud
 	tokens_in, tokens_out, cache_read, cache_write, cost_usd, cost_unknown, messages, tool_calls,
 	status_json, context_alerted, project_id,
 	COALESCE((SELECT p.name FROM projects p WHERE p.id = sessions.project_id), ''), title, imported, pinned_at,
-	limited_until, resume_at, resumes, autoresume_cancelled, agent,
+	limited_until, resume_at, resumes, autoresume_cancelled, agent, remote_id,
 	COALESCE((SELECT r.branch || char(31) || EXISTS(SELECT 1 FROM project_roots o
 			WHERE o.project_id = r.project_id AND o.machine = r.machine AND length(o.path) < length(r.path))
 		FROM project_roots r WHERE r.machine = sessions.machine
@@ -113,7 +117,7 @@ func scanSession(r scanner) (Session, error) {
 		&s.ContextWindow, &s.CompactWindow, &s.ContextTokens, &s.ContextAt, &s.TokensIn, &s.TokensOut,
 		&s.CacheRead, &s.CacheWrite, &s.CostUSD, &s.CostUnknown, &s.Messages, &s.ToolCalls,
 		&status, &s.ContextAlerted, &s.ProjectID, &s.ProjectName, &s.Title, &s.Imported, &s.PinnedAt,
-		&s.LimitedUntil, &s.ResumeAt, &s.Resumes, &s.AutoresumeCancelled, &s.Agent, &root)
+		&s.LimitedUntil, &s.ResumeAt, &s.Resumes, &s.AutoresumeCancelled, &s.Agent, &s.RemoteID, &root)
 	if branch, flag, ok := strings.Cut(root, "\x1f"); ok {
 		s.Branch, s.Worktree = branch, flag == "1"
 	}
@@ -143,14 +147,14 @@ func updateSession(ctx context.Context, q querier, s *Session) error {
 		compact_window = ?, context_tokens = ?, context_at = ?, tokens_in = ?, tokens_out = ?,
 		cache_read = ?, cache_write = ?, cost_usd = ?, cost_unknown = ?, messages = ?, tool_calls = ?,
 		status_json = ?, context_alerted = ?, project_id = ?, title = ?, imported = ?,
-		limited_until = ?, resume_at = ?, resumes = ? WHERE id = ?`,
+		limited_until = ?, resume_at = ?, resumes = ?, remote_id = ? WHERE id = ?`,
 		s.Machine, s.OSUser, s.Cwd, s.Model, s.PermissionMode, s.TranscriptPath, s.State, s.StateAt,
 		s.WaitingReason, s.WaitingDetail, s.WaitingSince, s.ErrorDetail, s.FailureStreak, s.CurrentTask,
 		s.LastTool, s.LastSummary, s.LastPrompt, s.EventCount, s.StartedAt, s.EndedAt, s.LastEventAt,
 		s.ClaudeCodeVersion, s.ContextWindow, s.CompactWindow, s.ContextTokens, s.ContextAt,
 		s.TokensIn, s.TokensOut, s.CacheRead, s.CacheWrite, s.CostUSD, s.CostUnknown, s.Messages,
 		s.ToolCalls, string(s.Status), s.ContextAlerted, s.ProjectID, s.Title, s.Imported,
-		s.LimitedUntil, s.ResumeAt, s.Resumes, s.ID)
+		s.LimitedUntil, s.ResumeAt, s.Resumes, s.RemoteID, s.ID)
 	return err
 }
 

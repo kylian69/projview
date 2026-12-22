@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 
@@ -42,7 +43,16 @@ type Envelope struct {
 	User    string          `json:"user"`
 	SentAt  string          `json:"sent_at"`
 	Event   json.RawMessage `json:"event"`
+	// RemoteID est l'identifiant Remote Control de la session Claude Code
+	// (session_…), absent si elle n'en a pas.
+	RemoteID string `json:"remote_id,omitempty"`
 }
+
+var remoteID = regexp.MustCompile(`^session_[A-Za-z0-9]{10,64}$`)
+
+// ValidRemoteID valide un identifiant Remote Control : il finit dans l'adresse
+// d'un lien, et doit donc avoir exactement la forme attendue.
+func ValidRemoteID(id string) bool { return remoteID.MatchString(id) }
 
 // Batch est le corps de POST /api/events/batch.
 type Batch struct {

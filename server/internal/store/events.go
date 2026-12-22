@@ -25,6 +25,7 @@ type NewEvent struct {
 	Machine    string
 	OSUser     string
 	Cwd        string
+	RemoteID   string // identifiant Remote Control, vide si absent
 	Tool       string
 	Summary    string
 	Content    json.RawMessage
@@ -125,6 +126,7 @@ func (s *Store) Ingest(ctx context.Context, e NewEvent) (IngestResult, error) {
 		setIf(&sess.Cwd, e.Cwd)
 		setIf(&sess.Machine, e.Machine)
 		setIf(&sess.OSUser, e.OSUser)
+		setIf(&sess.RemoteID, e.RemoteID)
 		setIf(&sess.Model, hookdata.Str(ev, "model"))
 		setIf(&sess.PermissionMode, hookdata.Str(ev, "permission_mode"))
 		setIf(&sess.TranscriptPath, hookdata.Str(ev, "transcript_path"))

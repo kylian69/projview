@@ -149,6 +149,7 @@ func runHook() {
 	o.SettleQuiet, o.SettleMax = 300*time.Millisecond, 1200*time.Millisecond
 	o.Snapshots = &hook.Snapshots{Dir: filepath.Join(cacheDir(), "snapshots")}
 	o.ResumeDir = filepath.Join(cacheDir(), "resume")
+	o.SessionsDir = filepath.Join(claudeDir(), "sessions")
 	o.Analyse = spawnAnalyse
 	hook.Run(os.Stdin, o)
 }

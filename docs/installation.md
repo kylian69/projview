@@ -131,6 +131,19 @@ La clé privée va dans Vault (`secret/projview/server`, clé `vapid_private_key
 
 Une session arrêtée par une limite d'usage passe « en pause », avec l'heure de la reprise automatique. Le bouton « Annuler la reprise » l'annule, et « Reprendre automatiquement » la rétablit (D32).
 
+### Ouvrir la session dans Claude ou ChatGPT (phase 13)
+
+La page Session propose un lien vers la conversation d'origine :
+
+| projview ouvert dans | Claude Code | Codex |
+|---|---|---|
+| un navigateur | page web claude.ai | page chatgpt.com, qui lance l'app ChatGPT |
+| l'icône de l'écran d'accueil (PWA) | app Claude | app ChatGPT |
+
+- Claude Code : la session doit être ouverte par Remote Control (service `claude-rc@` ou `/remote-control`). Le client lit son identifiant dans `~/.claude/sessions/<pid>.json`, un format non documenté par Anthropic : s'il change, le lien disparaît, sans autre effet. Une session déjà ouverte l'obtient au message suivant, une fois le client à jour.
+- Codex : l'identifiant du fil suffit. ChatGPT n'a pas de page web pour lire un fil local.
+- Sans identifiant sûr, il n'y a pas de lien. Il n'ouvre la conversation que si l'appareil est connecté au bon compte.
+
 ### Réglages du serveur (phase 2)
 
 | Variable | Défaut | Rôle |
