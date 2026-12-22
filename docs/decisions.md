@@ -426,7 +426,7 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Choix :
   - Jeton mobile dédié, `PROJVIEW_MOBILE_TOKEN` (Vault : `mobile_token`). `GET /api/mobile/summary` accepte seulement `Authorization: Bearer` avec ce jeton : ni le cookie de l'interface ni le jeton de lecture. Le jeton mobile ne vaut pour aucune autre route. Sans lui, la route répond 404.
   - Contrat du résumé :
-    - `tokens` est la somme entrée + sortie + cache lu + cache écrit ;
+    - `tokens` est la somme entrée + sortie + cache écrit, sans les lectures du cache (choix de Kylian du 22/12/2026 : elles faisaient 97 % du total d'une longue session) ;
     - `waiting` est calculé comme le badge (attente, erreur, limite sans reprise prévue ou avec reprise annulée) ;
     - `resume_at` n'est envoyé que pour une reprise prévue et non annulée (D32), et le nouveau champ `limited_until` donne la fin de la limite ;
     - `waiting_kind` est transmis tel quel (`permission`, `input`, `elicitation`, `idle`) ;

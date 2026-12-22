@@ -139,9 +139,11 @@ func toMobile(sess store.Session, now time.Time) mobileSession {
 	if started.IsZero() {
 		started = last
 	}
+	// Sans les lectures du cache : le contexte relu à chaque message ferait
+	// l'essentiel du total (97 % sur une longue session).
 	m := mobileSession{
 		ID: sess.ID, Agent: "claude", Project: mobileProject(sess), State: sess.State,
-		Tokens:    sess.TokensIn + sess.TokensOut + sess.CacheRead + sess.CacheWrite,
+		Tokens:    sess.TokensIn + sess.TokensOut + sess.CacheWrite,
 		StartedAt: mobileDate(started), LastEventAt: mobileDate(last), Pinned: sess.PinnedAt != "",
 	}
 	if m.State == "" {

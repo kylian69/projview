@@ -98,7 +98,7 @@ func TestMobileFields(t *testing.T) {
 	if s := by["code"]; s.Agent != "codex" || s.CostUSD != 0 || s.Project != "site-vitrine" {
 		t.Errorf("codex : %+v", s)
 	}
-	if s := by["7a6b"]; s.Branch != "worktree-essai" || s.Tokens != 4321 || *s.ContextPct != 12.3 {
+	if s := by["7a6b"]; s.Branch != "worktree-essai" || s.Tokens != 4021 || *s.ContextPct != 12.3 {
 		t.Errorf("worktree : %+v", s)
 	}
 	if s := by["8e1f"]; s.LimitedUntil != "2026-12-21T12:00:00Z" || s.ResumeAt != "2026-12-21T12:01:00Z" {
