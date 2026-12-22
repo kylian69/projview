@@ -1,7 +1,7 @@
 import Foundation
 
 enum FetchError: LocalizedError, Equatable {
-    case address, token, credentials, missingAccess, network, invalid, size, cache, status(Int)
+    case address, token, credentials, missingAccess, network, untrustedLocal, invalid, size, cache, status(Int)
 
     var errorDescription: String? {
         switch self {
@@ -10,6 +10,7 @@ enum FetchError: LocalizedError, Equatable {
         case .credentials: "Identifiants invalides"
         case .missingAccess: "Réseau local indisponible, tunnel non configuré"
         case .network: "Connexion impossible ou délai dépassé"
+        case .untrustedLocal: "Serveur local non reconnu"
         case .invalid: "Résumé invalide"
         case .size: "Résumé de 4 Ko ou plus"
         case .cache: "Enregistrement du résumé impossible"
@@ -17,15 +18,6 @@ enum FetchError: LocalizedError, Equatable {
         case .status(404): "HTTP 404 · jeton mobile pas encore configuré sur le serveur"
         case .status(let code): "HTTP \(code)" + (code == 403 ? " · accès refusé" : "")
         }
-    }
-}
-
-private final class NoRedirect: NSObject, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest,
-                    completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(nil)
     }
 }
 
@@ -49,10 +41,17 @@ struct SummaryClient {
         config.urlCredentialStorage = nil
         config.urlCache = nil
         config.timeoutIntervalForResource = request.timeoutInterval
-        let session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
+        let delegate = SummarySessionDelegate()
+        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         defer { session.invalidateAndCancel() }
-        let (data, response) = try await session.data(for: request)
-        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        do {
+            let (data, response) = try await session.data(for: request)
+            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        } catch {
+            // Clé du serveur local refusée pendant la négociation TLS.
+            if delegate.rejectedLocalServer { throw FetchError.untrustedLocal }
+            throw error
+        }
     }
 
     @discardableResult
