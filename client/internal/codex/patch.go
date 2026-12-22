@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -30,7 +31,12 @@ func patchFiles(cfg config.Config, cwd, patch string) (files []string, complete 
 				continue
 			}
 			abs := p
-			if !filepath.IsAbs(abs) {
+			switch {
+			case filepath.IsAbs(abs):
+			case os.IsPathSeparator(p[0]):
+				// Windows : « /x » part de la racine du lecteur, pas du dossier.
+				abs = filepath.VolumeName(cwd) + p
+			default:
 				abs = filepath.Join(cwd, p)
 			}
 			if len(files) >= hookdata.MaxItems || excluded(cfg, abs) {
