@@ -58,6 +58,7 @@ type Session struct {
 	// Projet (phase 3).
 	ProjectID   *int64 `json:"project_id"`
 	ProjectName string `json:"project_name,omitempty"`
+	Agent       string `json:"agent"` // claude ou codex (colonne générée)
 	Title       string `json:"title,omitempty"`
 	Imported    bool   `json:"imported,omitempty"`
 
@@ -92,7 +93,7 @@ const sessionColumns = `id, machine, os_user, cwd, model, permission_mode, claud
 	tokens_in, tokens_out, cache_read, cache_write, cost_usd, cost_unknown, messages, tool_calls,
 	status_json, context_alerted, project_id,
 	COALESCE((SELECT p.name FROM projects p WHERE p.id = sessions.project_id), ''), title, imported, pinned_at,
-	limited_until, resume_at, resumes, autoresume_cancelled,
+	limited_until, resume_at, resumes, autoresume_cancelled, agent,
 	COALESCE((SELECT r.branch || char(31) || EXISTS(SELECT 1 FROM project_roots o
 			WHERE o.project_id = r.project_id AND o.machine = r.machine AND length(o.path) < length(r.path))
 		FROM project_roots r WHERE r.machine = sessions.machine
@@ -112,7 +113,7 @@ func scanSession(r scanner) (Session, error) {
 		&s.ContextWindow, &s.CompactWindow, &s.ContextTokens, &s.ContextAt, &s.TokensIn, &s.TokensOut,
 		&s.CacheRead, &s.CacheWrite, &s.CostUSD, &s.CostUnknown, &s.Messages, &s.ToolCalls,
 		&status, &s.ContextAlerted, &s.ProjectID, &s.ProjectName, &s.Title, &s.Imported, &s.PinnedAt,
-		&s.LimitedUntil, &s.ResumeAt, &s.Resumes, &s.AutoresumeCancelled, &root)
+		&s.LimitedUntil, &s.ResumeAt, &s.Resumes, &s.AutoresumeCancelled, &s.Agent, &root)
 	if branch, flag, ok := strings.Cut(root, "\x1f"); ok {
 		s.Branch, s.Worktree = branch, flag == "1"
 	}

@@ -58,7 +58,7 @@ func (s *Store) BuildDigest(ctx context.Context, day string, now time.Time) (Dig
 
 	end := start.AddDate(0, 0, 1)
 	if err := s.db.QueryRowContext(ctx, `SELECT
-		COALESCE(SUM(id NOT LIKE 'codex-%'), 0), COALESCE(SUM(id LIKE 'codex-%'), 0) FROM sessions
+		COALESCE(SUM(agent = 'claude'), 0), COALESCE(SUM(agent = 'codex'), 0) FROM sessions
 		WHERE last_event_at >= ? AND started_at < ?`,
 		fmtTime(start), fmtTime(end)).Scan(&d.Claude, &d.Codex); err != nil {
 		return d, err

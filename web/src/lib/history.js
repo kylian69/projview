@@ -1,5 +1,6 @@
 // Page Historique (phase 8) : filtres, extraits et regroupement par jour
 // (fonctions pures, testées).
+import { parseAgent } from './agents.js';
 
 /** Types filtrables, dans l'ordre des pastilles. */
 export const KINDS = [
@@ -27,7 +28,7 @@ export const HISTORY_PERIODS = [
 ];
 
 /**
- * @typedef {{ q: string, kinds: string[], project: string, period: string }} HistoryFilters
+ * @typedef {{ q: string, kinds: string[], project: string, period: string, agent?: string }} HistoryFilters
  */
 
 /**
@@ -45,6 +46,7 @@ export function parseHistoryFilters(query) {
     kinds: KINDS.map((k) => k.key).filter((k) => kinds.includes(k)),
     project: /^([1-9][0-9]{0,15}|none)$/.test(project) ? project : '',
     period: HISTORY_PERIODS.some((x) => x.key === period) ? period : '',
+    agent: parseAgent(p.get('agent')),
   };
 }
 
@@ -58,6 +60,7 @@ export function historyHref(f = {}) {
   if (f.kinds?.length) p.set('type', f.kinds.join(','));
   if (f.project) p.set('projet', f.project);
   if (f.period) p.set('periode', f.period);
+  if (f.agent) p.set('agent', f.agent);
   const s = p.toString();
   return s ? `#/historique?${s}` : '#/historique';
 }
@@ -79,6 +82,7 @@ export function historyQuery(f, now, before = '') {
   if (f.q.trim()) p.set('q', f.q.trim());
   if (f.kinds.length) p.set('kind', f.kinds.join(','));
   if (f.project) p.set('project', f.project);
+  if (f.agent) p.set('agent', f.agent);
   const per = HISTORY_PERIODS.find((x) => x.key === f.period);
   if (per?.days) {
     p.set(
