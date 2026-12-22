@@ -219,7 +219,7 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [x] Installation sur l'iPhone et essai sur données réelles (**Kylian**) — 22/12/2026, branche `claude/phase-11-2-installation`, 33 tests Swift verts : réseau local (15 à 34 ms), six formats, configuration, actualisation et ouverture validés
   - [x] HTTPS local, partie serveur : port 8443 et clé (D46) — 22/12/2026, `sha-732c0f5` ; en production : 200 avec la bonne empreinte, connexion refusée avec une autre, 401 sans jeton, 404 sur les autres routes
   - [ ] HTTPS local, partie iOS : clé épinglée, app réinstallée après le relevé du 25/12, puis jeton mobile changé
-  - [ ] Clé du port HTTPS rangée dans Vault, clé `mobile_tls_key` (**Kylian**)
+  - [x] Clé du port HTTPS rangée dans Vault, clé `mobile_tls_key` (**Kylian**) — 22/12/2026
   - [ ] Essai du tunnel en 4G avec le jeton de service Access (**Kylian**)
   - [ ] Fréquence observée sur données réelles (relevé du 22/12 à 1 h 05 au 25/12 au matin)
 - [ ] 11.3 Live Activities locales et Dynamic Island
