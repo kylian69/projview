@@ -256,3 +256,39 @@ curl -sk -o /dev/null -w '%{http_code}\n' \
 - **Migration** : l'ancienne adresse `http://192.168.1.21:8090/…` de l'App Group est remplacée à la première lecture des réglages, par l'app ou par un widget. Le jeton reste dans le trousseau.
 - **ATS** : aucune exception n'est nécessaire, elle est retirée des deux cibles. Essai sur le simulateur « iPhone Duo » (iOS 27.3) contre le vrai serveur : 401 avec la bonne empreinte, refus avec une autre, avec ou sans exception. À confirmer sur l'iPhone à l'installation.
 - **Tests** : `PinnedTLSTests` lance un vrai serveur TLS sur la boucle locale et vérifie qu'il ne reçoit rien quand la clé n'est pas la bonne. L'essai contre le serveur de production, sans jeton, est désactivé par défaut ; préfixer la commande de test par `TEST_RUNNER_PROJVIEW_LIVE=1` pour l'activer.
+
+## 11.3 — Live Activity (22/12/2026)
+
+Branche `claude/phase-11-3`. Codée et testée sur le simulateur, pas encore installée sur l'iPhone.
+
+### À l'ouverture de l'app
+
+L'app relit le serveur, puis traite chaque suivi mémorisé dans l'App Group (`ActivityFollow`), et recharge les widgets.
+
+| Situation | Effet |
+|---|---|
+| Carte en cours, moins de 4 h | Mise à jour |
+| Carte en cours, 4 h ou plus | Remplacée par une neuve |
+| Arrêtée par iOS (`ended`), 8 h passées ou réinstallation | Relancée ; l'ancienne carte est retirée |
+| Disparue avant 8 h | Sans doute retirée à la main : « Reprendre le suivi » |
+| À relancer, mais session absente du résumé | « Reprendre le suivi », pas de carte vide |
+
+- « Relancer automatiquement », coupé : les relances deviennent « Reprendre le suivi ». Une carte en cours de plus de 4 h est quand même remplacée.
+- « Arrêter » efface les suivis mémorisés et retire toutes les cartes.
+- D'après Apple, `dismissed` veut dire « retirée par une personne ou par le système ». Avant 8 h, on suppose un retrait à la main ; après, un arrêt par iOS. Une carte figée retirée à la main après 8 h est donc relancée à l'ouverture suivante.
+- La carte neuve est demandée avant le retrait de l'ancienne : si iOS la refuse, l'ancienne reste.
+
+### Carte et îlot
+
+- Chaque session : projet, durée ou compte à rebours, jauge ; puis agent, état ou motif d'attente, branche. La carte à trois sessions mesure 156 points (rendu hors écran, 340 points de large), pour 160 permis. La taille du texte y est donc limitée à la taille standard.
+- Bouton « Actualiser » sur la carte et dans l'îlot étendu (`RefreshActivityIntent`) : relit le serveur, met à jour la carte et les widgets.
+- Îlot compact : symboles et jauges seulement.
+- Session suivie absente du résumé : dernier état connu, « Plus dans le résumé », sans chronomètre.
+- Un toucher ouvre la session (celle de la ligne en vue globale). Le journal ajoute « (Live Activity) » à l'ouverture.
+
+### À vérifier sur l'iPhone
+
+- **Essai : carte mise à jour par les widgets.** À chaque lecture, le widget essaie de mettre la carte à jour. Dans le journal, source widget : « Live Activity mise à jour » si iOS le permet, « essai carte depuis le widget : 0 activité visible » sinon. Dans ce second cas, retirer le bloc de `SummaryProvider.timeline`.
+- Retrait effectif d'une carte déjà arrêtée par iOS : une seule carte doit rester.
+- Bouton « Actualiser », écran verrouillé compris ; toucher sur la carte et sur une ligne.
+- Détection de la réinstallation, fondée sur le changement du dossier de l'app.

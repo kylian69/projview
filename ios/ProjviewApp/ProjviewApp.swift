@@ -19,7 +19,7 @@ struct ProjviewApp: App {
                 model.log.append(.app, "premier plan")
                 ActivityCensus.log(model.log)
                 model.reloadFromStore()
-                Task { await model.updateActivities() }
+                Task { await model.didBecomeActive() }
             case .background:
                 model.log.append(.app, "arrière-plan")
                 BackgroundRefresh.schedule(log: model.log)

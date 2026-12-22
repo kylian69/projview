@@ -69,22 +69,22 @@ Branche `claude/phase-11-3`, à partir de `main` après la fusion du HTTPS. Plan
 
 Déjà dans le plan validé :
 
-- [ ] Relire le serveur à chaque passage au premier plan, puis mettre à jour la carte et les widgets.
-- [ ] Mémoriser la cible suivie et l'heure de lancement dans l'App Group ; « Arrêter » efface ce choix.
-- [ ] À l'ouverture : remplacer une activité de plus de 4 h ; relancer automatiquement après 8 h ou une réinstallation (réglage pour couper) ; sinon proposer « Reprendre le suivi ».
-- [ ] Bouton « Actualiser » sur la carte et dans l'îlot étendu (`LiveActivityIntent`).
-- [ ] Essai limité : mise à jour de la carte à chaque lecture des widgets. Si iOS ne le permet pas, retirer le code et écrire la limite dans `docs/ios.md`.
-- [ ] Carte et îlot étendu : projet et branche, état ou motif d'attente, agent, jauge de contexte, durée ou compte à rebours, heure de la donnée. `ActivitySessionRow` n'affiche aujourd'hui ni la branche ni le motif. Rien de sensible : ni prompt, ni commande, ni chemin.
-- [ ] Îlot compact sans aucun texte : `CompactTrailing` affiche encore `Text("\(state.active)")` en dernier recours, à remplacer par un symbole.
-- [ ] Session suivie absente du résumé : garder le dernier état connu, avec « Plus dans le résumé ».
-- [ ] Toucher sur la carte : ouvre la session suivie, ou celle de la ligne en vue globale ; noté dans le journal. Jamais confirmé sur l'iPhone. « Ouvrir dans projview » mène toujours à Safari.
+- [x] Relire le serveur à chaque passage au premier plan, puis mettre à jour la carte et les widgets.
+- [x] Mémoriser la cible suivie et l'heure de lancement dans l'App Group ; « Arrêter » efface ce choix.
+- [x] À l'ouverture : remplacer une activité de plus de 4 h ; relancer automatiquement après 8 h ou une réinstallation (réglage pour couper) ; sinon proposer « Reprendre le suivi ».
+- [x] Bouton « Actualiser » sur la carte et dans l'îlot étendu (`LiveActivityIntent`).
+- [ ] (codé, résultat à lire sur l'iPhone) Essai limité : mise à jour de la carte à chaque lecture des widgets. Si iOS ne le permet pas, retirer le code et écrire la limite dans `docs/ios.md`.
+- [x] Carte et îlot étendu : projet et branche, état ou motif d'attente, agent, jauge de contexte, durée ou compte à rebours, heure de la donnée. `ActivitySessionRow` n'affiche aujourd'hui ni la branche ni le motif. Rien de sensible : ni prompt, ni commande, ni chemin.
+- [x] Îlot compact sans aucun texte : `CompactTrailing` affiche encore `Text("\(state.active)")` en dernier recours, à remplacer par un symbole.
+- [x] Session suivie absente du résumé : garder le dernier état connu, avec « Plus dans le résumé ».
+- [x] Toucher sur la carte : ouvre la session suivie, ou celle de la ligne en vue globale ; noté dans le journal. Jamais confirmé sur l'iPhone. « Ouvrir dans projview » mène toujours à Safari.
 
-**Proposition**, d'après le constat du 22/12 :
+**Proposition**, d'après le constat du 22/12, acceptée par Kylian le 22/12/2026 (« Mettre à jour » est supprimé) :
 
-- [ ] Carte `ended` encore affichée : la traiter comme terminée, en lancer une neuve et essayer de retirer l'ancienne (`end(nil, dismissalPolicy: .immediate)`). À vérifier sur l'iPhone : il ne doit pas rester deux cartes.
-- [ ] Distinguer l'arrêt par iOS (`ended`) du retrait à la main (`dismissed`) avec `activityState` quand iOS connaît encore l'activité, et ne se fier à la durée que sinon.
-- [ ] Remplacer « 0 en cours » par un message clair, par exemple « Suivi arrêté par iOS après 8 h », avec « Reprendre le suivi ».
-- [ ] « Mettre à jour » (section Live Activity) recopie seulement le résumé enregistré : le faire relire le serveur, ou le supprimer au profit d'« Actualiser ».
+- [x] Carte `ended` encore affichée : la traiter comme terminée, en lancer une neuve et essayer de retirer l'ancienne (`end(nil, dismissalPolicy: .immediate)`). À vérifier sur l'iPhone : il ne doit pas rester deux cartes.
+- [x] Distinguer l'arrêt par iOS (`ended`) du retrait à la main (`dismissed`) avec `activityState` quand iOS connaît encore l'activité, et ne se fier à la durée que sinon.
+- [x] Remplacer « 0 en cours » par un message clair, par exemple « Suivi arrêté par iOS après 8 h », avec « Reprendre le suivi ».
+- [x] « Mettre à jour » (section Live Activity) recopie seulement le résumé enregistré : le faire relire le serveur, ou le supprimer au profit d'« Actualiser ».
 
 Tests à prévoir : décision à l'ouverture selon l'état (`active`, `stale`, `ended`, `dismissed`, inconnue), l'âge (moins de 4 h, 4 à 8 h, plus de 8 h), le réglage et un arrêt volontaire. Aussi : session suivie absente du résumé, `staleDate` jamais passée, état sous 4 Ko dans le pire cas, tests existants toujours verts.
 
@@ -133,6 +133,8 @@ Après l'export du journal et la fusion des étapes 1 à 3, depuis `main` à jou
   - avis de données périmées après 15 min, app suspendue ;
   - mise à jour de la carte par les lectures des widgets : garder ou retirer le code selon le résultat ;
   - activité laissée plus de 8 h ou toute la nuit, puis app ouverte : une seule carte, à jour ;
+  - carte retirée à la main avant 8 h, puis app ouverte : pas de relance, « Reprendre le suivi » proposé ;
+  - réinstallation avec une carte en cours, puis app ouverte : le suivi repart (dossier d'installation changé) ;
   - réseau local en HTTPS sans exception ATS (« Essayer » doit afficher « Réseau local », pas « Tunnel » ; sinon, remettre l'exception sur l'IP), puis tunnel en 4G ;
   - une session Claude et une session Codex s'ouvrent dans la bonne app, sur la bonne conversation. Si une page web claude.ai s'ouvre à la place, vérifier le réglage d'iOS : appui long sur « Ouvrir dans Claude » dans projview, puis « Ouvrir dans “Claude” ».
 - [ ] (**Kylian**) Sur le MacBook, si l'app ChatGPT y est installée : depuis le site projview, « Ouvrir dans ChatGPT » ouvre le bon fil. Dernier point de la recette web de la phase 13, impossible sur le PC du travail.

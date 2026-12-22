@@ -36,12 +36,15 @@ struct ActivityStateTests {
             SessionSummary(
                 id: "codex-019b2a7e-5c4d-7e10-8f3a-2b6c9d0e1f\(10 + i)", agent: .codex,
                 project: String(repeating: "projet-au-nom-long-", count: 3) + "\(i)",
+                branch: "claude/" + String(repeating: "branche-longue-", count: 4),
                 state: .waiting, waitingKind: "permission", contextPct: 99.9,
                 tokens: 1_234_567, costUsd: 123.45, startedAt: Self.now,
-                lastEventAt: Self.now, resumeAt: Self.now, pinned: true)
+                lastEventAt: Self.now, resumeAt: Self.now,
+                limitedUntil: Self.now, pinned: true)
         }
         let summary = Summary(generatedAt: Self.now, waiting: 8, active: 8, sessions: sessions)
-        let st = State(summary: summary, sessionID: nil)
+        var st = State(summary: summary, sessionID: nil)
+        st.gone = true
         #expect(st.sessions.count == State.maxSessions)
         let data = try JSONEncoder().encode(st)
         #expect(data.count < Summary.maxBytes, "état de \(data.count) octets")

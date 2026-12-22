@@ -30,6 +30,11 @@ enum DeepLink: Equatable {
         }
     }
 
+    /// Même lien, marqué comme venant de la Live Activity (pour le journal).
+    var activityURL: URL { url.appending(queryItems: [URLQueryItem(name: "de", value: "activite")]) }
+
+    static func isFromActivity(_ url: URL) -> Bool { url.query() == "de=activite" }
+
     /// Identifiants de session projview : UUID Claude ou `codex-…`.
     static func isValidID(_ id: String) -> Bool {
         guard (1...128).contains(id.count) else { return false }
