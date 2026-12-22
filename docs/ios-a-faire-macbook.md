@@ -105,7 +105,7 @@ Contrat : `/api/mobile/summary` contient `remote_id`, facultatif, pour les sessi
 - [x] `ios/ProjviewApp/SessionView.swift` : bouton « Ouvrir dans Claude » ou « Ouvrir dans ChatGPT » au-dessus de « Ouvrir dans projview ». Ouvrir l'app avec l'option `universalLinksOnly`, avec repli sur Safari si elle n'est pas installée. Sans adresse valide, pas de bouton.
 - [x] Tests : Claude, Codex, identifiant absent ou piégé, ancien résumé sans `remote_id`, état de la Live Activity toujours sous 4 Ko avec huit sessions.
 - [x] Documenter le bouton dans `docs/ios.md`.
-- [ ] Pousser, résumer avec les textes proposés pour les documents réservés, puis attendre la fusion. Ne pas installer.
+- [x] Pousser, résumer avec les textes proposés pour les documents réservés, puis attendre la fusion. Ne pas installer. Fusionné le 22/12/2026.
 
 ### 4. Relevé de fréquence, avant la réinstallation
 

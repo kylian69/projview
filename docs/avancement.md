@@ -262,6 +262,8 @@ Détail : `PLAN.md` et `docs/installation.md`. Codée le 22/12/2026 dans un work
   - [x] Icône de l'écran d'accueil, ChatGPT : l'app s'ouvre — 22/12/2026
   - [x] Icône de l'écran d'accueil, Claude : l'app s'ouvre — 22/12/2026, après un appui long puis « Ouvrir dans “Claude” » : l'iPhone ouvrait claude.ai dans le navigateur, depuis Notes aussi ; toujours bon après un passage par Safari
 - [ ] App iOS, après la 11.3 (session du MacBook)
+  - [x] Bouton codé et testé — 22/12/2026, branche `claude/phase-13-ios`, 53 tests Swift dans la suite (2 sautés par défaut)
+  - [ ] Installation et essai sur l'iPhone (étape 5 de `docs/ios-a-faire-macbook.md`)
 
 ## Améliorations hors phase
 
