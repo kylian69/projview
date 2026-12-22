@@ -31,7 +31,14 @@ Ce qu'on en tire :
 - [ ] Chercher sur le MacBook du travail 11.3 ou HTTPS non poussé (`git status`, `git branch -vv`, worktrees). Aucune branche 11.3 sur GitHub le 22/12 : le pousser avant de continuer.
 - [ ] Repartir de `origin/main` à jour (phases 12 et 13 fusionnées).
 
-### 1. Live Activity (11.3)
+### 1. HTTPS local à clé épinglée (D46)
+
+- [ ] Réseau local en `https://192.168.1.21:8443/api/mobile/summary`, dans l'app et l'extension. Empreinte SHA-256 de la clé publique (SubjectPublicKeyInfo, base64) : `XhxT7vM86BQYjB49mba4+xA4b722EFtKrk+h/NYV7tc=`.
+- [ ] Toute autre clé est refusée avant l'envoi de la requête, puis passage par le tunnel.
+- [ ] Retirer l'exception ATS pour HTTP si elle ne sert plus.
+- [ ] Pousser et faire fusionner cette partie par la session principale avant de coder la 11.3 (ordre fixé par la session principale). L'installation reste unique, à l'étape 4.
+
+### 2. Live Activity (11.3)
 
 Déjà dans le plan validé :
 
@@ -52,12 +59,6 @@ Déjà dans le plan validé :
 - [ ] « Mettre à jour » (section Live Activity) recopie seulement le résumé enregistré : le faire relire le serveur, ou le supprimer au profit d'« Actualiser ».
 
 Tests à prévoir : décision à l'ouverture selon l'état (`active`, `stale`, `ended`, `dismissed`, inconnue), l'âge (moins de 4 h, 4 à 8 h, plus de 8 h), le réglage et un arrêt volontaire.
-
-### 2. HTTPS local à clé épinglée (D46)
-
-- [ ] Réseau local en `https://192.168.1.21:8443/api/mobile/summary`, dans l'app et l'extension. Empreinte SHA-256 de la clé publique (SubjectPublicKeyInfo, base64) : `XhxT7vM86BQYjB49mba4+xA4b722EFtKrk+h/NYV7tc=`.
-- [ ] Toute autre clé est refusée avant l'envoi de la requête, puis passage par le tunnel.
-- [ ] Retirer l'exception ATS pour HTTP si elle ne sert plus.
 
 ### 3. Relevé de fréquence, avant la réinstallation
 
@@ -81,7 +82,7 @@ Après cette heure, l'app installée ne s'ouvre plus jusqu'à la réinstallation
 
 ### 5. Ensuite
 
-- [ ] Phase 13, partie iOS : bouton « Ouvrir dans Claude » ou « Ouvrir dans ChatGPT » sur la page de session. Le serveur envoie déjà `remote_id` dans le résumé ; il manque dans `ios/Shared/Summary.swift`. Reprendre les adresses et la validation de `web/src/lib/external.js` (D49).
+- [ ] Phase 13, partie iOS : bouton « Ouvrir dans Claude » ou « Ouvrir dans ChatGPT » sur la page de session. Le serveur envoie déjà `remote_id` dans le résumé ; il manque dans `ios/Shared/Summary.swift`. Reprendre les adresses et la validation de `web/src/lib/external.js` (D49). Une page web claude.ai au lieu de l'app sur iPhone vient d'un réglage d'iOS : appui long sur le lien, puis « Ouvrir dans Claude ».
 - [ ] 11.4 : renouvellement tous les 7 jours et essai d'automatisation (`PLAN.md`).
 
 À la fin : pousser la branche et résumer. `PLAN.md`, `docs/avancement.md` et `docs/decisions.md` restent modifiés par la session principale seulement.
