@@ -420,6 +420,12 @@ Fini quand : les widgets de chaque format affichent les données réelles de pro
 - Vérifier l'ouverture de l'app depuis la carte de la Live Activity.
 - Îlot compact sans texte sur l'iPhone Duo (symboles et jauges) ; `staleDate` jamais passée au lancement ; relancer l'activité après chaque réinstallation.
 - Page de session native comme cible des touchers ; Safari en secours, avec sa propre connexion Access.
+- Plan détaillé validé par Kylian le 22/12/2026. Il ne touche que `ios/` et `docs/ios.md`, sans changement du serveur ni du contrat du résumé (la phase 12 se fait en parallèle) :
+  - **Relance à l'ouverture** : l'app mémorise dans l'App Group la cible suivie et l'heure de lancement ; « Arrêter » efface ce choix. À l'ouverture, elle relit d'abord le serveur. Activité en cours : mise à jour, et remplacée par une neuve au-delà de 4 h. Activité disparue après 8 h ou plus, ou après une réinstallation : relance automatique, qu'un réglage peut couper. Disparue plus tôt (sans doute retirée à la main) : l'app propose seulement « Reprendre le suivi ».
+  - **Rafraîchir sans ouvrir l'app** : bouton « Actualiser » sur la carte et dans l'îlot étendu (`LiveActivityIntent`). Essai limité : mise à jour de l'activité depuis l'extension, à chaque lecture des widgets ; si iOS ne le permet pas sur l'iPhone, le code est retiré et la limite écrite dans `docs/ios.md`.
+  - **Affichage** : aucun texte dans l'îlot compact, dernier recours compris. Carte et îlot étendu : projet et branche, état ou motif d'attente, agent, jauge, durée ou compte à rebours, heure de la donnée. Session suivie absente du résumé : dernier état connu, avec « Plus dans le résumé ». Rien de sensible.
+  - **Ouverture** : un toucher sur la carte ouvre la session suivie ; en vue globale, chaque ligne ouvre la sienne. Chaque ouverture est notée dans le journal.
+  - Code et tests sur le simulateur avant le 25/12 ; installation unique avec le HTTPS (D46) après le relevé de fréquence.
 
 Fini quand : une Live Activity locale suit une session réelle sur l'écran verrouillé et dans la Dynamic Island (appareil compatible), et l'indication de données périmées apparaît quand l'application est suspendue.
 
