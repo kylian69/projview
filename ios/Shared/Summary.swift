@@ -43,6 +43,10 @@ struct SessionSummary: Codable, Equatable, Hashable, Identifiable {
     /// de la reprise.
     var limitedUntil: Date? = nil
     var pinned: Bool
+    /// Identifiant Remote Control d'une session Claude (phase 13). Le nom
+    /// compte : le décodeur transforme `remote_id` en `remoteId`, et un champ
+    /// `remoteID` resterait vide sans erreur.
+    var remoteId: String? = nil
 }
 
 enum Agent: String, Codable, Equatable, Hashable {

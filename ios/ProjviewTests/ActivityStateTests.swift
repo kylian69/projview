@@ -40,7 +40,8 @@ struct ActivityStateTests {
                 state: .waiting, waitingKind: "permission", contextPct: 99.9,
                 tokens: 1_234_567, costUsd: 123.45, startedAt: Self.now,
                 lastEventAt: Self.now, resumeAt: Self.now,
-                limitedUntil: Self.now, pinned: true)
+                limitedUntil: Self.now, pinned: true,
+                remoteId: "session_" + String(repeating: "A", count: 64))
         }
         let summary = Summary(generatedAt: Self.now, waiting: 8, active: 8, sessions: sessions)
         var st = State(summary: summary, sessionID: nil)

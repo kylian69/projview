@@ -98,13 +98,13 @@ Plan déjà validé par Kylian. Branche `claude/phase-13-ios`, à partir de `mai
 
 Contrat : `/api/mobile/summary` contient `remote_id`, facultatif, pour les sessions Claude ouvertes par Remote Control. Exemple dans `tests/fixtures/mobile-summary.json`, même logique dans `web/src/lib/external.js`.
 
-- [ ] `ios/Shared/Summary.swift` : `remoteId` facultatif dans `SessionSummary`. Un ancien résumé en cache, sans ce champ, reste lisible. Ne pas le nommer `remoteID` : le décodeur convertit `remote_id` en `remoteId`, et un autre nom resterait vide sans erreur.
-- [ ] `ios/Shared/DeepLink.swift` : construire l'adresse, ou `nil` si l'identifiant n'a pas exactement la forme attendue :
+- [x] `ios/Shared/Summary.swift` : `remoteId` facultatif dans `SessionSummary`. Un ancien résumé en cache, sans ce champ, reste lisible. Ne pas le nommer `remoteID` : le décodeur convertit `remote_id` en `remoteId`, et un autre nom resterait vide sans erreur.
+- [x] `ios/Shared/DeepLink.swift` : construire l'adresse, ou `nil` si l'identifiant n'a pas exactement la forme attendue :
   - Claude : `https://claude.ai/code/<remoteId>`, avec `remoteId` conforme à `^session_[A-Za-z0-9]{10,64}$`, sans `#no_universal_links` (réservé au site) ;
   - Codex : `https://chatgpt.com/codex/open-app?codex_thread_id=<uuid>`, où l'UUID est l'identifiant de session sans le préfixe `codex-`.
-- [ ] `ios/ProjviewApp/SessionView.swift` : bouton « Ouvrir dans Claude » ou « Ouvrir dans ChatGPT » au-dessus de « Ouvrir dans projview ». Ouvrir l'app avec l'option `universalLinksOnly`, avec repli sur Safari si elle n'est pas installée. Sans adresse valide, pas de bouton.
-- [ ] Tests : Claude, Codex, identifiant absent ou piégé, ancien résumé sans `remote_id`, état de la Live Activity toujours sous 4 Ko avec huit sessions.
-- [ ] Documenter le bouton dans `docs/ios.md`.
+- [x] `ios/ProjviewApp/SessionView.swift` : bouton « Ouvrir dans Claude » ou « Ouvrir dans ChatGPT » au-dessus de « Ouvrir dans projview ». Ouvrir l'app avec l'option `universalLinksOnly`, avec repli sur Safari si elle n'est pas installée. Sans adresse valide, pas de bouton.
+- [x] Tests : Claude, Codex, identifiant absent ou piégé, ancien résumé sans `remote_id`, état de la Live Activity toujours sous 4 Ko avec huit sessions.
+- [x] Documenter le bouton dans `docs/ios.md`.
 - [ ] Pousser, résumer avec les textes proposés pour les documents réservés, puis attendre la fusion. Ne pas installer.
 
 ### 4. Relevé de fréquence, avant la réinstallation

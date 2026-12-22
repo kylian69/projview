@@ -292,3 +292,16 @@ L'app relit le serveur, puis traite chaque suivi mémorisé dans l'App Group (`A
 - Retrait effectif d'une carte déjà arrêtée par iOS : une seule carte doit rester.
 - Bouton « Actualiser », écran verrouillé compris ; toucher sur la carte et sur une ligne.
 - Détection de la réinstallation, fondée sur le changement du dossier de l'app.
+
+## Phase 13 — Ouvrir la session dans Claude ou ChatGPT (22/12/2026, D49)
+
+Branche `claude/phase-13-ios`. Codée et testée sur le simulateur, pas encore installée sur l'iPhone.
+
+- Page de session, au-dessus d'« Ouvrir dans projview » : « Ouvrir dans Claude » ou « Ouvrir dans ChatGPT ».
+  - Claude : `https://claude.ai/code/<remote_id>`, pour une session ouverte par Remote Control.
+  - Codex : `https://chatgpt.com/codex/open-app?codex_thread_id=<uuid>`.
+- Pas de bouton sans identifiant valide (terminal Claude sans Remote Control, par exemple) ou si la session n'est plus dans le résumé.
+- L'adresse s'ouvre dans l'app Claude ou ChatGPT (option `universalLinksOnly`), sinon dans Safari. Le journal note « ouverture dans Claude : app » ou « app absente, Safari ».
+- Si la page claude.ai s'ouvre alors que l'app est installée, iOS a retenu le navigateur pour ce site : appui long sur « Ouvrir dans Claude » dans projview (la PWA ou le site), puis « Ouvrir dans “Claude” ».
+
+À vérifier sur l'iPhone : une session Claude et une session Codex s'ouvrent dans la bonne app, sur la bonne conversation.
