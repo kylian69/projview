@@ -220,7 +220,8 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [x] HTTPS local, partie serveur : port 8443 et clé (D46) — 22/12/2026, `sha-732c0f5` ; en production : 200 avec la bonne empreinte, connexion refusée avec une autre, 401 sans jeton, 404 sur les autres routes
   - [ ] HTTPS local, partie iOS : clé épinglée, app réinstallée après le relevé du 25/12, puis jeton mobile changé
   - [x] Clé du port HTTPS rangée dans Vault, clé `mobile_tls_key` (**Kylian**) — 22/12/2026
-  - [ ] Essai du tunnel en 4G avec le jeton de service Access (**Kylian**)
+  - [x] Accès par le tunnel : application Access réservée au résumé et jeton de service `projview-iphone` (valable jusqu'au 22/12/2027) — 22/12/2026, créés par la session principale à la demande de Kylian ; depuis Internet : 200 avec les deux jetons, 403 sans jeton de service, 401 sans jeton mobile, reste de projview inchangé (302 vers la connexion)
+  - [ ] Jeton de service rangé dans Vault et essai du tunnel en 4G sur l'iPhone (**Kylian**)
   - [ ] Fréquence observée sur données réelles (relevé du 22/12 à 1 h 05 au 25/12 au matin)
 - [ ] 11.3 Live Activities locales et Dynamic Island
 - [ ] 11.4 Installation, réinstallation en Wi-Fi, renouvellement manuel documenté

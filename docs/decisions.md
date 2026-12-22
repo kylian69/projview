@@ -419,6 +419,7 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - La `staleDate` d'une Live Activity n'est jamais dans le passé au lancement, et la vue signale elle-même une donnée de plus de 15 min.
   - Un toucher sur un widget ou sur l'activité ouvre une page de session native. « Ouvrir dans projview » mène à Safari, pas à la PWA.
 - Raisons : c'est la seule méthode qui marche en 4G depuis le widget et en arrière-plan, sans modifier le serveur ni affaiblir Access. Le réseau local évite de dépendre du tunnel à la maison. Les choix d'affichage viennent des essais sur l'appareil : texte tronqué, activité invisible avec une échéance passée.
+- Mise en place (22/12/2026) : créés par la session principale, à la demande explicite de Kylian. Application Access « projview résumé mobile », limitée à `projview.lumero.fr/api/mobile/summary`, avec une seule règle « Service Auth » pour le jeton `projview-iphone`, valable un an (22/12/2027). L'application Access de projview n'a pas changé.
 
 ### D45 — Widgets iOS et résumé mobile (21/12/2026)
 
