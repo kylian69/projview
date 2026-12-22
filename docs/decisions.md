@@ -482,4 +482,4 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - Seul l'identifiant circule, validé par le client, le serveur et l'interface. L'adresse est construite à l'affichage.
   - Le fragment `#no_universal_links` garde le lien Claude dans le navigateur. Sans lui, iOS ouvre l'app.
   - Codex : `chatgpt.com/codex/open-app?codex_thread_id=…`, car ChatGPT n'a pas de page web pour lire un fil local.
-- Limite : un terminal Claude sans Remote Control n'a pas de bouton.
+- Limites : un terminal Claude sans Remote Control n'a pas de bouton. L'iPhone peut se mettre à ouvrir claude.ai dans le navigateur ; un appui long sur le bouton rétablit l'app (`docs/installation.md`).

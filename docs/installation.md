@@ -142,6 +142,7 @@ La page Session propose un lien vers la conversation d'origine :
 
 - Claude Code : la session doit être ouverte par Remote Control (service `claude-rc@` ou `/remote-control`). Le client lit son identifiant dans `~/.claude/sessions/<pid>.json`, un format non documenté par Anthropic : s'il change, le lien disparaît, sans autre effet. Une session déjà ouverte l'obtient au message suivant, une fois le client à jour.
 - Codex : l'identifiant du fil suffit. ChatGPT n'a pas de page web pour lire un fil local.
+- Si l'icône ouvre une page de connexion au lieu de l'app : appuyer longuement sur le bouton, puis choisir « Ouvrir dans “Claude” ». Les appuis suivants ouvrent de nouveau l'app (constaté le 22/12/2026).
 - Sans identifiant sûr, il n'y a pas de lien. Il n'ouvre la conversation que si l'appareil est connecté au bon compte.
 
 ### Réglages du serveur (phase 2)

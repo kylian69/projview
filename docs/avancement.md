@@ -257,7 +257,7 @@ Détail : `PLAN.md` et `docs/installation.md`. Codée le 22/12/2026 dans un work
   - [ ] Ordinateur, ChatGPT : la page essaie de lancer l'app, absente du PC du travail (22/12/2026) ; ouverture du fil non vérifiable sur ce poste
   - [x] Safari sur iPhone : Claude reste dans Safari, ChatGPT ouvre l'app — 22/12/2026
   - [x] Icône de l'écran d'accueil, ChatGPT : l'app s'ouvre — 22/12/2026
-  - [ ] Icône de l'écran d'accueil, Claude : une page web demande de se connecter au lieu d'ouvrir l'app (22/12/2026), cause à trouver
+  - [x] Icône de l'écran d'accueil, Claude : l'app s'ouvre — 22/12/2026, après un appui long puis « Ouvrir dans “Claude” » : l'iPhone ouvrait claude.ai dans le navigateur, depuis Notes aussi ; toujours bon après un passage par Safari
 - [ ] App iOS, après la 11.3 (session du MacBook)
 
 ## Améliorations hors phase
