@@ -465,6 +465,16 @@ Fini quand (phase 11) :
 - le renouvellement automatique est testé et documenté, ou sa non-faisabilité est expliquée ;
 - application native expirée ou supprimée, la PWA et ses notifications marchent comme avant.
 
+### Phase 12 — Codex complet et nouvel accueil
+
+Ajoutée le 22/12/2026, menée en parallèle de la phase 11, sans toucher à `ios/` ni au contrat du résumé mobile. Mode d'emploi : `docs/codex.md`.
+
+- Codex au niveau de Claude Code (D47) : coût en équivalent API, quotas, fichiers modifiés, patchs autorisables, pause et reprise après une limite.
+- Filtre par agent (Claude Code, Codex) dans les statistiques et l'historique.
+- Accueil décrit dans `docs/phase-10-accueil.md`, avec les notifications lues partagées entre les appareils (D48).
+
+Fini quand : un patch est autorisé puis un autre refusé depuis le téléphone ; une notification lue sur un appareil l'est sur l'autre ; le coût et les quotas de Codex s'affichent ; une limite met la session en pause.
+
 ## 5. Décisions
 
 Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisions.md`.
@@ -517,6 +527,8 @@ Validées le 11 décembre 2026. Le détail et les raisons sont dans `docs/decisi
 | D44 | Authentification iOS | réseau local d'abord, puis tunnel avec un jeton de service Access créé par Kylian et gardé dans le trousseau partagé ; îlot compact sans texte, `staleDate` jamais passée, page de session native |
 | D45 | Widgets iOS et résumé mobile | jeton mobile dédié (`PROJVIEW_MOBILE_TOKEN`), valable seulement pour `GET /api/mobile/summary` ; contrat du résumé (tokens sans les lectures du cache, `waiting` comme le badge, `limited_until`, `branch` des worktrees, dates sans fractions, moins de 4 Ko) ; exception ATS sur l'IP locale |
 | D46 | HTTPS local pour l'app iOS | port 8443 en TLS 1.3, réservé au résumé mobile ; clé publique du serveur épinglée dans l'app, sinon passage par le tunnel ; jeton mobile changé ensuite |
+| D47 | Codex complet | coût en équivalent API au tarif public ; patchs autorisables avec le PIN s'ils sont affichables en entier, contenu effacé à la clôture ; limite détectée par `PostModelRequest` ; reprise par `codex queue --resume`, désactivée par défaut |
+| D48 | Notifications lues partagées | une ligne par conversation, un même épisode ne compte qu'une fois ; lire une notification ne répond à aucune demande et ne change pas le badge |
 
 ## 6. Risques
 

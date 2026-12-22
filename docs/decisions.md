@@ -452,3 +452,24 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - Une fois la nouvelle app installée, le jeton mobile est changé.
 - Raisons : ni nom de domaine, ni autorité de certification, ni service tiers, et rien à renouveler. Limiter l'essai local au Wi-Fi de la maison demanderait de lire le nom du réseau (autorisation et localisation sur iOS), et un nom de Wi-Fi s'imite.
 - Limite : changer la clé oblige à réinstaller l'app avec la nouvelle empreinte.
+
+### D47 — Codex complet (22/12/2026, complète D41)
+
+- Contexte : phase 12. Codex est suivi depuis le 17/12, mais sans coût, quotas, fichiers modifiés ni pause après une limite, et ses patchs ne pouvaient pas être autorisés à distance.
+- Choix :
+  - Coût au tarif public d'OpenAI, présenté comme un équivalent API. Un modèle sans tarif public reste sans coût. Le résumé mobile n'envoie toujours pas de coût pour Codex (D45).
+  - Un patch est autorisable avec le PIN s'il est affichable en entier : 8 Kio au plus, sans secret reconnu ni dossier exclu. Il est relié à sa fin par une empreinte SHA-256, et son contenu est effacé à la clôture de la demande.
+  - Limite d'usage détectée par le hook `PostModelRequest`, car Codex n'envoie pas de `Stop` dans ce cas. L'heure de reprise vient du message d'erreur.
+  - Reprise par `codex queue --resume`, désactivée par défaut (`PROJVIEW_CODEX_AUTORESUME=1`).
+  - Les demandes MCP restent dans Codex.
+- Raisons : même suivi pour les deux agents, sans jamais autoriser à distance ce que Kylian ne voit pas en entier. Aucune vraie limite n'a encore été observée, d'où la reprise désactivée.
+
+### D48 — Notifications lues partagées (22/12/2026)
+
+- Contexte : phase 12, nouvel accueil (`docs/phase-10-accueil.md`), consulté depuis plusieurs appareils.
+- Choix :
+  - Une ligne par conversation, enregistrée quand Discord ou au moins un appareil a reçu l'alerte. Un même épisode ne compte qu'une fois.
+  - L'état lu ou non lu est partagé entre les appareils.
+  - Lire une notification ne répond à aucune demande et ne change pas le badge.
+  - Une page laissée ouverte sans activité ne marque rien comme lu.
+- Raisons : ne pas relire la même alerte sur chaque appareil, sans masquer une demande encore ouverte.

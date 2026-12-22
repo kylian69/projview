@@ -230,6 +230,18 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
 - [ ] Fini quand : limites de rafraîchissement identifiées et écrites
 - [ ] Fini quand : application native expirée, la PWA et ses notifications marchent comme avant
 
+## Phase 12 — Codex complet et nouvel accueil (D47, D48)
+
+Détail : `PLAN.md` et `docs/codex.md`. Codée le 22/12/2026 dans un worktree, en parallèle de la phase 11.
+
+- [x] Agent, coût, quotas et fichiers de Codex — 22/12/2026
+- [x] Patchs autorisables avec le PIN — 22/12/2026, essai local
+- [x] Pause et reprise après une limite — 22/12/2026, limite simulée
+- [x] Accueil et notifications partagées — 22/12/2026, essai local
+- [ ] Déploiement, client de la .27 et réapprobation dans `/hooks` (**Kylian**)
+- [ ] Recette au téléphone (**Kylian**)
+- [ ] Reprise constatée sur une vraie limite, puis activée
+
 ## Améliorations hors phase
 
 - [x] Curseur placé dans le champ du PIN au tap sur « Autoriser », et replacé après un PIN refusé (demande de Kylian) : essai au format téléphone sur un serveur local (focus sur le champ numérique, mauvais PIN puis bon PIN, décision `allow` reçue par le hook), 88 tests web, CI verte ; déployé `sha-33f0d31` — 17/12/2026
