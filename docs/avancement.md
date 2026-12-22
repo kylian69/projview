@@ -253,6 +253,11 @@ Détail : `PLAN.md` et `docs/installation.md`. Codée le 22/12/2026 dans un work
 - [x] Client, serveur et site — 22/12/2026, essai local
 - [x] Déploiement et client de la .27 — 22/12/2026 : serveur `sha-e6a653d` (schéma 19, migration d'abord essayée sur une copie de la base : aucune ligne perdue, 13 anciennes sessions de worktree reliées), client `v0.6.0-128-ge6a653d` ; identifiant reçu dans l'API pour une session active hors worktree
 - [ ] Recette : ordinateur, Safari sur iPhone, icône de l'écran d'accueil (**Kylian**)
+  - [x] Ordinateur, Claude : page web ouverte — 22/12/2026
+  - [ ] Ordinateur, ChatGPT : la page essaie de lancer l'app, absente du PC du travail (22/12/2026) ; ouverture du fil non vérifiable sur ce poste
+  - [x] Safari sur iPhone : Claude reste dans Safari, ChatGPT ouvre l'app — 22/12/2026
+  - [x] Icône de l'écran d'accueil, ChatGPT : l'app s'ouvre — 22/12/2026
+  - [ ] Icône de l'écran d'accueil, Claude : une page web demande de se connecter au lieu d'ouvrir l'app (22/12/2026), cause à trouver
 - [ ] App iOS, après la 11.3 (session du MacBook)
 
 ## Améliorations hors phase
