@@ -64,12 +64,15 @@ struct NetworkTests {
         #expect(throws: FetchError.address) { try config.validate() }
     }
 
+    /// Aucune exception ATS, sauf l'IP du MacBook pour le résumé d'essai.
     @Test func targetedATS() {
         let ats = Bundle.main.infoDictionary?["NSAppTransportSecurity"] as? [String: Any]
-        let domains = ats?["NSExceptionDomains"] as? [String: Any]
-        #expect(domains?.count == 1)
-        #expect(domains?["192.168.1.21"] != nil)
-        #expect(ats?["NSAllowsLocalNetworking"] == nil)
+        if Connection.local == Connection.server {
+            #expect(ats == nil)
+        } else {
+            #expect((ats?["NSExceptionDomains"] as? [String: Any])?.count == 1)
+            #expect(ats?["NSAllowsLocalNetworking"] == nil)
+        }
     }
 }
 

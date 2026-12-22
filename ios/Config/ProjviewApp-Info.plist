@@ -17,6 +17,7 @@
 			</array>
 		</dict>
 	</array>
+#ifdef PROJVIEW_LOCAL_IP
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSExceptionDomains</key>
@@ -28,6 +29,7 @@
             </dict>
         </dict>
 	</dict>
+#endif
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>projview lit le résumé des sessions sur le serveur du réseau local.</string>
 	<key>NSSupportsLiveActivities</key>
