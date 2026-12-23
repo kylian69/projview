@@ -117,6 +117,7 @@ func serve() error {
 	} else if n > 0 {
 		log.Info("coûts recalculés", "messages", n)
 	}
+	go checkpointLoop(ctx, log, st)
 	if cfg.RetentionDays > 0 {
 		go purgeLoop(ctx, log, "événements", time.Duration(cfg.RetentionDays)*24*time.Hour, st.PurgeEvents)
 	}
@@ -184,6 +185,35 @@ func serve() error {
 		return err
 	}
 	return nil
+}
+
+// slowCheckpoint est la durée au-delà de laquelle une recopie du journal est
+// signalée : le disque de la VM est alors saturé.
+const slowCheckpoint = time.Second
+
+// checkpointLoop recopie chaque minute le journal WAL dans la base, hors des
+// envois des clients.
+func checkpointLoop(ctx context.Context, log *slog.Logger, st *store.Store) {
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		start := time.Now()
+		pages, copied, err := st.Checkpoint(ctx)
+		d := time.Since(start)
+		switch {
+		case ctx.Err() != nil:
+			return
+		case err != nil:
+			log.Error("recopie du journal", "err", err, "duree_ms", d.Milliseconds())
+		case d > slowCheckpoint:
+			log.Warn("recopie du journal lente", "duree_ms", d.Milliseconds(), "blocs", pages, "recopies", copied)
+		}
+	}
 }
 
 // purgeLoop supprime chaque jour ce qui est plus ancien que keep : les
