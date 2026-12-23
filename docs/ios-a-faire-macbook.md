@@ -144,7 +144,7 @@ Après l'export du journal et la fusion des étapes 1 à 3, depuis `main` à jou
 
 Voir `PLAN.md`. Présenter d'abord un plan détaillé à Kylian.
 
-- [ ] Documenter dans `docs/ios.md` : première installation, mode développeur, confiance dans le certificat, association avec le MacBook, réinstallation en Wi-Fi, renouvellement manuel tous les 7 jours, Live Activity à relancer ensuite.
+- [x] Documenter dans `docs/ios.md` : première installation, mode développeur, confiance dans le certificat, association avec le MacBook, réinstallation en Wi-Fi, renouvellement manuel tous les 7 jours, Live Activity à relancer ensuite.
 - [ ] Essayer l'automatisation (`launchd`, `xcodebuild`, `devicectl`) sur une échéance réelle, ou expliquer pourquoi elle n'est pas fiable. Le renouvellement manuel suffit alors.
 
 À la fin : pousser la branche et résumer. `PLAN.md`, `docs/avancement.md` et `docs/decisions.md` restent modifiés par la session principale seulement.

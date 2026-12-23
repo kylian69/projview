@@ -305,3 +305,70 @@ Branche `claude/phase-13-ios`. Codée et testée sur le simulateur, pas encore i
 - Si la page claude.ai s'ouvre alors que l'app est installée, iOS a retenu le navigateur pour ce site : appui long sur « Ouvrir dans Claude » dans projview (la PWA ou le site), puis « Ouvrir dans “Claude” ».
 
 À vérifier sur l'iPhone : une session Claude et une session Codex s'ouvrent dans la bonne app, sur la bonne conversation.
+
+## 11.4 — Installation et renouvellement (23/12/2026)
+
+Avec un compte Apple gratuit, l'app cesse de s'ouvrir 7 jours après la création de son profil de signature. La PWA n'est pas concernée.
+
+### Constats
+
+- Xcode réutilise le profil en cache tant qu'il est valide : recompiler et réinstaller ne repousse donc pas l'échéance (vu le 22/12, date restée au 25/12).
+- Écarter les deux profils de projview (app et widgets) avant de compiler donne des profils neufs de 7 jours, même avant l'expiration. Essayé le 23/12 sans installation : échéance passée du 25/12 11 h 57 au 30/12 12 h 28.
+- Reste à constater sur l'iPhone : l'installation d'une version ainsi signée, et la relance de la Live Activity à l'ouverture (11.3).
+
+### Première installation
+
+1. Xcode > Réglages > Comptes : connecter le compte Apple. Copier `ios/Config/Local.xcconfig.example` en `Local.xcconfig` et y mettre le Team ID (fichier ignoré par Git).
+2. Relier l'iPhone par câble, le déverrouiller et toucher « Se fier ». L'association sert ensuite en Wi-Fi, sur le même réseau.
+3. iPhone : Réglages > Confidentialité et sécurité > Mode développeur, activer, redémarrer, confirmer.
+4. Compiler et installer (ci-dessous).
+5. Si iOS refuse d'ouvrir l'app : Réglages > Général > VPN et gestion de l'appareil, faire confiance au certificat de développement.
+
+### Renouvellement manuel
+
+Suffit à lui seul si l'automatisation n'est pas fiable. iPhone déverrouillé, sur le même Wi-Fi.
+
+1. Mettre de côté les profils dont le nom contient `fr.lumero.projview`, dans `~/Library/Developer/Xcode/UserData/Provisioning Profiles`. Les déplacer, sans les supprimer.
+2. Depuis `ios/`, sur `main` à jour, avec un `<UDID>` lu par `xcrun devicectl list devices` :
+
+```sh
+xcodebuild -project Projview.xcodeproj -scheme ProjviewApp -configuration Debug \
+  -destination 'generic/platform=iOS' -derivedDataPath build/dd -allowProvisioningUpdates build
+security cms -D -i build/dd/Build/Products/Debug-iphoneos/ProjviewApp.app/embedded.mobileprovision \
+  | plutil -extract ExpirationDate raw -
+xcrun devicectl device install app --device <UDID> build/dd/Build/Products/Debug-iphoneos/ProjviewApp.app
+```
+
+3. Vérifier la date avant d'installer. Ouvrir ensuite l'app pour relancer la Live Activity, que la réinstallation arrête.
+
+### Script `ios/outils/renouveler.sh`
+
+| Commande | Effet |
+|---|---|
+| `valider <commit>` | Enregistre le commit à installer. Refusé s'il n'est pas dans `origin/main` |
+| `a-blanc` | Vérifie l'échéance, la source et l'iPhone, sans signer ni installer |
+| `installer` | Signe et installe après confirmation, quelle que soit l'échéance. Nécessaire la première fois |
+| `auto` | Renouvelle s'il reste moins de 48 h. Appelé par `launchd` |
+| `activer`, `desactiver` | Pose ou retire la tâche automatique |
+| `etat` | Échéance, commit, tâche et dernières lignes du journal |
+
+- Tout est dans `~/Library/Application Support/projview-renouvellement` : copie du dépôt, script, journal. Une tâche de fond peut se voir refuser l'accès à `Documents`. Après une modification du script ou un nouveau commit à installer, relancer `valider`.
+- La tâche passe toutes les 15 min ; un passage manqué en veille est rattrapé au réveil. Rien ne tourne si le Mac est éteint ou la session fermée.
+- Un iPhone absent ou verrouillé fait attendre le passage suivant, avec une alerte s'il reste moins de 24 h. Trois signatures par jour au plus. Une alerte par jour et par motif.
+- Si le nouveau profil n'expire pas plus tard que l'ancien, rien n'est installé. En cas d'échec, les profils mis de côté sont remis.
+- L'échéance connue du script est celle de sa dernière installation : une installation faite à la main ne la met pas à jour.
+- Essais simulés, sans signature ni iPhone : `ios/outils/essais.sh`.
+
+### Rappel dans l'app
+
+L'app lit la date de son profil, l'affiche dans Réglages et programme une notification locale 24 h avant. Elle la remplace à chaque ouverture et à chaque réveil d'arrière-plan. iOS demande l'autorisation à la première ouverture. Après un renouvellement, l'ancien rappel peut encore apparaître tant que l'app n'a pas été ouverte.
+
+### Pannes courantes
+
+| Signe | À faire |
+|---|---|
+| « No Account » ou « No profiles » | Reconnecter le compte Apple dans Xcode > Réglages > Comptes |
+| `errSecInternalComponent` | Déverrouiller le trousseau : ouvrir la session du Mac, puis recommencer |
+| iPhone introuvable | Même Wi-Fi, iPhone déverrouillé ; sinon le relier par câble |
+| Deux iPhone associés | Le script s'arrête ; installer à la main |
+| « App non disponible » sur l'iPhone | Profil expiré : renouveler |
