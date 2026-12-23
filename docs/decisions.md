@@ -485,3 +485,11 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - Le fragment `#no_universal_links` garde le lien Claude dans le navigateur. Sans lui, iOS ouvre l'app.
   - Codex : `chatgpt.com/codex/open-app?codex_thread_id=…`, car ChatGPT n'a pas de page web pour lire un fil local.
 - Limites : un terminal Claude sans Remote Control n'a pas de bouton. L'iPhone peut se mettre à ouvrir claude.ai dans le navigateur ; un appui long sur le bouton rétablit l'app (`docs/installation.md`).
+
+### D50 — Recopie du journal SQLite hors des envois (23/12/2026)
+
+- Contexte : le 22/12/2026, 7 envois ont échoué après 2 s pendant que la CI de `pfm`, sur la même VM, créait environ 58 000 fichiers. SQLite recopiait son journal WAL dans la base pendant un envoi, sur l'unique connexion.
+- Choix : `wal_checkpoint(PASSIVE)` chaque minute sur une connexion dédiée ; `wal_autocheckpoint` porté à 16 000 blocs (environ 64 Mo), comme filet de sécurité ; avertissement au-delà d'une seconde.
+- Raison : les envois n'attendent plus cette recopie. Mesuré sur une copie, avec des synchronisations de 2,5 s : 193 échecs sur 230 avant, 0 sur 264 après.
+- Écarté : allonger le délai du client (règle du projet) ; `synchronous=OFF`, qui risque d'abîmer la base en cas de coupure.
+- Limite : une synchronisation reste possible dans l'envoi qui suit une recopie. Cause en production très probable, mais pas observée directement : à confirmer pendant les prochains jobs « Vérifications » de `pfm`.
