@@ -18,8 +18,9 @@ type rule struct {
 	re *regexp.Regexp
 	// repl est passé à ReplaceAllString : ${pre} garde le contexte.
 	repl string
-	// hint, s'il est donné, est un texte toujours présent quand re correspond :
+	// hint est un texte, en minuscules, toujours présent quand re correspond :
 	// sans lui, l'expression n'est pas essayée (le hook doit rester rapide).
+	// Vide : toujours essayée.
 	hint string
 }
 
@@ -37,48 +38,48 @@ const cliValue = `(?:"[^"$\n][^"\n]*"|'[^'\n]+'|[^\s"'|;&$-][^\s"'|;&]*)`
 
 var rules = []rule{
 	// Blocs de clé privée PEM (RSA, EC, OPENSSH, PGP…), sur plusieurs lignes.
-	{regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|$)`), Mask, "PRIVATE KEY"},
+	{regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|$)`), Mask, "private key"},
 	// En-tête Authorization (Bearer, Basic, jeton brut).
-	{regexp.MustCompile(`(?i)(?P<pre>\bauthorization\s*[:=]\s*"?(?:bearer|basic|token)?\s*)[^\s"',;]+`), "${pre}" + Mask, ""},
+	{regexp.MustCompile(`(?i)(?P<pre>\bauthorization\s*[:=]\s*"?(?:bearer|basic|token)?\s*)[^\s"',;]+`), "${pre}" + Mask, "authorization"},
 	// Bearer isolé (par ex. « -H 'Bearer xyz' »).
-	{regexp.MustCompile(`(?i)(?P<pre>\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}`), "${pre}" + Mask, ""},
+	{regexp.MustCompile(`(?i)(?P<pre>\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}`), "${pre}" + Mask, "bearer"},
 	// URL avec identifiants : scheme://user:motdepasse@hôte.
 	{regexp.MustCompile(`(?P<pre>[a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@]+:)[^\s@/]+(?P<post>@)`), "${pre}" + Mask + "${post}", "://"},
 	// Jetons à préfixe reconnaissable.
-	{regexp.MustCompile(`\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b`), Mask, ""},
+	{regexp.MustCompile(`\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b`), Mask, "gh"},
 	{regexp.MustCompile(`\bgithub_pat_[A-Za-z0-9_]{20,}\b`), Mask, "github_pat_"},
 	{regexp.MustCompile(`\bglpat-[A-Za-z0-9_-]{20,}\b`), Mask, "glpat-"},
-	{regexp.MustCompile(`\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}\b`), Mask, ""},
+	{regexp.MustCompile(`\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}\b`), Mask, "sk-"},
 	{regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`), Mask, ""},
-	{regexp.MustCompile(`\bxox[abposr]-[A-Za-z0-9-]{10,}\b`), Mask, ""},
-	{regexp.MustCompile(`\bhv[sbr]\.[A-Za-z0-9_-]{20,}\b`), Mask, ""},
-	{regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}\b`), Mask, "AIza"},
+	{regexp.MustCompile(`\bxox[abposr]-[A-Za-z0-9-]{10,}\b`), Mask, "xox"},
+	{regexp.MustCompile(`\bhv[sbr]\.[A-Za-z0-9_-]{20,}\b`), Mask, "hv"},
+	{regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}\b`), Mask, "aiza"},
 	{regexp.MustCompile(`https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[A-Za-z0-9_-]+`), "https://discord.com/api/webhooks/" + Mask, "/webhooks/"},
 	{regexp.MustCompile(`https://hooks\.slack\.com/services/[A-Za-z0-9/_-]+`), "https://hooks.slack.com/services/" + Mask, "hooks.slack.com"},
 	// JWT (en-tête et charge utile commencent par « {" », soit eyJ en base64).
-	{regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`), Mask, "eyJ"},
+	{regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`), Mask, "eyj"},
 	// Stripe, npm, PyPI.
-	{regexp.MustCompile(`\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b`), Mask, ""},
+	{regexp.MustCompile(`\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b`), Mask, "k_"},
 	{regexp.MustCompile(`\bwhsec_[A-Za-z0-9]{24,}\b`), Mask, "whsec_"},
 	{regexp.MustCompile(`\bnpm_[A-Za-z0-9]{36}\b`), Mask, "npm_"},
 	{regexp.MustCompile(`\bpypi-AgE[A-Za-z0-9_-]{50,}`), Mask, "pypi-"},
 	// Clé age, jeton de tunnel Cloudflare (JSON {"a":"… en base64, sans point),
 	// DigitalOcean, Tailscale, Docker Hub, Hugging Face.
-	{regexp.MustCompile(`\bAGE-SECRET-KEY-1[0-9A-Z]{20,}\b`), Mask, "AGE-SECRET"},
-	{regexp.MustCompile(`\beyJhIjoi[A-Za-z0-9+/_-]{40,}=*`), Mask, "eyJhIjoi"},
+	{regexp.MustCompile(`\bAGE-SECRET-KEY-1[0-9A-Z]{20,}\b`), Mask, "age-secret"},
+	{regexp.MustCompile(`\beyJhIjoi[A-Za-z0-9+/_-]{40,}=*`), Mask, "eyjhijoi"},
 	{regexp.MustCompile(`\bdop_v1_[a-f0-9]{64}\b`), Mask, "dop_v1_"},
 	{regexp.MustCompile(`\btskey-[a-z]+-[A-Za-z0-9-]{16,}`), Mask, "tskey-"},
 	{regexp.MustCompile(`\bdckr_pat_[A-Za-z0-9_-]{20,}`), Mask, "dckr_pat_"},
 	{regexp.MustCompile(`\bhf_[A-Za-z0-9]{30,}\b`), Mask, "hf_"},
 	// Adresse signée (Azure, S3).
-	{regexp.MustCompile(`(?i)(?P<pre>[?&](?:sig|signature|x-amz-signature)=)[^\s"'&]{16,}`), "${pre}" + Mask, ""},
+	{regexp.MustCompile(`(?i)(?P<pre>[?&](?:sig|signature|x-amz-signature)=)[^\s"'&]{16,}`), "${pre}" + Mask, "sig"},
 	// Cookies : en-têtes Cookie et Set-Cookie, puis curl -b nom=valeur.
-	{regexp.MustCompile(`(?i)(?P<pre>\b(?:set-)?cookie\s*:\s*[^\s"'=;]+=)[^\n"']+`), "${pre}" + Mask, ""},
+	{regexp.MustCompile(`(?i)(?P<pre>\b(?:set-)?cookie\s*:\s*[^\s"'=;]+=)[^\n"']+`), "${pre}" + Mask, "cookie"},
 	{regexp.MustCompile(`(?P<pre>\bcurl\b[^\n|;&]*?\s(?:-b|--cookie)[\s=]*["'][^\s"'=;]+=)[^\n"']+`), "${pre}" + Mask, "curl"},
 	{regexp.MustCompile(`(?P<pre>\bcurl\b[^\n|;&]*?\s(?:-b|--cookie)[\s=]*[^\s"'=;|&]+=)[^\s"'|;&$][^\s"'|;&]*`), "${pre}" + Mask, "curl"},
 	// Option suivie d'une espace puis de la valeur : --password valeur,
 	// --token "valeur". --password-file /chemin ne correspond pas.
-	{regexp.MustCompile(`(?i)(?P<pre>(?:^|[\s"'])--(?:password|passwd|pass|token|auth-token|secret|client-secret|api-key|apikey|api_key|access-key)\s+)(?:"[^"\n]*"|'[^'\n]*'|[^\s"'-][^\s"']*)`), "${pre}" + Mask, ""},
+	{regexp.MustCompile(`(?i)(?P<pre>(?:^|[\s"'])--(?:password|passwd|pass|token|auth-token|secret|client-secret|api-key|apikey|api_key|access-key)\s+)(?:"[^"\n]*"|'[^'\n]*'|[^\s"'-][^\s"']*)`), "${pre}" + Mask, "--"},
 	// Mot de passe collé à -p pour les clients MySQL (-pS3cret ; -P est le port).
 	{regexp.MustCompile(`(?P<pre>\b(?:mysql|mariadb|mysqldump|mysqladmin)\b[^\n|;&]*?\s-p)[^\s"'|;&]+`), "${pre}" + Mask, "-p"},
 	// curl -u utilisateur:motdepasse.
@@ -94,7 +95,7 @@ var rules = []rule{
 	// Ancien format des jetons Vault (s.…), trop court pour être cherché partout.
 	{regexp.MustCompile(`(?P<pre>\bvault\s+login\s+)s\.[A-Za-z0-9]{20,}`), "${pre}" + Mask, "vault"},
 	// Code PIN annoncé dans un texte (« PIN : 123456 », « le PIN est 123456 »).
-	{regexp.MustCompile(`(?i)(?P<pre>\bpin\s*(?:est|is|:|=)\s*)\d{4,8}\b`), "${pre}" + Mask, ""},
+	{regexp.MustCompile(`(?i)(?P<pre>\bpin\s*(?:est|is|:|=)\s*)\d{4,8}\b`), "${pre}" + Mask, "pin"},
 }
 
 // vault kv put chemin clé=valeur… : toutes les valeurs, quel que soit le nom
@@ -128,16 +129,34 @@ func looksSecret(v string) bool {
 // prise en entier, espaces compris.
 var assignRe = regexp.MustCompile(`(?im)(?:^\+?|[\s"'{,;&?]|--)(` + secretName + `)(\\?["']?\s*[:=]\s*)("[^\s"][^"\n]{2,}"|'[^\s'][^'\n]{2,}'|\\?["']?(?:[^\s"',;&\\]|\\[^\s"']){3,})`)
 
+// secretWords : tout nom reconnu par secretName et toute phrase reconnue par
+// proseRe contient l'un de ces mots (vault : vaultPutRe).
+var secretWords = []string{"token", "secret", "pass", "pwd", "mdp", "api", "access", "private", "credential", "vault"}
+
+func containsAny(s string, words []string) bool {
+	for _, w := range words {
+		if strings.Contains(s, w) {
+			return true
+		}
+	}
+	return false
+}
+
 // String masque les secrets d'un texte.
 func String(s string) string {
 	if s == "" {
 		return s
 	}
+	// Le masquage ne fait que retirer du texte : low reste valable ensuite.
+	low := strings.ToLower(s)
 	for _, r := range rules {
-		if r.hint != "" && !strings.Contains(s, r.hint) {
+		if r.hint != "" && !strings.Contains(low, r.hint) {
 			continue
 		}
 		s = r.re.ReplaceAllString(s, r.repl)
+	}
+	if !containsAny(low, secretWords) {
+		return s
 	}
 	s = vaultPutRe.ReplaceAllStringFunc(s, func(m string) string {
 		return vaultPairRe.ReplaceAllString(m, "${1}"+Mask)
