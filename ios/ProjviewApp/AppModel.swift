@@ -60,6 +60,8 @@ final class AppModel {
         defer { opening = false; loading = false }
         _ = try? await SummaryClient(store: store, secrets: secrets, log: log).fetch(from: .app)
         await LiveActivityController.reconcile(store: store, follows: followStore, log: log)
+        // Sans attendre : la question posée par iOS ne doit rien bloquer.
+        Task { [log] in await ExpiryReminder.schedule(ask: true, log: log) }
         WidgetCenter.shared.reloadAllTimelines()
         reloadFromStore()
     }
