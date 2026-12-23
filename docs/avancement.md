@@ -274,4 +274,5 @@ Détail : `PLAN.md` et `docs/installation.md`. Codée le 22/12/2026 dans un work
 - [x] Vérifier sur l'iPhone que le clavier numérique s'ouvre seul (**Kylian**) — constaté par Kylian le 17/12/2026
 - [x] Une seule reprise automatique par session après une limite d'usage (D32, complément) : trois attentes simultanées essayées avec le vrai programme, un seul réveil ; client de la .27 `v0.6.0-146-g97e8842` — 23/12/2026
 - [x] Recopie du journal SQLite hors des envois (D50) : 0 échec sur 264 envois avec un disque ralenti, 193 sur 230 avant ; déployé `sha-97fead1` — 23/12/2026
-- [ ] Confirmer D50 en production : aucun « envoi différé » sur la .27 pendant les prochains jobs « Vérifications » de `pfm`
+- [x] Connexions de lecture séparées (D52), après un blocage constaté pendant le job `pfm` du 23/12 à 12 h 50 : envois en échec 17 → 5 à 8 sur 208 avec un disque ralenti — 23/12/2026
+- [ ] Confirmer D50 et D52 en production : aucun « envoi différé » sur la .27 pendant plusieurs jobs « Vérifications » de `pfm`, avec des sessions actives
