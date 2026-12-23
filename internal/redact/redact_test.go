@@ -56,6 +56,38 @@ func TestStringMasque(t *testing.T) {
 		{"npm", "//registry.npmjs.org/:_authToken " + "npm_" + fake("", 36), "npm_" + fake("", 36), "registry"},
 		{"pypi", "pypi-AgE" + fake("", 60), "pypi-AgE" + fake("", 60), ""},
 		{"slack webhook", "https://hooks.slack.com/services/T000/B000/" + fake("", 24), fake("", 24), "hooks.slack.com/services/"},
+		// Essai du 23/12/2026 : formats encore en clair.
+		{"sshpass", "sshpass -p S3cretXYZ ssh root@10.0.0.1", "S3cretXYZ", "ssh root@10.0.0.1"},
+		{"sshpass collé", "sshpass -p'S3cret XYZ' ssh root@10.0.0.1", "S3cret XYZ", "ssh root@10.0.0.1"},
+		{"docker login -p", "docker login ghcr.io -u moi -p S3cretXYZ", "S3cretXYZ", "docker login ghcr.io -u moi -p"},
+		{"redis-cli -a", "redis-cli -h redis -a S3cretXYZ ping", "S3cretXYZ", " ping"},
+		{"openssl -k", "openssl enc -aes-256-cbc -k S3cretXYZ -in a", "S3cretXYZ", " -in a"},
+		{"openssl pass:", "openssl rsa -passin pass:S3cretXYZ -in a", "S3cretXYZ", "-passin pass:"},
+		{"password-stdin", "echo 'S3cretXYZ' | docker login -u moi --password-stdin", "S3cretXYZ", "--password-stdin"},
+		{"vault login", "vault login s." + fake("", 24), fake("", 24), "vault login"},
+		{"vault kv put", "vault kv put secret/app cle=S3cretXYZ note='autre valeur'", "S3cretXYZ", "secret/app cle="},
+		{"vault kv put, seconde clé", "vault kv put secret/app cle=S3cretXYZ note='autre valeur'", "autre valeur", "note="},
+		{"age", "clé AGE-SECRET-KEY-1" + strings.Repeat("QPZRY9X8", 7), "QPZRY9X8", "clé"},
+		{"tunnel cloudflare", "cloudflared service install eyJhIjoi" + fake("", 90), fake("", 90), "service install"},
+		{"cookie", "curl -H 'Cookie: session=" + fake("", 30) + "; b=S3cretXYZ' https://x", "S3cretXYZ", "Cookie: session="},
+		{"set-cookie", "Set-Cookie: projview=" + fake("", 30) + "; HttpOnly", fake("", 30), "projview="},
+		{"curl -b", "curl -b 'a=1; session=S3cretXYZ' https://x", "S3cretXYZ", "https://x"},
+		{"curl -b sans guillemets", "curl -b session=S3cretXYZ https://x", "S3cretXYZ", "https://x"},
+		{"discord webhook versionné", "https://discord.com/api/v10/webhooks/123456/abcDEF_ghi", "abcDEF_ghi", "discord.com/api/webhooks/"},
+		{"discord webhook ptb", "https://ptb.discord.com/api/webhooks/123456/abcDEF_ghi", "abcDEF_ghi", "discord.com/api/webhooks/"},
+		{"adresse signée", "https://x/y?a=1&sig=" + fake("", 40) + "&b=2", fake("", 40), "&b=2"},
+		{"digitalocean", "dop_v1_" + strings.Repeat("a1b2c3d4", 8), "a1b2c3d4", ""},
+		{"tailscale", "tskey-auth-" + fake("", 30), fake("", 30), ""},
+		{"docker hub", fake("dckr_pat_", 27), fake("dckr_pat_", 27), ""},
+		{"yaml entre apostrophes", "MYSQL_ROOT_PASSWORD: 'S3cretXYZ'", "S3cretXYZ", "MYSQL_ROOT_PASSWORD: '"},
+		{"valeur avec espaces", `PASSWORD="un S3cretXYZ long" cmd`, "S3cretXYZ long", `" cmd`},
+		{"json échappé", `curl -d "{\"password\":\"S3cretXYZ\",\"b\":1}"`, "S3cretXYZ", `\"b\":1`},
+		{"valeur avec barre inverse", `GH_TOKEN=ab\cdS3cretXYZ cmd`, "S3cretXYZ", " cmd"},
+		{"passphrase", "passphrase=S3cretXYZ", "S3cretXYZ", "passphrase="},
+		{"mdp", "mdp: S3cretXYZ", "S3cretXYZ", "mdp:"},
+		{"mot de passe", "le mot de passe est S3cretXYZ pour la base", "S3cretXYZ", "pour la base"},
+		{"mot de passe entre accents graves", "Mot de passe : `S3cretXYZ`", "S3cretXYZ", "Mot de passe"},
+		{"code PIN", "le PIN est 493817, merci", "493817", ", merci"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -96,6 +128,24 @@ func TestStringFauxPositifs(t *testing.T) {
 		"mysql -P 3306 -h db",
 		"curl -u admin https://x",
 		"DB_PASS_FILE=/run/secrets/db",
+		// Essai du 23/12/2026 : références et phrases sans secret.
+		`sshpass -p "$SSH_PW" ssh root@10.0.0.1`,
+		"sshpass -f /run/secrets/ssh ssh root@10.0.0.1",
+		`echo "$GHCR_PAT" | docker login ghcr.io -u moi --password-stdin`,
+		"docker run -p 8090:8090 projview",
+		"mkdir -p a/b && docker login ghcr.io",
+		"vault kv put -mount=secret app cle=@valeur.txt autre=- encore=$VALEUR",
+		"vault kv get -field=cle secret/app",
+		"curl -b cookies.txt -c cookies.txt https://x",
+		"le mot de passe est demandé à chaque ouverture",
+		"mot de passe : voir Vault",
+		"le PIN est demandé, 5 essais au plus",
+		`url := "token=" + valeur + "&b=1"`,
+		`PASSWORD="" cmd`,
+		"fetch(path, { credentials: 'same-origin' })",
+		"USING fts5(texte, tokenize='unicode61 remove_diacritics 2')",
+		"{'tokens_in': 3160, 'tokens_out': 4512}",
+		`postgres_password: "{{ vault_postgres_password }}"`,
 	}
 	for _, in := range cases {
 		if got := String(in); got != in {
@@ -105,7 +155,8 @@ func TestStringFauxPositifs(t *testing.T) {
 }
 
 func TestStringIdempotent(t *testing.T) {
-	in := "API_KEY=abcdef123 et Authorization: Bearer xyz12345678 ; mysql -pS3cret ; curl -u a:b1c2 x ; --token abc123 ; DB_PASS=zzz999"
+	in := "API_KEY=abcdef123 et Authorization: Bearer xyz12345678 ; mysql -pS3cret ; curl -u a:b1c2 x ; --token abc123 ; DB_PASS=zzz999" +
+		" ; sshpass -p abc123 ssh x ; vault kv put a b='c d' ; Cookie: a=b\nPASSWORD='un deux' ; mot de passe : abc123 ; PIN : 1234"
 	once := String(in)
 	if twice := String(once); twice != once {
 		t.Errorf("non idempotent :\n%q\n%q", once, twice)
