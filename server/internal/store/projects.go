@@ -396,12 +396,16 @@ func scanProject(r scanner) (Project, error) {
 }
 
 // fillLatest complète le projet avec ses racines et son dernier instantané.
+// Sans detail, seul l'instantané de la racine la plus récente est lu : les
+// autres (jusqu'à 256 Kio chacun) ne serviraient à rien.
 func (s *Store) fillLatest(ctx context.Context, p *Project, detail bool) error {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.ro.QueryContext(ctx, `
 		SELECT r.machine, r.path, r.branch, r.git, r.last_snapshot_at,
+			CASE WHEN ? OR ROW_NUMBER() OVER (ORDER BY r.last_snapshot_at DESC, r.rowid) = 1 THEN
 			COALESCE((SELECT detail FROM snapshots sn WHERE sn.project_id = r.project_id
 				AND sn.machine = r.machine AND sn.root_path = r.path ORDER BY taken_at DESC, id DESC LIMIT 1), '')
-		FROM project_roots r WHERE r.project_id = ? ORDER BY r.last_snapshot_at DESC`, p.ID)
+			ELSE '' END
+		FROM project_roots r WHERE r.project_id = ? ORDER BY r.last_snapshot_at DESC, r.rowid`, detail, p.ID)
 	if err != nil {
 		return err
 	}
@@ -436,7 +440,7 @@ func (s *Store) fillLatest(ctx context.Context, p *Project, detail bool) error {
 		return err
 	}
 	var c CommitView
-	err = s.db.QueryRowContext(ctx, `SELECT hash, ts, subject, files FROM commits WHERE project_id = ?
+	err = s.ro.QueryRowContext(ctx, `SELECT hash, ts, subject, files FROM commits WHERE project_id = ?
 		ORDER BY ts DESC, id DESC LIMIT 1`, p.ID).Scan(&c.Hash, &c.TS, &c.Subject, &c.Files)
 	if err == nil {
 		p.LastCommit = &c
@@ -451,7 +455,7 @@ func (s *Store) fillLatest(ctx context.Context, p *Project, detail bool) error {
 
 // ListProjects renvoie tous les projets, les plus récemment actifs d'abord.
 func (s *Store) ListProjects(ctx context.Context, now time.Time) ([]Project, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+projectColumns+" FROM projects p ORDER BY 11 DESC LIMIT 500",
+	rows, err := s.ro.QueryContext(ctx, "SELECT "+projectColumns+" FROM projects p ORDER BY 11 DESC LIMIT 500",
 		fmtTime(now.Add(-ActiveWithin)))
 	if err != nil {
 		return nil, err
@@ -482,7 +486,7 @@ func (s *Store) ListProjects(ctx context.Context, now time.Time) ([]Project, err
 
 // GetProject renvoie un projet avec ses racines et leur dernier instantané.
 func (s *Store) GetProject(ctx context.Context, id int64, now time.Time) (Project, error) {
-	p, err := scanProject(s.db.QueryRowContext(ctx, "SELECT "+projectColumns+" FROM projects p WHERE p.id = ?",
+	p, err := scanProject(s.ro.QueryRowContext(ctx, "SELECT "+projectColumns+" FROM projects p WHERE p.id = ?",
 		fmtTime(now.Add(-ActiveWithin)), id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, ErrNotFound
@@ -531,13 +535,13 @@ const (
 func (s *Store) ProjectTimeline(ctx context.Context, id int64) (Timeline, error) {
 	t := Timeline{Commits: []CommitView{}, Sessions: []TimelineSession{}, Progress: []ProgressPoint{}}
 	var one int
-	if err := s.db.QueryRowContext(ctx, "SELECT 1 FROM projects WHERE id = ?", id).Scan(&one); err != nil {
+	if err := s.ro.QueryRowContext(ctx, "SELECT 1 FROM projects WHERE id = ?", id).Scan(&one); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return t, ErrNotFound
 		}
 		return t, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT hash, ts, subject, files, COALESCE(session_id, '') FROM (
+	rows, err := s.ro.QueryContext(ctx, `SELECT hash, ts, subject, files, COALESCE(session_id, '') FROM (
 		SELECT hash, ts, subject, files, session_id, id FROM commits WHERE project_id = ? ORDER BY ts DESC, id DESC LIMIT ?)
 		ORDER BY ts, id`, id, TimelineCommits)
 	if err != nil {
@@ -552,7 +556,7 @@ func (s *Store) ProjectTimeline(ctx context.Context, id int64) (Timeline, error)
 		t.Commits = append(t.Commits, c)
 	}
 	_ = rows.Close()
-	rows, err = s.db.QueryContext(ctx, `SELECT id, COALESCE(NULLIF(title, ''), last_prompt), started_at,
+	rows, err = s.ro.QueryContext(ctx, `SELECT id, COALESCE(NULLIF(title, ''), last_prompt), started_at,
 		COALESCE(ended_at, last_event_at), state, machine, model, cost_usd FROM (
 		SELECT * FROM sessions WHERE project_id = ? ORDER BY started_at DESC LIMIT ?) ORDER BY started_at`,
 		id, TimelineSessions)
@@ -568,7 +572,7 @@ func (s *Store) ProjectTimeline(ctx context.Context, id int64) (Timeline, error)
 		t.Sessions = append(t.Sessions, x)
 	}
 	_ = rows.Close()
-	rows, err = s.db.QueryContext(ctx, `SELECT taken_at, machine, root_path, checked, checkbox_total
+	rows, err = s.ro.QueryContext(ctx, `SELECT taken_at, machine, root_path, checked, checkbox_total
 		FROM snapshots WHERE project_id = ? ORDER BY taken_at LIMIT 5000`, id)
 	if err != nil {
 		return t, err
@@ -590,7 +594,7 @@ func (s *Store) ProjectSessions(ctx context.Context, id int64, before string, li
 	if before == "" {
 		before = "9999"
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT "+sessionColumns+` FROM sessions
+	rows, err := s.ro.QueryContext(ctx, "SELECT "+sessionColumns+` FROM sessions
 		WHERE project_id = ? AND started_at < ? ORDER BY started_at DESC LIMIT ?`, id, before, limit)
 	if err != nil {
 		return nil, err

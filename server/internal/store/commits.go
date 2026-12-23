@@ -168,7 +168,7 @@ const SessionCommitsMax = 500
 // SessionCommits renvoie les commits rattachés à une session, du plus récent
 // au plus ancien.
 func (s *Store) SessionCommits(ctx context.Context, id string) ([]CommitView, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT hash, ts, subject, files FROM commits
+	rows, err := s.ro.QueryContext(ctx, `SELECT hash, ts, subject, files FROM commits
 		WHERE session_id = ? ORDER BY ts DESC, id DESC LIMIT ?`, id, SessionCommitsMax)
 	if err != nil {
 		return nil, err
@@ -187,7 +187,7 @@ func (s *Store) SessionCommits(ctx context.Context, id string) ([]CommitView, er
 		return nil, err
 	}
 	var web string
-	err = s.db.QueryRowContext(ctx, `SELECT p.web_url FROM sessions x JOIN projects p ON p.id = x.project_id
+	err = s.ro.QueryRowContext(ctx, `SELECT p.web_url FROM sessions x JOIN projects p ON p.id = x.project_id
 		WHERE x.id = ?`, id).Scan(&web)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
@@ -219,7 +219,7 @@ func (s *Store) SessionFiles(ctx context.Context, id string) ([]SessionFile, err
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT text, n, ts FROM history_items
+	rows, err := s.ro.QueryContext(ctx, `SELECT text, n, ts FROM history_items
 		WHERE session_id = ? AND kind = ? ORDER BY n DESC, ts DESC LIMIT ?`, id, HistFile, SessionFilesMax)
 	if err != nil {
 		return nil, err
@@ -259,7 +259,7 @@ func (s *Store) blobBase(ctx context.Context, sess Session) (string, error) {
 		return "", nil
 	}
 	var web string
-	if err := s.db.QueryRowContext(ctx, "SELECT web_url FROM projects WHERE id = ?", *sess.ProjectID).Scan(&web); err != nil {
+	if err := s.ro.QueryRowContext(ctx, "SELECT web_url FROM projects WHERE id = ?", *sess.ProjectID).Scan(&web); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", nil
 		}
@@ -270,7 +270,7 @@ func (s *Store) blobBase(ctx context.Context, sess Session) (string, error) {
 		return "", nil
 	}
 	var root, branch string
-	err = s.db.QueryRowContext(ctx, `SELECT r.path, r.branch FROM project_roots r WHERE r.machine = ? AND `+underRoot+`
+	err = s.ro.QueryRowContext(ctx, `SELECT r.path, r.branch FROM project_roots r WHERE r.machine = ? AND `+underRoot+`
 		ORDER BY length(r.path) DESC LIMIT 1`, sess.Machine, sess.Cwd, sess.Cwd).Scan(&root, &branch)
 	if errors.Is(err, sql.ErrNoRows) || branch == "" {
 		return "", nil

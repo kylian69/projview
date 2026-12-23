@@ -73,7 +73,7 @@ func (s *Store) GetNotification(ctx context.Context, sessionID string) (Notifica
 // ListNotifications renvoie les notifications, non lues d'abord, puis de la
 // plus récente à la plus ancienne.
 func (s *Store) ListNotifications(ctx context.Context) ([]Notification, error) {
-	rows, err := s.db.QueryContext(ctx, notificationSelect+
+	rows, err := s.ro.QueryContext(ctx, notificationSelect+
 		"ORDER BY n.read_at != '', n.created_at DESC, n.session_id LIMIT ?", MaxNotifications)
 	if err != nil {
 		return nil, err

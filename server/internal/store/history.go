@@ -331,7 +331,7 @@ func (s *Store) journal(ctx context.Context, f HistoryFilter, from, to string) (
 	if beforeAt == "" {
 		beforeAt = "9999"
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT `+historySessionColumns+` FROM sessions s
+	rows, err := s.ro.QueryContext(ctx, `SELECT `+historySessionColumns+` FROM sessions s
 		WHERE s.last_event_at >= ? AND s.started_at < ?
 		  AND (s.last_event_at < ? OR (s.last_event_at = ? AND s.id < ?))
 		  AND `+sessionFilter+`
@@ -369,7 +369,7 @@ func (s *Store) search(ctx context.Context, f HistoryFilter, match, from, to str
 	for _, k := range f.Kinds {
 		kinds[k] = true
 	}
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.ro.QueryContext(ctx, `
 		SELECT h.session_id, h.ts, h.kind, h.n,
 			snippet(history_fts, 0, char(2), char(3), '…', 24)
 		FROM history_fts JOIN history_items h ON h.id = history_fts.rowid
@@ -451,7 +451,7 @@ func (s *Store) search(ctx context.Context, f HistoryFilter, match, from, to str
 		picked = picked[:f.Limit]
 	}
 	for _, sid := range picked {
-		h, err := scanHistorySession(s.db.QueryRowContext(ctx,
+		h, err := scanHistorySession(s.ro.QueryRowContext(ctx,
 			`SELECT `+historySessionColumns+` FROM sessions s WHERE s.id = ?`, sid))
 		if err != nil {
 			return page, err

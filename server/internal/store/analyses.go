@@ -70,7 +70,7 @@ func (s *Store) InsertAnalysis(ctx context.Context, machine string, a analysisda
 // ProjectAnalyses renvoie les analyses d'un projet, des plus récentes aux plus
 // anciennes (limit au plus).
 func (s *Store) ProjectAnalyses(ctx context.Context, id int64, limit int) ([]Analysis, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, project_id, created_at, machine, model, trigger,
+	rows, err := s.ro.QueryContext(ctx, `SELECT id, project_id, created_at, machine, model, trigger,
 		cost_usd, duration_ms, num_turns, result FROM analyses
 		WHERE project_id = ? ORDER BY created_at DESC, id DESC LIMIT ?`, id, limit)
 	if err != nil {

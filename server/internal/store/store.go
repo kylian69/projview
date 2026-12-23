@@ -24,7 +24,12 @@ const TimeFormat = "2006-01-02T15:04:05.000Z"
 
 // Store enveloppe la connexion à la base.
 type Store struct {
+	// db est la connexion d'écriture, unique : envois, migrations, et toute
+	// méthode qui lit et écrit ensemble.
 	db *sql.DB
+	// ro sert aux lectures seules (interface, résumé, alertes). En mode WAL,
+	// une lecture lente n'y retient plus les envois (23/12/2026).
+	ro *sql.DB
 	// ckpt ne sert qu'à Checkpoint : le travail disque se fait ainsi hors de
 	// la connexion des envois.
 	ckpt *sql.DB
@@ -69,8 +74,7 @@ func Open(ctx context.Context, path string, opts ...Option) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ouverture de la base : %w", err)
 	}
-	// Un seul utilisateur et un faible volume : une connexion unique évite
-	// toute contention d'écriture (SQLITE_BUSY).
+	// Une seule connexion d'écriture : aucune contention (SQLITE_BUSY).
 	db.SetMaxOpenConns(1)
 	// Ouverte au premier Checkpoint seulement (sql.Open ne se connecte pas).
 	ckpt, err := openDB(path, "busy_timeout(5000)", "synchronous(NORMAL)")
@@ -79,7 +83,17 @@ func Open(ctx context.Context, path string, opts ...Option) (*Store, error) {
 		return nil, fmt.Errorf("ouverture de la base : %w", err)
 	}
 	ckpt.SetMaxOpenConns(1)
-	s := &Store{db: db, ckpt: ckpt, loc: DefaultLocation()}
+	// Ouverte à la première lecture, donc après les migrations. query_only :
+	// une écriture y échoue au lieu de concurrencer la connexion d'écriture.
+	ro, err := openDB(path, "busy_timeout(5000)", "query_only(1)", "temp_store(MEMORY)")
+	if err != nil {
+		_ = db.Close()
+		_ = ckpt.Close()
+		return nil, fmt.Errorf("ouverture de la base : %w", err)
+	}
+	ro.SetMaxOpenConns(maxReaders)
+	ro.SetMaxIdleConns(maxReaders)
+	s := &Store{db: db, ro: ro, ckpt: ckpt, loc: DefaultLocation()}
 	for _, o := range opts {
 		o(s)
 	}
@@ -97,6 +111,10 @@ func Open(ctx context.Context, path string, opts ...Option) (*Store, error) {
 // maxWALPages borne le journal WAL (64 Mo en blocs de 4 Ko) si Checkpoint ne
 // passe plus : au-delà, SQLite le recopie lui-même pendant un envoi.
 const maxWALPages = 16000
+
+// maxReaders borne les lectures simultanées ; chaque connexion garde environ
+// 2 Mo de cache.
+const maxReaders = 4
 
 func openDB(path string, pragmas ...string) (*sql.DB, error) {
 	q := url.Values{}
@@ -119,11 +137,13 @@ func (s *Store) Checkpoint(ctx context.Context) (pages, copied int, err error) {
 
 // Close ferme la base.
 func (s *Store) Close() error {
+	_ = s.ro.Close()
 	_ = s.ckpt.Close()
 	return s.db.Close()
 }
 
-// Ping vérifie que la base répond.
+// Ping vérifie que la connexion d'écriture répond : c'est elle dont dépendent
+// les envois. Une lecture lente ne la retient pas.
 func (s *Store) Ping(ctx context.Context) error {
 	var one int
 	if err := s.db.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
