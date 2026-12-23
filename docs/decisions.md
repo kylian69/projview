@@ -510,3 +510,13 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Choix : une connexion d'écriture unique et 4 connexions de lecture au plus (`query_only`, `temp_store` en mémoire). Les méthodes qui lisent et écrivent ensemble restent sur la première, que teste `/api/health`. `/api/projects` ne lit que le dernier instantané utile.
 - Raison : en mode WAL, une lecture ne retient pas les écritures. Mesuré sur une copie, lectures disque ralenties de 20 ms : 17 envois échoués sur 208 avant, 5 à 8 après ; contrôles de santé en échec : 2 avant, 0 après.
 - Limite : l'enregistrement d'un envoi lit aussi le disque et peut encore dépasser 2 s. Un cache SQLite de 16 Mo (5 échecs → 1 en essai) est gardé en réserve, si des envois sont encore différés pendant les jobs de `pfm`.
+
+### D53 — Masquage complété et base remasquée (23/12/2026)
+
+- Contexte : essai du 23/12/2026 avec 33 formats de secrets factices, la plupart restaient lisibles : `sshpass -p`, `docker login -p`, `redis-cli -a`, `vault kv put`, valeurs entre apostrophes ou avec espaces, cookies, jetons de tunnel Cloudflare, mots de passe et PIN écrits dans une phrase.
+- Choix :
+  - Ces formats sont masqués par le client avant envoi et par le serveur à l'ingestion.
+  - La migration 20 repasse le masquage sur tout le texte en base, y compris les colonnes oubliées par la migration 12. Elle écrase l'ancien texte dans le fichier (`secure_delete`) et reconstruit l'index de recherche. Elle est irréversible.
+  - Avec les outils ajoutés, les références (`"$VAR"`, `@fichier`, gabarits) restent lisibles.
+- Raisons : masquer seulement les nouveaux envois laisserait les anciens secrets en base. Une commande qui ne contient qu'une référence n'expose rien et doit rester autorisable à distance.
+- Limites : `net use` n'est pas couvert, ni un mot de passe fait seulement de lettres au milieu d'une phrase. Les copies d'avant la migration (`sauvegardes/` sur la VM 104, sauvegardes PBS) gardent l'ancien texte : un vrai mot de passe tapé dans l'un de ces formats est à changer.
