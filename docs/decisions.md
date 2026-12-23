@@ -191,7 +191,8 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Limites :
   - le passage par une vraie limite dans une session Remote Control reste à constater ;
   - si la session est fermée pendant l'attente, le hook meurt avec elle, sans effet ;
-  - si Kylian relance la session à la main avant l'heure prévue, le réveil arrive quand même : le message demande de ne pas refaire ce qui est déjà fait.
+  - si Kylian relance la session à la main juste avant l'heure prévue et qu'aucun outil ni tour n'est encore terminé, le réveil arrive quand même : le message demande de ne pas refaire ce qui est déjà fait.
+- Complément du 23/12/2026 : une seule attente par session. Le 23/12, une même limite a réveillé trois fois la session principale, « essai 1 sur 3 » à chaque fois ; cause probable : chaque message bloqué lançait sa propre attente. La dernière attente remplace maintenant les précédentes (fichier `<session_id>.wait` à côté du compteur, mécanisme déjà utilisé pour Codex, D47). Elle est annulée quand la conversation a repris : tour réussi (`Stop`) ou outil terminé par le fil principal (`PostToolUse`). Un événement parti avant l'arrêt ne l'annule pas.
 
 ## 2026-12-13 — Phase 4
 

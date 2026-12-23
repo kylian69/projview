@@ -68,7 +68,8 @@ type Options struct {
 	Now    func() time.Time
 	Sleep  func(time.Duration)
 	// Stale, si elle est fournie, dit que cette attente n'a plus lieu d'être
-	// (le fil a repris, ou une limite plus récente a pris le relais).
+	// (le fil a repris, ou une limite plus récente a pris le relais). nil :
+	// Run réserve elle-même l'attente de la session (Claim).
 	Stale func() bool
 }
 
@@ -136,12 +137,21 @@ func Run(stdin io.Reader, o Options) (code int) {
 		send(PhaseSkipped, map[string]any{"reason": "max_attempts"})
 		return 0
 	}
+	if o.Stale == nil {
+		stale, err := Claim(o.Dir, sid, start)
+		if err != nil {
+			o.Hook.Log.Printf("resume-wait : attente unique : %v", err)
+		} else {
+			o.Stale = stale
+		}
+	}
 	msg := hookdata.Str(ev, "last_assistant_message") + " " + hookdata.Str(ev, "error_details")
 	reset, ok := limits.ResetAt(msg, start)
 	if !ok {
 		reset = start.Add(Retry)
 	}
 	if reset.Sub(start) > MaxWait {
+		_ = os.Remove(WaitFile(o.Dir, sid))
 		send(PhaseSkipped, map[string]any{"reason": "too_far", "resets_at": stamp(reset)})
 		return 0
 	}
@@ -161,12 +171,14 @@ func Run(stdin io.Reader, o Options) (code int) {
 	}
 
 	if cancelled(o.Hook, sid) {
+		_ = os.Remove(WaitFile(o.Dir, sid))
 		send(PhaseSkipped, map[string]any{"reason": "cancelled"})
 		return 0
 	}
 	if err := writeCount(o.Dir, sid, attempt); err != nil {
 		o.Hook.Log.Printf("resume-wait : compteur : %v", err)
 	}
+	_ = os.Remove(WaitFile(o.Dir, sid))
 	send(PhaseFired, map[string]any{"attempt": attempt})
 	_, _ = fmt.Fprintf(o.Stderr, Message+"\n", attempt, MaxAttempts)
 	return ExitWake
@@ -207,6 +219,28 @@ func cancelled(o hook.Options, sid string) bool {
 		return false
 	}
 	return body.Cancelled
+}
+
+// WaitFile est le fichier qui désigne la seule attente en cours d'une session.
+// « projview hook » l'efface quand la conversation a repris.
+func WaitFile(dir, sid string) string { return filepath.Join(dir, sid+".wait") }
+
+// Claim réserve l'attente de la session, à la place de toute attente plus
+// ancienne : chaque message bloqué par la limite lance la sienne, une seule
+// doit réveiller la session. La fonction rendue dit si l'attente est périmée.
+func Claim(dir, sid string, now time.Time) (stale func() bool, err error) {
+	wait := WaitFile(dir, sid)
+	token := strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(now.UnixNano(), 10)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(wait, []byte(token), 0o600); err != nil {
+		return nil, err
+	}
+	return func() bool {
+		b, err := os.ReadFile(wait)
+		return err != nil || string(b) != token
+	}, nil
 }
 
 // Les compteurs de reprises de suite sont des fichiers <session_id> contenant

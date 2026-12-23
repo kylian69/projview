@@ -222,3 +222,83 @@ func TestUnreadableResetRetries(t *testing.T) {
 		t.Fatalf("prévue : %v", srv.events[0])
 	}
 }
+
+// Trois messages bloqués par la même limite : seule la dernière attente réveille.
+func TestOneWakePerLimit(t *testing.T) {
+	srv := &server{}
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+	o, c, _ := setup(t, ts.URL)
+	var codes []int
+	depth := 0
+	o.Sleep = func(d time.Duration) {
+		if depth < 2 {
+			depth++
+			codes = append(codes, Run(strings.NewReader(limitEvent), o))
+		}
+		c.sleep(d)
+	}
+	codes = append(codes, Run(strings.NewReader(limitEvent), o))
+	if len(codes) != 3 || codes[0] != ExitWake || codes[1] != 0 || codes[2] != 0 {
+		t.Fatalf("codes %v", codes)
+	}
+	if got := strings.Join(srv.phases(), ","); got != "planned,planned,planned,fired" {
+		t.Fatalf("événements : %s", got)
+	}
+	if _, err := os.Stat(WaitFile(o.Dir, "s-1")); !os.IsNotExist(err) {
+		t.Fatalf("attente non retirée : %v", err)
+	}
+}
+
+// Une autre session garde sa propre attente.
+func TestOtherSessionStillWakes(t *testing.T) {
+	o, _, _ := setup(t, "")
+	stale, err := Claim(o.Dir, "s-2", stopAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := Run(strings.NewReader(limitEvent), o); code != ExitWake || stale() {
+		t.Fatalf("code %d, périmée %v", code, stale())
+	}
+}
+
+// La conversation a repris pendant l'attente : pas de réveil.
+func TestRestartedSession(t *testing.T) {
+	const stop = `{"session_id":"s-1","hook_event_name":"Stop","cwd":"/home/dev/p"}`
+	const tool = `{"session_id":"s-1","hook_event_name":"PostToolUse","tool_name":"Bash","cwd":"/home/dev/p"}`
+	cases := map[string]struct {
+		ev   string
+		late bool // événement parti avant l'arrêt, traité après
+		code int
+	}{
+		"tour réussi":        {stop, false, 0},
+		"outil terminé":      {tool, false, 0},
+		"outil d'avant":      {tool, true, ExitWake},
+		"outil sous-agent":   {strings.Replace(tool, "{", `{"agent_id":"a1",`, 1), false, ExitWake},
+		"autre session":      {strings.Replace(stop, "s-1", "s-2", 1), false, ExitWake},
+		"message sans suite": {strings.Replace(stop, "Stop", "UserPromptSubmit", 1), false, ExitWake},
+	}
+	for name, tc := range cases {
+		o, c, _ := setup(t, "")
+		done := false
+		o.Sleep = func(d time.Duration) {
+			if !done {
+				done = true
+				at := time.Now().Add(-time.Minute)
+				if tc.late {
+					at = time.Now().Add(time.Minute)
+				}
+				if err := os.Chtimes(WaitFile(o.Dir, "s-1"), at, at); err != nil {
+					t.Fatal(err)
+				}
+				ho := o.Hook
+				ho.ResumeDir = o.Dir
+				hook.Run(strings.NewReader(tc.ev), ho)
+			}
+			c.sleep(d)
+		}
+		if code := Run(strings.NewReader(limitEvent), o); code != tc.code {
+			t.Errorf("%s : code %d, attendu %d", name, code, tc.code)
+		}
+	}
+}

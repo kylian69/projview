@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -78,13 +76,9 @@ func modelRequest(src map[string]any, id, cwd string, o hook.Options) {
 		return
 	}
 	// Une seule relance par fil : la dernière limite reçue remplace les autres.
-	wait, token := waitFile(o.ResumeDir, sid), strconv.Itoa(os.Getpid())+"-"+strconv.FormatInt(now.UnixNano(), 10)
-	if os.MkdirAll(o.ResumeDir, 0o700) != nil || os.WriteFile(wait, []byte(token), 0o600) != nil {
+	stale, err := resume.Claim(o.ResumeDir, sid, now)
+	if err != nil {
 		return
-	}
-	stale := func() bool {
-		b, err := os.ReadFile(wait)
-		return err != nil || string(b) != token
 	}
 	ro := o
 	ro.Cfg.AutoResume = true
@@ -92,10 +86,9 @@ func modelRequest(src map[string]any, id, cwd string, o hook.Options) {
 	if resume.Run(bytes.NewReader(ev), resume.Options{Hook: ro, Dir: o.ResumeDir, Stderr: &message, Stale: stale, Now: o.Now, Sleep: sleep}) != resume.ExitWake {
 		return
 	}
-	_ = os.Remove(wait)
 	if err := Queue(id, strings.TrimSpace(message.String())); err != nil {
 		o.Log.Printf("codex queue : %v", err)
 	}
 }
 
-func waitFile(dir, sid string) string { return filepath.Join(dir, sid+".wait") }
+func waitFile(dir, sid string) string { return resume.WaitFile(dir, sid) }

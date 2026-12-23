@@ -60,7 +60,8 @@ type Options struct {
 	// Snapshots active les instantanés de projet ; nil pour ne pas en prendre.
 	Snapshots *Snapshots
 	// ResumeDir contient les compteurs de reprises automatiques (D32) : celui
-	// de la session est effacé à la fin d'un tour réussi (Stop).
+	// de la session est effacé à la fin d'un tour réussi (Stop). L'attente en
+	// cours (<session_id>.wait) l'est dès que la conversation a repris.
 	ResumeDir string
 	// SessionsDir est le dossier « sessions » de Claude Code, où lire
 	// l'identifiant Remote Control ; vide pour ne pas le chercher.
@@ -73,6 +74,16 @@ type Options struct {
 
 // safeID valide un identifiant de session utilisé comme nom de fichier.
 var safeID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+
+// dropWait annule l'attente de reprise de la session (D32), sauf si elle est
+// plus récente que l'événement traité : les hooks sont asynchrones, et celui du
+// dernier outil peut finir après l'arrêt sur la limite.
+func dropWait(dir, sid string, began time.Time) {
+	wait := filepath.Join(dir, sid+".wait")
+	if fi, err := os.Stat(wait); err == nil && fi.ModTime().Before(began) {
+		_ = os.Remove(wait)
+	}
+}
 
 // readTriggers sont les événements après lesquels la transcription est relue.
 var readTriggers = map[string]bool{
@@ -113,7 +124,7 @@ func Run(stdin io.Reader, o Options) {
 	if o.Getenv("PROJVIEW_DISABLE") == "1" {
 		return
 	}
-	start := o.Now()
+	start, began := o.Now(), time.Now()
 
 	raw, err := io.ReadAll(io.LimitReader(stdin, MaxInput+1))
 	if err != nil || len(raw) == 0 {
@@ -140,9 +151,16 @@ func Run(stdin io.Reader, o Options) {
 	if o.Cfg.Excluded(cwd) {
 		return
 	}
-	if o.ResumeDir != "" && hookdata.Str(ev, "hook_event_name") == "Stop" {
-		if sid := hookdata.Str(ev, "session_id"); safeID.MatchString(sid) {
+	if sid := hookdata.Str(ev, "session_id"); o.ResumeDir != "" && safeID.MatchString(sid) {
+		switch hookdata.Str(ev, "hook_event_name") {
+		case "Stop":
 			_ = os.Remove(filepath.Join(o.ResumeDir, sid))
+			dropWait(o.ResumeDir, sid, began)
+		case "PostToolUse":
+			// Un sous-agent peut finir un outil après l'arrêt du fil principal.
+			if hookdata.Str(ev, "agent_id") == "" {
+				dropWait(o.ResumeDir, sid, began)
+			}
 		}
 	}
 	sentAt := start.UTC().Format("2006-01-02T15:04:05.000Z07:00")
