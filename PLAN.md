@@ -441,6 +441,7 @@ Fini quand : une Live Activity locale suit une session réelle sur l'écran verr
 - Le renouvellement des 7 jours supprime la Live Activity : la relancer, ou le rappeler.
 - Procédure vérifiée : `xcodebuild -allowProvisioningUpdates` puis `xcrun devicectl device install app`, en Wi-Fi.
 - D'après Apple, l'association sans fil demande iOS 27 ou plus. Sinon, il faut une première association par câble, puis le Wi-Fi sur le même réseau suffit.
+- Constat du 23/12/2026 : Xcode réutilise le profil en cache tant qu'il est valide. Il faut écarter les profils de projview avant de compiler pour repousser l'échéance (D51).
 - Étude d'une automatisation gratuite, avec les seuls outils d'Apple (optionnelle, à valider en conditions réelles) :
   - `launchd` (agent utilisateur) lance une vérification quotidienne ;
   - l'expiration est lue dans le profil embarqué du dernier build ;

@@ -230,6 +230,9 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [ ] Installation et essais sur l'iPhone (étape 5 de `docs/ios-a-faire-macbook.md`)
 - [ ] 11.4 Installation, réinstallation en Wi-Fi, renouvellement manuel documenté
 - [ ] 11.4 Renouvellement automatique (`launchd`, `xcodebuild`, `devicectl`) essayé sur une échéance réelle, ou non-faisabilité expliquée
+  - [x] Script, rappel dans l'app et documentation — 23/12/2026, branche `ios-renouvellement`, 57 tests Swift dans la suite (2 sautés par défaut), 15 cas simulés du script (D51)
+  - [ ] Installation réelle par le script, prévue le 25/12 après l'export du journal
+  - [ ] Première échéance renouvelée automatiquement
 - [ ] Fini quand : limites de rafraîchissement identifiées et écrites
 - [ ] Fini quand : application native expirée, la PWA et ses notifications marchent comme avant
 

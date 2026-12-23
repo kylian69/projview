@@ -493,3 +493,13 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Raison : les envois n'attendent plus cette recopie. Mesuré sur une copie, avec des synchronisations de 2,5 s : 193 échecs sur 230 avant, 0 sur 264 après.
 - Écarté : allonger le délai du client (règle du projet) ; `synchronous=OFF`, qui risque d'abîmer la base en cas de coupure.
 - Limite : une synchronisation reste possible dans l'envoi qui suit une recopie. Cause en production très probable, mais pas observée directement : à confirmer pendant les prochains jobs « Vérifications » de `pfm`.
+
+### D51 — Renouvellement de l'app iPhone (23/12/2026)
+
+- Contexte : phase 11.4. Avec un compte Apple gratuit, l'app cesse de s'ouvrir après 7 jours. Xcode réutilise le profil en cache tant qu'il est valide, donc recompiler et réinstaller ne repousse pas l'échéance.
+- Choix :
+  - Un script sur le MacBook (`ios/outils/renouveler.sh`), lancé par `launchd`. À moins de 48 h de l'échéance, il écarte les profils en cache de projview pour en obtenir de neufs, et les remet en cas d'échec.
+  - Il n'installe qu'un commit de `main` validé à la main (`valider <commit>`).
+  - Rappel local dans l'app 24 h avant l'expiration, et notification macOS en cas d'échec. Pas de rappel envoyé par le serveur.
+- Raisons : pas d'interruption si le renouvellement a lieu avant l'échéance. Le rappel local ne dépend ni du Mac ni du réseau.
+- Limites : le Mac doit être allumé, session ouverte, et l'iPhone joignable et déverrouillé. Obtenir un profil neuf avant l'échéance a été essayé une fois, sans installation. L'installation par le script, la signature lancée par `launchd` et le rappel restent à constater sur l'iPhone.
