@@ -30,6 +30,16 @@ var redactColumns = []struct {
 	{"permission_requests", "tool_input", true},
 	{"commits", "subject", false},
 	{"snapshots", "todos", true},
+	// Colonnes ajoutées le 23/12/2026 (migration 20).
+	{"sessions", "waiting_detail", false},
+	{"sessions", "error_detail", false},
+	{"sessions", "status_json", true},
+	{"alerts", "detail", false},
+	{"projects", "description", false},
+	{"snapshots", "detail", true},
+	{"analyses", "phase", false},
+	{"analyses", "summary", false},
+	{"analyses", "result", true},
 }
 
 // redactJSON masque un document JSON en gardant les nombres tels quels. Un
@@ -58,6 +68,30 @@ func backfill12(ctx context.Context, tx *sql.Tx, loc *time.Location) error {
 		return err
 	}
 	return fixSynthetic(ctx, tx)
+}
+
+// backfill20 : reprise de la migration 20 (masquage complété le 23/12/2026).
+// secure_delete écrase l'ancien texte dans le fichier au lieu de seulement
+// libérer sa place, et l'index de recherche est reconstruit : il garderait
+// sinon les anciens mots jusqu'à sa prochaine fusion.
+func backfill20(ctx context.Context, tx *sql.Tx, loc *time.Location) error {
+	var before, on int
+	if err := tx.QueryRowContext(ctx, "PRAGMA secure_delete").Scan(&before); err != nil {
+		return fmt.Errorf("secure_delete : %w", err)
+	}
+	if err := tx.QueryRowContext(ctx, "PRAGMA secure_delete = ON").Scan(&on); err != nil {
+		return fmt.Errorf("secure_delete : %w", err)
+	}
+	if on != 1 {
+		return errors.New("secure_delete refusé par SQLite")
+	}
+	if err := backfillRedact(ctx, tx, loc); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO history_fts(history_fts) VALUES ('rebuild')"); err != nil {
+		return fmt.Errorf("index de recherche : %w", err)
+	}
+	return tx.QueryRowContext(ctx, fmt.Sprintf("PRAGMA secure_delete = %d", before)).Scan(&on)
 }
 
 // fixSynthetic corrige les messages fabriqués par Claude Code (modèle
