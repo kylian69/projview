@@ -57,7 +57,7 @@ func (s *Store) BuildDigest(ctx context.Context, day string, now time.Time) (Dig
 	d.AvgPrompts = float64(week.Totals.Prompts) / 7
 
 	end := start.AddDate(0, 0, 1)
-	if err := s.db.QueryRowContext(ctx, `SELECT
+	if err := s.ro.QueryRowContext(ctx, `SELECT
 		COALESCE(SUM(agent = 'claude'), 0), COALESCE(SUM(agent = 'codex'), 0) FROM sessions
 		WHERE last_event_at >= ? AND started_at < ?`,
 		fmtTime(start), fmtTime(end)).Scan(&d.Claude, &d.Codex); err != nil {

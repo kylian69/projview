@@ -260,11 +260,11 @@ func (s *Store) Stats(ctx context.Context, f StatsFilter, now time.Time) (Stats,
 		}
 		out.Previous = &prev.Totals
 	}
-	if err := s.db.QueryRowContext(ctx,
+	if err := s.ro.QueryRowContext(ctx,
 		"SELECT COALESCE(MIN(day), '') FROM daily_counts").Scan(&out.CountsSince); err != nil {
 		return out, err
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT DISTINCT machine FROM sessions WHERE machine != '' ORDER BY machine")
+	rows, err := s.ro.QueryContext(ctx, "SELECT DISTINCT machine FROM sessions WHERE machine != '' ORDER BY machine")
 	if err != nil {
 		return out, err
 	}
@@ -285,7 +285,7 @@ var ErrBadDate = errors.New("période invalide (dates AAAA-MM-JJ, début avant l
 
 func (s *Store) firstDataDay(ctx context.Context) (time.Time, error) {
 	var ts sql.NullString
-	if err := s.db.QueryRowContext(ctx, "SELECT MIN(ts) FROM usage").Scan(&ts); err != nil {
+	if err := s.ro.QueryRowContext(ctx, "SELECT MIN(ts) FROM usage").Scan(&ts); err != nil {
 		return time.Time{}, err
 	}
 	if !ts.Valid {
@@ -330,7 +330,7 @@ func (s *Store) fillStats(ctx context.Context, r *statsRange, out *Stats) error 
 	t := &out.Totals
 
 	// Consommation : coût, tokens, modèles, sous-agents, heures de travail.
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.ro.QueryContext(ctx, `
 		SELECT u.ts, u.session_id, s.agent, COALESCE(s.project_id, 0), u.model, u.sidechain, u.cost_usd,
 			u.input_tokens, u.output_tokens, u.cache_read_tokens, u.cache_write_tokens
 		FROM usage u JOIN sessions s ON s.id = u.session_id
@@ -420,7 +420,7 @@ func (s *Store) fillStats(ctx context.Context, r *statsRange, out *Stats) error 
 	sort.Slice(out.Models, func(i, j int) bool { return out.Models[i].CostUSD > out.Models[j].CostUSD })
 
 	// États : travail de Claude, attentes par motif.
-	rows, err = s.db.QueryContext(ctx, `
+	rows, err = s.ro.QueryContext(ctx, `
 		SELECT sp.start, sp.state, sp.reason, sp.seconds, COALESCE(s.project_id, 0)
 		FROM state_spans sp JOIN sessions s ON s.id = sp.session_id
 		WHERE sp.start >= ? AND sp.start < ? AND `+sessionFilter,
@@ -476,7 +476,7 @@ func (s *Store) fillStats(ctx context.Context, r *statsRange, out *Stats) error 
 	}
 
 	// Compteurs journaliers : prompts, outils, autorisations, limites…
-	rows, err = s.db.QueryContext(ctx, `
+	rows, err = s.ro.QueryContext(ctx, `
 		SELECT d.kind, d.key, SUM(d.n), COALESCE(s.project_id, 0)
 		FROM daily_counts d JOIN sessions s ON s.id = d.session_id
 		WHERE d.day >= ? AND d.day < ? AND `+sessionFilter+`
@@ -549,7 +549,7 @@ func (s *Store) fillStats(ctx context.Context, r *statsRange, out *Stats) error 
 		args = append(args, r.projectID)
 	}
 	if r.projectID >= 0 {
-		rows, err = s.db.QueryContext(ctx, q+" GROUP BY project_id", args...)
+		rows, err = s.ro.QueryContext(ctx, q+" GROUP BY project_id", args...)
 		if err != nil {
 			return err
 		}
@@ -568,19 +568,19 @@ func (s *Store) fillStats(ctx context.Context, r *statsRange, out *Stats) error 
 		}
 	}
 
-	if err := s.db.QueryRowContext(ctx, `
+	if err := s.ro.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM compactions c JOIN sessions s ON s.id = c.session_id
 		WHERE c.ts >= ? AND c.ts < ? AND `+sessionFilter,
 		r.args(fmtTime(r.from), fmtTime(r.to))...).Scan(&h.Compactions); err != nil {
 		return err
 	}
-	if err := s.db.QueryRowContext(ctx, `
+	if err := s.ro.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM permission_requests pr JOIN sessions s ON s.id = pr.session_id
 		WHERE pr.status IN ('allowed', 'denied') AND pr.created_at >= ? AND pr.created_at < ? AND `+sessionFilter,
 		r.args(fmtTime(r.from), fmtTime(r.to))...).Scan(&h.PermissionsProjview); err != nil {
 		return err
 	}
-	rows, err = s.db.QueryContext(ctx, `
+	rows, err = s.ro.QueryContext(ctx, `
 		SELECT s.claude_code_version, COUNT(*) FROM sessions s
 		WHERE s.claude_code_version != '' AND s.last_event_at >= ? AND s.started_at < ? AND `+sessionFilter+`
 		GROUP BY s.claude_code_version ORDER BY s.claude_code_version`,
@@ -627,7 +627,7 @@ func nonNilStats(out *Stats) {
 // leur identifiant, les autres la couleur « autres ». Le filtre ne change
 // donc pas la couleur d'un projet.
 func (s *Store) statsProjects(ctx context.Context) (map[int64]*ProjectStats, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.ro.QueryContext(ctx, `
 		SELECT p.id, p.name, COALESCE((SELECT SUM(cost_usd) FROM sessions WHERE project_id = p.id), 0) AS c
 		FROM projects p ORDER BY c DESC, p.id`)
 	if err != nil {

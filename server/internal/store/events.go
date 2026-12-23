@@ -225,7 +225,7 @@ func fmtTime(t time.Time) string { return t.UTC().Format(TimeFormat) }
 
 // RecentEvents renvoie les derniers événements reçus, du plus récent au plus ancien.
 func (s *Store) RecentEvents(ctx context.Context, limit int) ([]Event, error) {
-	return queryEvents(ctx, s.db, `
+	return queryEvents(ctx, s.ro, `
 		SELECT id, session_id, type, ts, received_at, machine, tool, summary, content
 		FROM events ORDER BY id DESC LIMIT ?`, limit)
 }
@@ -236,7 +236,7 @@ func (s *Store) SessionEvents(ctx context.Context, sessionID string, before int6
 	if before <= 0 {
 		before = 1 << 62
 	}
-	return queryEvents(ctx, s.db, `
+	return queryEvents(ctx, s.ro, `
 		SELECT id, session_id, type, ts, received_at, machine, tool, summary, content
 		FROM events WHERE session_id = ? AND id < ?
 		ORDER BY id DESC LIMIT ?`, sessionID, before, limit)

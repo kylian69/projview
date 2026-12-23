@@ -202,13 +202,13 @@ func (s *Session) applySnapshot(n sessions.Snapshot) {
 
 // GetSession lit une session.
 func (s *Store) GetSession(ctx context.Context, id string) (Session, error) {
-	return getSession(ctx, s.db, id)
+	return getSession(ctx, s.ro, id)
 }
 
 // ListSessions renvoie les sessions non fermées, les épinglées et celles fermées après
 // closedSince, épinglées en tête, puis de la plus récemment active à la plus ancienne.
 func (s *Store) ListSessions(ctx context.Context, closedSince time.Time, limit int) ([]Session, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+sessionColumns+` FROM sessions
+	rows, err := s.ro.QueryContext(ctx, "SELECT "+sessionColumns+` FROM sessions
 		WHERE state != 'closed' OR ended_at >= ? OR pinned_at != ''
 		ORDER BY pinned_at != '' DESC, last_event_at DESC LIMIT ?`, fmtTime(closedSince), limit)
 	if err != nil {
@@ -267,7 +267,7 @@ type Task struct {
 
 // Tasks renvoie les tâches d'une session (hors tâches supprimées), dans l'ordre de création.
 func (s *Store) Tasks(ctx context.Context, sessionID string) ([]Task, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT external_id, title, active_form, state, updated_at
+	rows, err := s.ro.QueryContext(ctx, `SELECT external_id, title, active_form, state, updated_at
 		FROM tasks WHERE session_id = ? AND state != 'deleted' ORDER BY id`, sessionID)
 	if err != nil {
 		return nil, err

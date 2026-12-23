@@ -22,7 +22,7 @@ func (s *Store) CreateUISession(ctx context.Context, id string, now time.Time) e
 // UISessionValid indique si la connexion existe encore, et note la visite.
 func (s *Store) UISessionValid(ctx context.Context, id string, now time.Time) (bool, error) {
 	var seen string
-	err := s.db.QueryRowContext(ctx, "SELECT last_seen_at FROM ui_sessions WHERE id = ?", id).Scan(&seen)
+	err := s.ro.QueryRowContext(ctx, "SELECT last_seen_at FROM ui_sessions WHERE id = ?", id).Scan(&seen)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}

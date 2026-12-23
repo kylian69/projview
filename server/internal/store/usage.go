@@ -218,10 +218,10 @@ type UsageSeries struct {
 // maxPoints points au plus (les cumuls restent exacts).
 func (s *Store) SessionUsage(ctx context.Context, id string, maxPoints int) (UsageSeries, error) {
 	out := UsageSeries{Points: []UsagePoint{}, Compactions: []Compaction{}}
-	if _, err := getSession(ctx, s.db, id); err != nil {
+	if _, err := getSession(ctx, s.ro, id); err != nil {
 		return out, err
 	}
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.ro.QueryContext(ctx, `
 		SELECT ts, context_tokens, output_tokens, COALESCE(cost_usd, 0), sidechain, model, tool_calls
 		FROM usage WHERE session_id = ? AND message_id IS NOT NULL ORDER BY ts, id`, id)
 	if err != nil {
@@ -249,7 +249,7 @@ func (s *Store) SessionUsage(ctx context.Context, id string, maxPoints int) (Usa
 	out.Points = downsample(all, maxPoints)
 	out.Sampled = len(out.Points) < len(all)
 
-	crow, err := s.db.QueryContext(ctx,
+	crow, err := s.ro.QueryContext(ctx,
 		"SELECT ts, trigger, pre_tokens, post_tokens FROM compactions WHERE session_id = ? ORDER BY ts", id)
 	if err != nil {
 		return out, err

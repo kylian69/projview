@@ -150,7 +150,7 @@ func (s *Store) UpsertPushSubscription(ctx context.Context, n NewPushSubscriptio
 
 // ListPushSubscriptions renvoie les appareils abonnés.
 func (s *Store) ListPushSubscriptions(ctx context.Context) ([]PushSubscription, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+pushCols+" FROM push_subscriptions ORDER BY id")
+	rows, err := s.ro.QueryContext(ctx, "SELECT "+pushCols+" FROM push_subscriptions ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +251,7 @@ const SilentAfter = 30 * time.Minute
 // en attente ou en erreur, ou en pause sur une limite sans reprise prévue.
 // Il donne le badge de l'application.
 func (s *Store) TodoCount(ctx context.Context, now time.Time) (int, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT state, last_event_at, limited_until, resume_at, autoresume_cancelled
+	rows, err := s.ro.QueryContext(ctx, `SELECT state, last_event_at, limited_until, resume_at, autoresume_cancelled
 		FROM sessions WHERE state IN ('waiting', 'error', 'limited')`)
 	if err != nil {
 		return 0, err

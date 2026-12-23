@@ -272,7 +272,7 @@ func permissionHeld(ctx context.Context, q querier, sessionID, typ string, ev ma
 
 // PendingPermissions renvoie les demandes en attente non expirées.
 func (s *Store) PendingPermissions(ctx context.Context, now time.Time) ([]Permission, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+permColumns+
+	rows, err := s.ro.QueryContext(ctx, "SELECT "+permColumns+
 		" FROM permission_requests WHERE status = ? AND expires_at > ? ORDER BY created_at LIMIT 100",
 		PermPending, fmtTime(now))
 	if err != nil {
@@ -310,7 +310,7 @@ func (s *Store) SetRemotePermissions(ctx context.Context, projectID int64, on bo
 // attente de réponse dans projview.
 func (s *Store) HasPendingPermission(ctx context.Context, sessionID string, now time.Time) (bool, error) {
 	var n int
-	err := s.db.QueryRowContext(ctx,
+	err := s.ro.QueryRowContext(ctx,
 		"SELECT COUNT(*) FROM permission_requests WHERE session_id = ? AND status = ? AND expires_at > ?",
 		sessionID, PermPending, fmtTime(now)).Scan(&n)
 	return n > 0, err
