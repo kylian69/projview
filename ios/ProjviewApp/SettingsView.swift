@@ -58,6 +58,13 @@ struct SettingsView: View {
                 if let message { Text(message).font(.callout) }
                 Button("Enregistrer", action: save)
             }
+            if let expiry = AppExpiry.current {
+                Section {
+                    LabeledContent("Expire le", value: expiry.formatted(date: .abbreviated, time: .shortened))
+                } footer: {
+                    Text("Un rappel est prévu 24 h avant, si les notifications sont autorisées.")
+                }
+            }
         }
         .navigationTitle("Réglages")
         .autocorrectionDisabled()

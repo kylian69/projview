@@ -31,6 +31,7 @@ enum BackgroundRefresh {
         _ = try? await client.fetch(from: .background)
         await LiveActivityController.updateAll(store: client.store, log: client.log,
                                                source: .background)
+        await ExpiryReminder.schedule(ask: false, log: client.log)
         WidgetCenter.shared.reloadAllTimelines()
     }
 }
