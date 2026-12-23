@@ -24,8 +24,11 @@ const TimeFormat = "2006-01-02T15:04:05.000Z"
 
 // Store enveloppe la connexion à la base.
 type Store struct {
-	db  *sql.DB
-	loc *time.Location // fuseau des jours et des heures des statistiques
+	db *sql.DB
+	// ckpt ne sert qu'à Checkpoint : le travail disque se fait ainsi hors de
+	// la connexion des envois.
+	ckpt *sql.DB
+	loc  *time.Location // fuseau des jours et des heures des statistiques
 }
 
 // Option règle l'ouverture de la base.
@@ -54,37 +57,71 @@ func (s *Store) Location() *time.Location { return s.loc }
 
 // Open ouvre (ou crée) la base au chemin donné et applique les migrations.
 func Open(ctx context.Context, path string, opts ...Option) (*Store, error) {
-	q := url.Values{}
 	// temp_store(MEMORY) : tris et tables temporaires en mémoire. Le
 	// conteneur est en lecture seule (sans /tmp accessible) : un fichier
 	// temporaire y fait échouer la requête (SQLITE_IOERR_GETTEMPPATH, 6410).
-	for _, p := range []string{"journal_mode(WAL)", "foreign_keys(1)", "busy_timeout(5000)", "synchronous(NORMAL)", "temp_store(MEMORY)"} {
-		q.Add("_pragma", p)
-	}
-	db, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
+	// wal_autocheckpoint : par défaut, SQLite recopie le journal WAL dans la
+	// base tous les 1 000 blocs, pendant un envoi ; sur un disque saturé, tous
+	// les envois attendaient alors plus de 2 s (22/12/2026). Checkpoint s'en
+	// charge à part ; ce seuil élevé n'est qu'un filet de sécurité.
+	db, err := openDB(path, "journal_mode(WAL)", "foreign_keys(1)", "busy_timeout(5000)", "synchronous(NORMAL)",
+		"temp_store(MEMORY)", "wal_autocheckpoint("+strconv.Itoa(maxWALPages)+")")
 	if err != nil {
 		return nil, fmt.Errorf("ouverture de la base : %w", err)
 	}
 	// Un seul utilisateur et un faible volume : une connexion unique évite
 	// toute contention d'écriture (SQLITE_BUSY).
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db, loc: DefaultLocation()}
+	// Ouverte au premier Checkpoint seulement (sql.Open ne se connecte pas).
+	ckpt, err := openDB(path, "busy_timeout(5000)", "synchronous(NORMAL)")
+	if err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("ouverture de la base : %w", err)
+	}
+	ckpt.SetMaxOpenConns(1)
+	s := &Store{db: db, ckpt: ckpt, loc: DefaultLocation()}
 	for _, o := range opts {
 		o(s)
 	}
 	if err := s.Ping(ctx); err != nil {
-		_ = db.Close()
+		_ = s.Close()
 		return nil, err
 	}
 	if err := s.migrate(ctx); err != nil {
-		_ = db.Close()
+		_ = s.Close()
 		return nil, err
 	}
 	return s, nil
 }
 
+// maxWALPages borne le journal WAL (64 Mo en blocs de 4 Ko) si Checkpoint ne
+// passe plus : au-delà, SQLite le recopie lui-même pendant un envoi.
+const maxWALPages = 16000
+
+func openDB(path string, pragmas ...string) (*sql.DB, error) {
+	q := url.Values{}
+	for _, p := range pragmas {
+		q.Add("_pragma", p)
+	}
+	return sql.Open("sqlite", "file:"+path+"?"+q.Encode())
+}
+
+// Checkpoint recopie le journal WAL dans la base, sur sa propre connexion :
+// lectures et écritures continuent pendant ce temps (mode PASSIVE). Renvoie le
+// nombre de blocs du journal et le nombre de blocs recopiés.
+func (s *Store) Checkpoint(ctx context.Context) (pages, copied int, err error) {
+	var busy int
+	if err := s.ckpt.QueryRowContext(ctx, "PRAGMA wal_checkpoint(PASSIVE)").Scan(&busy, &pages, &copied); err != nil {
+		return 0, 0, fmt.Errorf("recopie du journal : %w", err)
+	}
+	return pages, copied, nil
+}
+
 // Close ferme la base.
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error {
+	_ = s.ckpt.Close()
+	return s.db.Close()
+}
 
 // Ping vérifie que la base répond.
 func (s *Store) Ping(ctx context.Context) error {
