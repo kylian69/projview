@@ -269,3 +269,6 @@ Détail : `PLAN.md` et `docs/installation.md`. Codée le 22/12/2026 dans un work
 
 - [x] Curseur placé dans le champ du PIN au tap sur « Autoriser », et replacé après un PIN refusé (demande de Kylian) : essai au format téléphone sur un serveur local (focus sur le champ numérique, mauvais PIN puis bon PIN, décision `allow` reçue par le hook), 88 tests web, CI verte ; déployé `sha-33f0d31` — 17/12/2026
 - [x] Vérifier sur l'iPhone que le clavier numérique s'ouvre seul (**Kylian**) — constaté par Kylian le 17/12/2026
+- [x] Une seule reprise automatique par session après une limite d'usage (D32, complément) : trois attentes simultanées essayées avec le vrai programme, un seul réveil ; client de la .27 `v0.6.0-146-g97e8842` — 23/12/2026
+- [x] Recopie du journal SQLite hors des envois (D50) : 0 échec sur 264 envois avec un disque ralenti, 193 sur 230 avant ; déployé `sha-97fead1` — 23/12/2026
+- [ ] Confirmer D50 en production : aucun « envoi différé » sur la .27 pendant les prochains jobs « Vérifications » de `pfm`
