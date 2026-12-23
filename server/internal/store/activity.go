@@ -145,6 +145,7 @@ var backfills = map[int]func(context.Context, *sql.Tx, *time.Location) error{
 	11: backfillHistory,
 	12: backfill12,
 	15: backfillCommits,
+	20: backfill20,
 }
 
 // backfillStats rejoue les événements déjà reçus (depuis la dernière purge)

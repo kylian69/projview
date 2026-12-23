@@ -26,7 +26,7 @@ func TestMigrationRemoteID(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, q := range []string{"ALTER TABLE sessions DROP COLUMN remote_id", "DELETE FROM schema_migrations WHERE version = 19"} {
+	for _, q := range []string{"ALTER TABLE sessions DROP COLUMN remote_id", "DELETE FROM schema_migrations WHERE version >= 19"} {
 		if _, err := s.db.ExecContext(ctx, q); err != nil {
 			t.Fatal(err)
 		}
