@@ -122,7 +122,7 @@ Essais du 18/12 vers 14 h, depuis l'app sur l'iPhone, en Wi-Fi puis en 4G :
 - Premier réveil observé le 18/12 à 13 h 12, 15 min après la demande : résumé lu en 189 ms avec le secret, Live Activity et widgets mis à jour. Un réveil précédent avait échoué sur le délai de 10 s.
 - Les widgets demandent une nouvelle chronologie toutes les 15 min environ tant que l'iPhone est utilisé.
 
-**Fréquence du 18/12 au soir au 21/12** : 21 réveils accordés en 3 jours, soit 6 par jour environ. Ils arrivent par grappes, vers 11 h 30-14 h 30 (réveils espacés de 15 à 90 min) et vers 22 h 30, et **jamais entre minuit et 11 h**. Le réveil dure assez pour lire le résumé et mettre à jour la Live Activity et les widgets. L'arrière-plan de l'app ne suffit donc pas à garder une Live Activity fraîche : seuls le premier plan et les widgets donnent un rythme régulier.
+**Fréquence du 18/12 au soir au 21/12** : 21 réveils accordés en 3 jours, soit 6 par jour environ. Ils arrivent par grappes, vers 11 h 30-14 h 30 (réveils espacés de 15 à 90 min) et vers 22 h 30, et **jamais entre minuit et 11 h** (démenti par le relevé du 22 au 25/12 : 14 réveils entre minuit et 7 h). Le réveil dure assez pour lire le résumé et mettre à jour la Live Activity et les widgets. L'arrière-plan de l'app ne suffit donc pas à garder une Live Activity fraîche : seuls le premier plan et les widgets donnent un rythme régulier.
 
 ## Ouverture depuis un widget ou une activité
 
@@ -238,6 +238,24 @@ Corrections faites pendant l'essai :
 Point remonté au serveur : « 407 M tok » pour une session Claude Code, sans doute parce que le total compte les lectures du cache ; exact mais peu parlant à côté du coût.
 
 **Relevé de fréquence des widgets** : début le 22/12/2026 à 1 h 05, usage normal, sans réinstallation, jusqu'au 25/12 au matin (expiration des profils). Comparer les lignes `getTimeline` par format et les lectures `Réseau local` du journal.
+
+**Résultat du relevé** (journal exporté le 25/12/2026 à 10 h 19, 81 h, 4 185 lignes ; demandes d'un même format à moins de 60 s comptées une fois ; nuit : de 0 h à 7 h) :
+
+| Mesure | Jour | Nuit |
+|---|---|---|
+| Écart entre deux demandes d'un même format, médiane | 15 min | 15 min |
+| Même écart, 9 fois sur 10 | 26 min au plus | 17 min au plus |
+| Plus long écart | 52 min | 1 h 54 |
+| Écart entre deux lectures réussies, tous widgets confondus, médiane | 10 min | 13 min |
+
+- Environ 105 actualisations par jour et par format, donc plus que les 40 à 70 annoncées par Apple. Petit, grand, circulaire, rectangulaire et en ligne suivent le même rythme.
+- Exception : le widget moyen a été peu demandé le 24/12 (trou de 7 h 32 en journée), puis est revenu au rythme normal le 25. Cause inconnue.
+- Pas de ralentissement la nuit, contrairement à l'étude du 19 au 21/12.
+- Lectures des widgets : 338 par le réseau local, 141 par le tunnel, 38 échecs (7 avant la configuration du tunnel, 31 sans aucun réseau joignable). Durée médiane : 33 ms en local, 282 ms par le tunnel.
+- Réveils de l'app : 37, soit 11 par jour environ, dont 14 entre minuit et 7 h. Ils restent irréguliers, avec des trous de plusieurs heures.
+- Live Activity : la première, lancée le 22/12 à 7 h 00, était `ended` à 15 h 37 (8 h 36). La seconde, lancée à 15 h 44, tournait encore après 7 h 20 et avait disparu à l'ouverture suivante. Conforme à la limite de 8 h.
+
+**Limites à retenir** : une donnée de widget a le plus souvent moins de 15 min, parfois près de 1 h le jour et 2 h la nuit. Les widgets ne remplacent pas les notifications de la PWA.
 
 ### HTTPS local à clé épinglée (22/12/2026, D46)
 
