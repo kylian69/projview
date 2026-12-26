@@ -6,6 +6,7 @@ import (
 	"flag"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -198,4 +199,47 @@ func TestMobileAccess(t *testing.T) {
 	if first := list[0].(map[string]any); first["id"] != "echoue" || first["waiting_kind"] != "permission" || first["project"] != "x" {
 		t.Fatalf("%v", first)
 	}
+}
+
+func TestMobileAppExpiry(t *testing.T) {
+	st, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "e.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	s := &Server{Store: st, WriteToken: writeTok, ReadToken: readTok, MobileToken: mobileTok, Now: func() time.Time { return now }}
+	h := s.Handler()
+	read := func(token, expires string, want int) {
+		t.Helper()
+		r := httptest.NewRequest("GET", "/api/mobile/summary", nil)
+		r.Header.Set("Authorization", "Bearer "+token)
+		if expires != "" {
+			r.Header.Set("X-Projview-App-Expires", expires)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%q : %d", expires, w.Code)
+		}
+	}
+	known := func(want time.Time) {
+		t.Helper()
+		if at, _, err := st.AppExpiry(t.Context()); err != nil || !at.Equal(want) {
+			t.Fatalf("échéance %s, attendu %s (%v)", at, want, err)
+		}
+	}
+	read(readTok, "2027-01-02T12:05:00Z", 401)
+	for _, bad := range []string{"", "demain", "2026-12-25T10:57:16Z", "2028-06-01T00:00:00Z"} {
+		read(mobileTok, bad, 200)
+	}
+	known(time.Time{})
+	first := time.Date(2027, 1, 2, 12, 5, 0, 0, time.UTC)
+	read(mobileTok, "2027-01-02T12:05:00Z", 200)
+	known(first)
+	read(mobileTok, "2027-01-02T12:05:40Z", 200) // profil des widgets
+	read(mobileTok, "", 200)
+	known(first)
+	read(mobileTok, "2027-01-08T09:00:00Z", 200)
+	known(time.Date(2027, 1, 8, 9, 0, 0, 0, time.UTC))
 }

@@ -40,6 +40,7 @@ func TestMigrationRedact20(t *testing.T) {
 		exec(`INSERT INTO history_items (session_id, ts, kind, text) VALUES ('s1', ?, 'prompt', ?)`,
 			ts, strings.Repeat(long+"sshpass -p "+v+" ssh x\n", 3))
 	}
+	exec(`DROP TABLE app_expiry`)
 	exec(`DELETE FROM schema_migrations WHERE version >= 20`)
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
@@ -61,7 +62,7 @@ func TestMigrationRedact20(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, err := s.SchemaVersion(ctx); err != nil || v != 20 {
+	if v, err := s.SchemaVersion(ctx); err != nil || v != 21 {
 		t.Fatalf("version = %d, %v", v, err)
 	}
 	for _, c := range redactColumns {

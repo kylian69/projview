@@ -107,6 +107,7 @@ func serve() error {
 	al.OnNotification = func(n store.Notification) { hub.Publish("notification", n) }
 	go al.Run(ctx)
 	go al.RunDigest(ctx, cfg.DigestAt, cfg.Location)
+	go al.RunAppExpiry(ctx, cfg.Location)
 
 	pricing, err := usage.Load(cfg.PricingFile)
 	if err != nil {

@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"math"
 	"net/http"
@@ -102,6 +103,26 @@ func (s *Server) mobileSummary(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(body)
+	s.saveAppExpiry(r, now)
+}
+
+// headerAppExpires porte la fin de validité de l'app iOS (RFC 3339), envoyée à
+// chaque lecture ; elle sert au rappel Discord (D54).
+const headerAppExpires = "X-Projview-App-Expires"
+
+// saveAppExpiry garde l'échéance transmise. Une valeur absente, illisible,
+// passée ou à plus de 370 jours est ignorée ; le résumé est déjà parti.
+func (s *Server) saveAppExpiry(r *http.Request, now time.Time) {
+	at, err := time.Parse(time.RFC3339, r.Header.Get(headerAppExpires))
+	if err != nil || at.Before(now) || at.After(now.AddDate(0, 0, 370)) {
+		return
+	}
+	changed, err := s.Store.SetAppExpiry(context.WithoutCancel(r.Context()), at)
+	if err != nil {
+		s.Log.Error("expiration de l'app : enregistrement", "err", err)
+	} else if changed {
+		s.Log.Info("expiration de l'app", "date", mobileDate(at))
+	}
 }
 
 // buildMobile résume des sessions déjà passées par view (état effectif).

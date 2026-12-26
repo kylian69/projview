@@ -204,7 +204,7 @@ Le résumé quotidien donne le coût de la veille comparé à la moyenne des sep
 | `PUT /api/push/subscriptions/{id}`, `DELETE …` | lecture + `X-Projview: 1` | `{"label","prefs":{"kinds","quiet_from","quiet_to","neutral"}}` : réglages d'un appareil, ou retrait |
 | `POST /api/push/subscriptions/{id}/test` | lecture + `X-Projview: 1` | notification d'essai ; 410 si l'abonnement a expiré (appareil retiré) |
 | `GET /api/badge` | lecture | `{"todo"}` : nombre de sessions qui demandent une action |
-| `GET /api/mobile/summary` | mobile (Bearer seul) | résumé pour l'app iOS (D45) : `{"generated_at","waiting","active","sessions"}`, 8 sessions au plus, moins de 4 Ko, sans chemin, prompt ni commande ; exemple dans `tests/fixtures/mobile-summary.json` ; 404 sans `PROJVIEW_MOBILE_TOKEN` |
+| `GET /api/mobile/summary` | mobile (Bearer seul) | résumé pour l'app iOS (D45) : `{"generated_at","waiting","active","sessions"}`, 8 sessions au plus, moins de 4 Ko, sans chemin, prompt ni commande ; exemple dans `tests/fixtures/mobile-summary.json` ; 404 sans `PROJVIEW_MOBILE_TOKEN`. En-tête facultatif `X-Projview-App-Expires` (RFC 3339) : fin de validité de l'app, pour les rappels Discord à 48 h, à 24 h et à l'expiration (D54) |
 | `GET /api/me` | lecture | `{"ok", "context_alert"}` : vérifie la connexion, seuil de contexte du serveur |
 | `POST /api/login`, `POST /api/logout` | libre | pose ou efface le cookie de l'interface |
 | `GET /` | libre | interface web |
