@@ -219,7 +219,8 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [x] Installation sur l'iPhone et essai sur données réelles (**Kylian**) — 22/12/2026, branche `claude/phase-11-2-installation`, 33 tests Swift verts : réseau local (15 à 34 ms), six formats, configuration, actualisation et ouverture validés
   - [x] HTTPS local, partie serveur : port 8443 et clé (D46) — 22/12/2026, `sha-732c0f5` ; en production : 200 avec la bonne empreinte, connexion refusée avec une autre, 401 sans jeton, 404 sur les autres routes
   - [x] HTTPS local, code iOS et tests — 22/12/2026, branche `claude/phase-11-2-https`, 42 tests Swift dans la suite : clé épinglée, ancienne adresse migrée, essai sur le simulateur contre le vrai serveur
-  - [ ] HTTPS local, puis jeton mobile changé : app installée le 26/12/2026 (commit `5fbdaa7`), lectures reçues du réseau local ; jeton changé sur le serveur le 26/12/2026 à 13 h 41 (ancien refusé en 401) ; reste à le saisir dans l'app, à le ranger dans Vault et à revoir une lecture par le tunnel (aucune reçue depuis l'installation)
+  - [x] HTTPS local, puis jeton mobile changé — 26/12/2026 : app installée (commit `5fbdaa7`), ancien jeton refusé (401), lectures avec le nouveau reçues par le réseau local et par le tunnel (200)
+  - [ ] Nouveau jeton mobile rangé dans Vault, clé `mobile_token` (**Kylian**)
   - [x] Clé du port HTTPS rangée dans Vault, clé `mobile_tls_key` (**Kylian**) — 22/12/2026
   - [x] Accès par le tunnel : application Access réservée au résumé et jeton de service `projview-iphone` (valable jusqu'au 22/12/2027) — 22/12/2026, créés par la session principale à la demande de Kylian ; depuis Internet : 200 avec les deux jetons, 403 sans jeton de service, 401 sans jeton mobile, reste de projview inchangé (302 vers la connexion)
   - [x] Essai du tunnel sur l'iPhone, hors du réseau local (**Kylian**) — 22/12/2026 à 11 h 37 : « Tunnel » affiché, requête confirmée dans le journal du serveur (200)
