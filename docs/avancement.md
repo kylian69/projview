@@ -219,7 +219,7 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [x] Installation sur l'iPhone et essai sur données réelles (**Kylian**) — 22/12/2026, branche `claude/phase-11-2-installation`, 33 tests Swift verts : réseau local (15 à 34 ms), six formats, configuration, actualisation et ouverture validés
   - [x] HTTPS local, partie serveur : port 8443 et clé (D46) — 22/12/2026, `sha-732c0f5` ; en production : 200 avec la bonne empreinte, connexion refusée avec une autre, 401 sans jeton, 404 sur les autres routes
   - [x] HTTPS local, code iOS et tests — 22/12/2026, branche `claude/phase-11-2-https`, 42 tests Swift dans la suite : clé épinglée, ancienne adresse migrée, essai sur le simulateur contre le vrai serveur
-  - [ ] HTTPS local, app réinstallée sur l'iPhone après le relevé du 25/12, puis jeton mobile changé
+  - [ ] HTTPS local, puis jeton mobile changé : app installée le 26/12/2026 (commit `5fbdaa7`), lectures reçues du réseau local ; reste le jeton à changer, et une lecture par le tunnel à revoir (aucune reçue par le serveur entre l'installation et 13 h 11)
   - [x] Clé du port HTTPS rangée dans Vault, clé `mobile_tls_key` (**Kylian**) — 22/12/2026
   - [x] Accès par le tunnel : application Access réservée au résumé et jeton de service `projview-iphone` (valable jusqu'au 22/12/2027) — 22/12/2026, créés par la session principale à la demande de Kylian ; depuis Internet : 200 avec les deux jetons, 403 sans jeton de service, 401 sans jeton mobile, reste de projview inchangé (302 vers la connexion)
   - [x] Essai du tunnel sur l'iPhone, hors du réseau local (**Kylian**) — 22/12/2026 à 11 h 37 : « Tunnel » affiché, requête confirmée dans le journal du serveur (200)
@@ -227,14 +227,14 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [x] Fréquence observée sur données réelles, du 22 au 25/12/2026 : une actualisation toutes les 15 min en médiane en journée, écart maximal de 52 min ; trois trous de 2 h 37 à 7 h 32 le 24/12 pour le format moyen, inexpliqués. Détail dans `docs/ios.md` — 26/12/2026
 - [ ] 11.3 Live Activities locales et Dynamic Island
   - [x] Code et tests — 22/12/2026, branche `claude/phase-11-3`, 49 tests Swift dans la suite (2 sautés par défaut) : relance à l'ouverture, bouton « Actualiser », affichage complété
-  - [ ] Installation et essais sur l'iPhone (étape 5 de `docs/ios-a-faire-macbook.md`)
-- [ ] 11.4 Installation, réinstallation en Wi-Fi, renouvellement manuel documenté
+  - [ ] Installation et essais sur l'iPhone (étape 5 de `docs/ios-a-faire-macbook.md`) : app installée et essais immédiats validés par Kylian le 26/12/2026 ; restent les données périmées après 15 min, la mise à jour de la carte par les widgets, la carte laissée plus de 8 h et la relance après une réinstallation
+- [x] 11.4 Installation, réinstallation en Wi-Fi, renouvellement manuel documenté — 26/12/2026
 - [ ] 11.4 Renouvellement automatique (`launchd`, `xcodebuild`, `devicectl`) essayé sur une échéance réelle, ou non-faisabilité expliquée
   - [x] Script, rappel dans l'app et documentation — 23/12/2026, branche `ios-renouvellement`, 57 tests Swift dans la suite (2 sautés par défaut), 15 cas simulés du script (D51)
-  - [ ] Installation réelle par le script, prévue le 25/12 après l'export du journal
+  - [x] Installation réelle par le script, en Wi-Fi (29 s) — 26/12/2026, échéance le 02/01/2027 à 13 h 05
   - [ ] Première échéance renouvelée automatiquement
-- [ ] Fini quand : limites de rafraîchissement identifiées et écrites
-- [ ] Fini quand : application native expirée, la PWA et ses notifications marchent comme avant
+- [x] Fini quand : limites de rafraîchissement identifiées et écrites (`docs/ios.md`) — 26/12/2026
+- [x] Fini quand : application native expirée, la PWA et ses notifications marchent comme avant — constaté par Kylian le 26/12/2026
 
 ## Phase 12 — Codex complet et nouvel accueil (D47, D48)
 
@@ -264,9 +264,9 @@ Détail : `PLAN.md` et `docs/installation.md`. Codée le 22/12/2026 dans un work
   - [x] Safari sur iPhone : Claude reste dans Safari, ChatGPT ouvre l'app — 22/12/2026
   - [x] Icône de l'écran d'accueil, ChatGPT : l'app s'ouvre — 22/12/2026
   - [x] Icône de l'écran d'accueil, Claude : l'app s'ouvre — 22/12/2026, après un appui long puis « Ouvrir dans “Claude” » : l'iPhone ouvrait claude.ai dans le navigateur, depuis Notes aussi ; toujours bon après un passage par Safari
-- [ ] App iOS, après la 11.3 (session du MacBook)
+- [x] App iOS, après la 11.3 (session du MacBook) — 26/12/2026
   - [x] Bouton codé et testé — 22/12/2026, branche `claude/phase-13-ios`, 53 tests Swift dans la suite (2 sautés par défaut)
-  - [ ] Installation et essai sur l'iPhone (étape 5 de `docs/ios-a-faire-macbook.md`)
+  - [x] Installation et essai sur l'iPhone — 26/12/2026, constaté par Kylian
 
 ## Améliorations hors phase
 
