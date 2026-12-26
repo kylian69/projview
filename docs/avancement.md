@@ -224,7 +224,7 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [x] Clé du port HTTPS rangée dans Vault, clé `mobile_tls_key` (**Kylian**) — 22/12/2026
   - [x] Accès par le tunnel : application Access réservée au résumé et jeton de service `projview-iphone` (valable jusqu'au 22/12/2027) — 22/12/2026, créés par la session principale à la demande de Kylian ; depuis Internet : 200 avec les deux jetons, 403 sans jeton de service, 401 sans jeton mobile, reste de projview inchangé (302 vers la connexion)
   - [x] Essai du tunnel sur l'iPhone, hors du réseau local (**Kylian**) — 22/12/2026 à 11 h 37 : « Tunnel » affiché, requête confirmée dans le journal du serveur (200)
-  - [x] Jeton de service rangé dans Vault, clés `access_client_id` et `access_client_secret` (**Kylian**) — 22/12/2026 ; absentes de `secret/projview/server` le 26/12/2026 (version 9), à retrouver
+  - [ ] Jeton de service rangé dans Vault, clés `access_client_id` et `access_client_secret` (**Kylian**) : noté fait le 22/12/2026, mais absentes des 9 versions de `secret/projview/server` le 26/12/2026 ; à retrouver ailleurs, sinon à recréer en cas de besoin
   - [x] Fréquence observée sur données réelles, du 22 au 25/12/2026 : une actualisation toutes les 15 min en médiane en journée, écart maximal de 52 min ; trois trous de 2 h 37 à 7 h 32 le 24/12 pour le format moyen, inexpliqués. Détail dans `docs/ios.md` — 26/12/2026
 - [ ] 11.3 Live Activities locales et Dynamic Island
   - [x] Code et tests — 22/12/2026, branche `claude/phase-11-3`, 49 tests Swift dans la suite (2 sautés par défaut) : relance à l'ouverture, bouton « Actualiser », affichage complété
