@@ -25,9 +25,13 @@ struct NetworkTests {
         let failure = NSError(domain: "test", code: 1,
                               userInfo: [NSLocalizedDescriptionKey: values.joined()])
         var calls = 0
-        let client = SummaryClient(store: store, secrets: secrets, log: log) { request in
+        // Sans profil de signature lisible, la date n'est pas envoyée.
+        let expiry = status == 302 ? nil : AppExpiryTests.expiry
+        let client = SummaryClient(store: store, secrets: secrets, log: log, expiry: expiry) { request in
             calls += 1
             let local = calls == 1
+            #expect(request.value(forHTTPHeaderField: "X-Projview-App-Expires")
+                    == expiry.map { _ in "2026-12-25T10:57:16Z" })
             #expect(request.url?.absoluteString == (local ? Connection.server : Connection.tunnel))
             #expect(request.timeoutInterval == (local ? 2.5 : 8))
             let header = request.value(forHTTPHeaderField:)
