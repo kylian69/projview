@@ -111,9 +111,9 @@ Contrat : `/api/mobile/summary` contient `remote_id`, facultatif, pour les sessi
 
 À date fixe, même si les étapes 1 à 3 ne sont pas finies.
 
-- [ ] Relevé du 22/12 à 1 h 05 au 25/12 au matin : lignes `getTimeline` par format, comptées à part des lectures réussies, sans les heures de nuit. Écrire dans `docs/ios.md` la fréquence observée et les limites de rafraîchissement (critères de fin de la 11.2 et de la phase 11).
-- [ ] Ne pas toucher à « Vider le journal ».
-- [ ] (**Kylian**) Exporter le journal depuis l'iPhone (« Exporter le journal », en bas de l'app) avant l'expiration, **le 25/12 à 11 h 57**.
+- [x] Relevé du 22/12 à 1 h 05 au 25/12 au matin : lignes `getTimeline` par format, comptées à part des lectures réussies, sans les heures de nuit. Écrire dans `docs/ios.md` la fréquence observée et les limites de rafraîchissement (critères de fin de la 11.2 et de la phase 11).
+- [x] Ne pas toucher à « Vider le journal ».
+- [x] (**Kylian**) Exporter le journal depuis l'iPhone (« Exporter le journal », en bas de l'app) avant l'expiration, **le 25/12 à 11 h 57**.
 
 Après cette heure, l'app installée ne s'ouvre plus jusqu'à la réinstallation. La PWA et ses notifications ne dépendent pas de cette signature.
 
