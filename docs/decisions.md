@@ -500,7 +500,7 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Choix :
   - Un script sur le MacBook (`ios/outils/renouveler.sh`), lancé par `launchd`. À moins de 48 h de l'échéance, il écarte les profils en cache de projview pour en obtenir de neufs, et les remet en cas d'échec.
   - Il n'installe qu'un commit de `main` validé à la main (`valider <commit>`).
-  - Rappel local dans l'app 24 h avant l'expiration, et notification macOS en cas d'échec. Pas de rappel envoyé par le serveur.
+  - Rappel local dans l'app 24 h avant l'expiration, et notification macOS en cas d'échec. Pas de rappel envoyé par le serveur (revu le 26/12/2026, D54).
 - Raisons : pas d'interruption si le renouvellement a lieu avant l'échéance. Le rappel local ne dépend ni du Mac ni du réseau.
 - Limites : le Mac doit être allumé, session ouverte, et l'iPhone joignable et déverrouillé. Obtenir un profil neuf avant l'échéance a été essayé une fois, sans installation. L'installation par le script, la signature lancée par `launchd` et le rappel restent à constater sur l'iPhone.
 
@@ -520,3 +520,13 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - Avec les outils ajoutés, les références (`"$VAR"`, `@fichier`, gabarits) restent lisibles.
 - Raisons : masquer seulement les nouveaux envois laisserait les anciens secrets en base. Une commande qui ne contient qu'une référence n'expose rien et doit rester autorisable à distance.
 - Limites : `net use` n'est pas couvert, ni un mot de passe fait seulement de lettres au milieu d'une phrase. Les copies d'avant la migration (`sauvegardes/` sur la VM 104, sauvegardes PBS) gardent l'ancien texte : un vrai mot de passe tapé dans l'un de ces formats est à changer.
+
+### D54 — Rappel Discord avant l'expiration de l'app iPhone (26/12/2026, complète D51)
+
+- Contexte : le MacBook n'est pas allumé chaque semaine. La tâche `launchd` ne suffit donc pas à renouveler l'app avant son échéance.
+- Choix :
+  - L'app et ses widgets transmettent leur fin de validité à chaque lecture du résumé (en-tête `X-Projview-App-Expires`). Le serveur la garde (migration 21).
+  - Rappel Discord à 48 h, à 24 h et à l'expiration, une fois chacun. Un envoi échoué est repris ; après un arrêt du serveur, seul le rappel le plus récent part.
+  - Deux dates à moins d'une heure d'écart sont la même échéance : l'app et ses widgets ont chacun leur profil.
+- Raison : le serveur est toujours allumé, et Discord prévient même si l'app n'est plus ouverte.
+- Limites : après un renouvellement, la nouvelle date n'est connue qu'à la lecture suivante de l'app ou d'un widget. Pas d'heures de silence : les rappels partent à l'heure de l'échéance.
