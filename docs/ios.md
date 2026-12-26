@@ -239,6 +239,24 @@ Point remonté au serveur : « 407 M tok » pour une session Claude Code, sans d
 
 **Relevé de fréquence des widgets** : début le 22/12/2026 à 1 h 05, usage normal, sans réinstallation, jusqu'au 25/12 au matin (expiration des profils). Comparer les lignes `getTimeline` par format et les lectures `Réseau local` du journal.
 
+**Résultat, du 22/12 à 1 h 06 au 25/12 à 10 h 19** (journal exporté par Kylian ; journée = 7 h à minuit ; demandes à moins de 60 s regroupées ; demandes provoquées par l'app écartées) :
+
+| Format | Demandes `getTimeline` | dont en journée | Écart médian en journée | Écart maximal en journée |
+|---|---|---|---|---|
+| Petit | 576 | 420 | 15 min | 52 min |
+| Moyen | 332 | 224 | 15 min | 7 h 32 |
+| Grand | 572 | 416 | 15 min | 52 min |
+| Circulaire | 438 | 315 | 15 min | 52 min |
+| Rectangulaire | 438 | 315 | 15 min | 52 min |
+| En ligne | 876 | 630 | 15 min | 52 min |
+
+- Le widget demande une relecture 15 min après la précédente : iOS suit donc cette cadence la plupart du temps, sans la garantir. Le long trou du format moyen n'est pas expliqué par le journal.
+- Lectures réussies par les widgets : 479, dont 338 par le réseau local (médiane 33 ms) et 141 par le tunnel (282 ms). 38 lectures ont échoué, soit 7 % ; le dernier résumé valide reste alors affiché.
+- Les demandes continuent la nuit, avec des trous variables (aucune entre 4 h et 5 h le 22/12).
+- Réveils de l'app en arrière-plan : 37 en un peu plus de 3 jours, par grappes. Ils ne suffisent pas à rafraîchir les données.
+
+**Limites à retenir** : données vieilles de 15 min en temps normal, jusqu'à près d'une heure par moments ; aucune mise à jour immédiate possible sans ouvrir l'app ou toucher « Actualiser ». Pour une alerte, compter sur les notifications de la PWA.
+
 ### HTTPS local à clé épinglée (22/12/2026, D46)
 
 Branche `claude/phase-11-2-https`. Pas encore installée sur l'iPhone.
