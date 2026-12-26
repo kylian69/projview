@@ -35,6 +35,9 @@ struct SummaryClient {
     var store = SummaryStore()
     var secrets = SecretStore()
     var log = EventLog()
+    /// Fin de validité de l'app, transmise au serveur pour son rappel Discord.
+    var expiry: Date? = AppExpiry.current
+    static let expiryHeader = "X-Projview-App-Expires"
     var send: (URLRequest) async throws -> (Data, Int) = { try await live($0) }
 
     /// Requête réelle : ni cookies, ni cache, ni redirection, clé locale vérifiée.
@@ -69,6 +72,9 @@ struct SummaryClient {
             req.setValue("application/json", forHTTPHeaderField: "Accept")
             if !settings.fixture {
                 req.setValue("Bearer \(settings.bearer)", forHTTPHeaderField: "Authorization")
+                if let expiry {
+                    req.setValue(expiry.formatted(.iso8601), forHTTPHeaderField: Self.expiryHeader)
+                }
             }
             if tunnel {
                 req.setValue(settings.clientID, forHTTPHeaderField: "CF-Access-Client-Id")

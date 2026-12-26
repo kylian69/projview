@@ -386,6 +386,12 @@ xcrun devicectl device install app --device <UDID> build/dd/Build/Products/Debug
 
 L'app lit la date de son profil, l'affiche dans Réglages et programme une notification locale 24 h avant. Elle la remplace à chaque ouverture et à chaque réveil d'arrière-plan. iOS demande l'autorisation à la première ouverture. Après un renouvellement, l'ancien rappel peut encore apparaître tant que l'app n'a pas été ouverte.
 
+### Date transmise au serveur
+
+À chaque lecture du résumé, l'app et les widgets envoient la fin de validité de leur profil dans l'en-tête `X-Projview-App-Expires` (RFC 3339, UTC, par exemple `2027-01-02T12:05:00Z`), par le réseau local comme par le tunnel. Aucun identifiant n'y figure. L'en-tête est absent si le profil est illisible (simulateur) et en mode d'essai sur le MacBook. Il sert au rappel Discord du serveur : allumer le MacBook quand l'échéance approche.
+
+La tâche `launchd` est active sur le MacBook depuis le 26/12. Le MacBook n'étant pas utilisé chaque semaine, elle ne suffit pas seule : il faut l'allumer dans les 48 h avant l'échéance, session ouverte, iPhone déverrouillé sur le même Wi-Fi.
+
 ### Pannes courantes
 
 | Signe | À faire |
