@@ -239,23 +239,27 @@ Point remonté au serveur : « 407 M tok » pour une session Claude Code, sans d
 
 **Relevé de fréquence des widgets** : début le 22/12/2026 à 1 h 05, usage normal, sans réinstallation, jusqu'au 25/12 au matin (expiration des profils). Comparer les lignes `getTimeline` par format et les lectures `Réseau local` du journal.
 
-**Résultat, du 22/12 à 1 h 06 au 25/12 à 10 h 19** (journal exporté par Kylian ; journée = 7 h à minuit ; demandes à moins de 60 s regroupées ; demandes provoquées par l'app écartées) :
+**Résultat, du 22/12 à 1 h 06 au 25/12 à 10 h 19** (journal exporté par Kylian).
 
-| Format | Demandes `getTimeline` | dont en journée | Écart médian en journée | Écart maximal en journée |
-|---|---|---|---|---|
-| Petit | 576 | 420 | 15 min | 52 min |
-| Moyen | 332 | 224 | 15 min | 7 h 32 |
-| Grand | 572 | 416 | 15 min | 52 min |
-| Circulaire | 438 | 315 | 15 min | 52 min |
-| Rectangulaire | 438 | 315 | 15 min | 52 min |
-| En ligne | 876 | 630 | 15 min | 52 min |
+Méthode : journée = 7 h à minuit, soit environ 54 h sur la période. Pour chaque format, les lignes `getTimeline` à moins de 60 s de la première forment une seule actualisation. Celles qui suivent de 10 s au plus une activité de l'app ou un bouton sont écartées. Actualisations et écarts portent sur ce même ensemble, les écarts entre deux actualisations du même jour.
 
-- Le widget demande une relecture 15 min après la précédente : iOS suit donc cette cadence la plupart du temps, sans la garantir. Le long trou du format moyen n'est pas expliqué par le journal.
+| Format | Lignes brutes en journée | Actualisations en journée | Écart médian | Moitié centrale des écarts | Écart maximal |
+|---|---|---|---|---|---|
+| Petit | 420 | 224 | 15 min | 7 à 16 min | 52 min |
+| Moyen | 224 | 125 | 15 min | 15 à 18 min | 7 h 32 |
+| Grand | 416 | 223 | 15 min | 7 à 16 min | 52 min |
+| Circulaire | 315 | 224 | 15 min | 7 à 16 min | 52 min |
+| Rectangulaire | 315 | 224 | 15 min | 7 à 16 min | 52 min |
+| En ligne | 630 | 224 | 15 min | 7 à 16 min | 52 min |
+
+- Une actualisation donne souvent plusieurs lignes, toujours au moins deux pour le format en ligne. Le journal ne nomme pas le widget : impossible de dire s'il s'agit de plusieurs widgets du même format ou de demandes répétées par iOS. Les écarts sont donc ceux du format, pas d'un widget précis.
+- Le widget demande une relecture 15 min après la précédente : iOS suit cette cadence la plupart du temps, sans la garantir.
+- Le format moyen a eu trois longs trous le 24/12 (7 h 32, 2 h 44 et 2 h 37), pendant que les autres formats continuaient. Le journal ne dit pas pourquoi.
 - Lectures réussies par les widgets : 479, dont 338 par le réseau local (médiane 33 ms) et 141 par le tunnel (282 ms). 38 lectures ont échoué, soit 7 % ; le dernier résumé valide reste alors affiché.
 - Les demandes continuent la nuit, avec des trous variables (aucune entre 4 h et 5 h le 22/12).
 - Réveils de l'app en arrière-plan : 37 en un peu plus de 3 jours, par grappes. Ils ne suffisent pas à rafraîchir les données.
 
-**Limites à retenir** : données vieilles de 15 min en temps normal, jusqu'à près d'une heure par moments ; aucune mise à jour immédiate possible sans ouvrir l'app ou toucher « Actualiser ». Pour une alerte, compter sur les notifications de la PWA.
+**Limites à retenir** : données vieilles de 15 min en temps normal, jusqu'à près d'une heure par moments, et plusieurs heures pour le format moyen le 24/12 ; aucune mise à jour immédiate possible sans ouvrir l'app ou toucher « Actualiser ». Pour une alerte, compter sur les notifications de la PWA.
 
 ### HTTPS local à clé épinglée (22/12/2026, D46)
 
