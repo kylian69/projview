@@ -336,7 +336,8 @@ Avec un compte Apple gratuit, l'app cesse de s'ouvrir 7 jours après la créatio
 
 - Xcode réutilise le profil en cache tant qu'il est valide : recompiler et réinstaller ne repousse donc pas l'échéance (vu le 22/12, date restée au 25/12).
 - Écarter les deux profils de projview (app et widgets) avant de compiler donne des profils neufs de 7 jours, même avant l'expiration. Essayé le 23/12 sans installation : échéance passée du 25/12 11 h 57 au 30/12 12 h 28.
-- Reste à constater sur l'iPhone : l'installation d'une version ainsi signée, et la relance de la Live Activity à l'ouverture (11.3).
+- Première installation réelle par le script le 26/12, app déjà expirée : 29 s en Wi-Fi, échéance le 02/01/2027 à 13 h 05. L'app s'ouvre normalement.
+- Reste à constater : un renouvellement lancé par `launchd`, et la relance de la Live Activity après une réinstallation avec une carte en cours (11.3).
 
 ### Première installation
 
