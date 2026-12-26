@@ -228,7 +228,9 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [x] Fréquence observée sur données réelles, du 22 au 25/12/2026 : une actualisation toutes les 15 min en médiane en journée, écart maximal de 52 min ; trois trous de 2 h 37 à 7 h 32 le 24/12 pour le format moyen, inexpliqués. Détail dans `docs/ios.md` — 26/12/2026
 - [ ] 11.3 Live Activities locales et Dynamic Island
   - [x] Code et tests — 22/12/2026, branche `claude/phase-11-3`, 49 tests Swift dans la suite (2 sautés par défaut) : relance à l'ouverture, bouton « Actualiser », affichage complété
-  - [ ] Installation et essais sur l'iPhone (étape 5 de `docs/ios-a-faire-macbook.md`) : app installée et essais immédiats validés par Kylian le 26/12/2026 ; restent les données périmées après 15 min, la mise à jour de la carte par les widgets, la carte laissée plus de 8 h et la relance après une réinstallation
+  - [ ] Installation et essais sur l'iPhone (étape 5 de `docs/ios-a-faire-macbook.md`) : app installée et essais immédiats validés par Kylian le 26/12/2026 ; restent la mise à jour de la carte par les widgets, la carte laissée plus de 8 h et la relance après une réinstallation
+  - [x] Données périmées signalées sur la carte après 15 min — 26/12/2026, capture de Kylian à 15 h 38 : « Données périmées, du 15:20 »
+  - [ ] Mise à jour de la carte par les widgets : sur la même capture, le widget montre une fin de tour à 15 h 33 (lecture de 15 h 36) et la carte est restée à 15 h 20 ; à confirmer dans le journal de l'app avant de garder ou de retirer le code
 - [x] 11.4 Installation, réinstallation en Wi-Fi, renouvellement manuel documenté — 26/12/2026
 - [ ] 11.4 Renouvellement automatique (`launchd`, `xcodebuild`, `devicectl`) essayé sur une échéance réelle, ou non-faisabilité expliquée
   - [x] Script, rappel dans l'app et documentation — 23/12/2026, branche `ios-renouvellement`, 57 tests Swift dans la suite (2 sautés par défaut), 15 cas simulés du script (D51)
