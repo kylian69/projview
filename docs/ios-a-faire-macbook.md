@@ -73,7 +73,7 @@ Déjà dans le plan validé :
 - [x] Mémoriser la cible suivie et l'heure de lancement dans l'App Group ; « Arrêter » efface ce choix.
 - [x] À l'ouverture : remplacer une activité de plus de 4 h ; relancer automatiquement après 8 h ou une réinstallation (réglage pour couper) ; sinon proposer « Reprendre le suivi ».
 - [x] Bouton « Actualiser » sur la carte et dans l'îlot étendu (`LiveActivityIntent`).
-- [ ] (codé, résultat à lire sur l'iPhone) Essai limité : mise à jour de la carte à chaque lecture des widgets. Si iOS ne le permet pas, retirer le code et écrire la limite dans `docs/ios.md`.
+- [x] Essai limité : mise à jour de la carte à chaque lecture des widgets. iOS ne le permet pas (constaté le 26/12/2026) : code retiré, limite écrite dans `docs/ios.md`.
 - [x] Carte et îlot étendu : projet et branche, état ou motif d'attente, agent, jauge de contexte, durée ou compte à rebours, heure de la donnée. `ActivitySessionRow` n'affiche aujourd'hui ni la branche ni le motif. Rien de sensible : ni prompt, ni commande, ni chemin.
 - [x] Îlot compact sans aucun texte : `CompactTrailing` affiche encore `Text("\(state.active)")` en dernier recours, à remplacer par un symbole.
 - [x] Session suivie absente du résumé : garder le dernier état connu, avec « Plus dans le résumé ».
@@ -124,14 +124,14 @@ Après cette heure, l'app installée ne s'ouvre plus jusqu'à la réinstallation
 Après l'export du journal et la fusion des étapes 1 à 3, depuis `main` à jour. Demander à Kylian avant. iPhone déverrouillé, sur le même Wi-Fi que le MacBook.
 
 - [x] `xcodebuild -allowProvisioningUpdates`, puis `xcrun devicectl device install app`, en Wi-Fi. Fait le 26/12/2026 avec `renouveler.sh installer` (commit 5fbdaa7), échéance le 02/01/2027 à 13 h 05.
-- [ ] Essais sur l'iPhone (le 26/12/2026, Kylian signale que tout fonctionne pour les essais immédiats ; restent les données périmées après 15 min, la mise à jour de la carte par les widgets, la carte laissée plus de 8 h et la relance après réinstallation) :
+- [ ] Essais sur l'iPhone (le 26/12/2026, Kylian signale que tout fonctionne pour les essais immédiats ; restent la carte laissée plus de 8 h et la relance après réinstallation) :
   - réglages gardés après la mise à jour : adresse passée en HTTPS, jeton non ressaisi ;
   - carte, îlot compact, minimal et étendu, plié et déplié ;
   - données relues à l'ouverture ;
   - bouton « Actualiser » de la carte, écran verrouillé compris, et de l'îlot étendu ;
-  - toucher sur la carte et sur une ligne de la vue globale ;
-  - avis de données périmées après 15 min, app suspendue ;
-  - mise à jour de la carte par les lectures des widgets : garder ou retirer le code selon le résultat ;
+  - toucher sur la carte et sur une ligne de la vue globale (ligne : constaté le 26/12 à 16 h 43) ;
+  - avis de données périmées après 15 min, app suspendue (constaté le 26/12) ;
+  - mise à jour de la carte par les lectures des widgets : impossible, code retiré ;
   - activité laissée plus de 8 h ou toute la nuit, puis app ouverte : une seule carte, à jour ;
   - carte retirée à la main avant 8 h, puis app ouverte : pas de relance, « Reprendre le suivi » proposé ;
   - réinstallation avec une carte en cours, puis app ouverte : le suivi repart (dossier d'installation changé) ;

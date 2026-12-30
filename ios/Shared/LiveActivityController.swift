@@ -141,16 +141,13 @@ enum LiveActivityController {
     }
 
     /// Met à jour toutes les activités avec le résumé courant.
-    /// - Returns: nombre d'activités vues par ce processus.
-    @discardableResult
     static func updateAll(store: SummaryStore = SummaryStore(), log: EventLog = EventLog(),
-                          source: LogEntry.Source = .app) async -> Int {
+                          source: LogEntry.Source = .app) async {
         let list = running
-        guard !list.isEmpty else { return 0 }
+        guard !list.isEmpty else { return }
         let summary = store.load()
         for a in list { await update(a, summary) }
         log.append(source, "Live Activity mise à jour (\(list.count))")
-        return list.count
     }
 
     /// Arrêt demandé par Kylian : oublie aussi les suivis à reprendre.

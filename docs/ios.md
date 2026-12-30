@@ -310,7 +310,7 @@ L'app relit le serveur, puis traite chaque suivi mémorisé dans l'App Group (`A
 
 ### À vérifier sur l'iPhone
 
-- **Essai : carte mise à jour par les widgets.** À chaque lecture, le widget essaie de mettre la carte à jour. Dans le journal, source widget : « Live Activity mise à jour » si iOS le permet, « essai carte depuis le widget : 0 activité visible » sinon. Dans ce second cas, retirer le bloc de `SummaryProvider.timeline`.
+- **Limite constatée le 26/12 : les widgets ne peuvent pas mettre la carte à jour.** iOS ne montre aucune Live Activity à leur extension (journal de 13 h 07 à 18 h 45 : 0 activité visible à chaque essai) ; le code d'essai est retiré. Seule l'app met la carte à jour : à l'ouverture, par le bouton « Actualiser » et lors des réveils accordés par iOS en arrière-plan (9 le 26/12 entre 13 h 39 et 17 h 55, espacés de 15 à 56 min, rythme non garanti).
 - Retrait effectif d'une carte déjà arrêtée par iOS : une seule carte doit rester.
 - Bouton « Actualiser », écran verrouillé compris ; toucher sur la carte et sur une ligne.
 - Détection de la réinstallation, fondée sur le changement du dossier de l'app.
