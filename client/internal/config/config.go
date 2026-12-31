@@ -15,13 +15,17 @@ import (
 
 // Config du client.
 type Config struct {
-	URL      string   // adresse du serveur, sans / final
-	Token    string   // jeton d'écriture
-	Machine  string   // nom de la machine émettrice
-	User     string   // utilisateur local
-	Excludes []string // dossiers dont rien n'est envoyé (chemins absolus nettoyés)
-	Dir      string   // dossier de configuration (~/.config/projview)
-	EnvFile  string   // chemin du fichier env
+	URL   string // adresse du serveur, sans / final
+	Token string // jeton d'écriture
+	// AccessID et AccessSecret forment le jeton de service Cloudflare Access
+	// d'une machine qui passe par le tunnel (D55) ; vides sur le réseau local.
+	AccessID     string
+	AccessSecret string
+	Machine      string   // nom de la machine émettrice
+	User         string   // utilisateur local
+	Excludes     []string // dossiers dont rien n'est envoyé (chemins absolus nettoyés)
+	Dir          string   // dossier de configuration (~/.config/projview)
+	EnvFile      string   // chemin du fichier env
 	// EnvFileMode est le mode du fichier env (0 s'il est absent).
 	EnvFileMode os.FileMode
 	// AutoResume : reprise automatique après une limite d'usage (D32) ;
@@ -61,6 +65,8 @@ func Load() Config {
 	}
 	c.URL = strings.TrimRight(get("PROJVIEW_URL"), "/")
 	c.Token = get("PROJVIEW_TOKEN")
+	c.AccessID = get("PROJVIEW_ACCESS_CLIENT_ID")
+	c.AccessSecret = get("PROJVIEW_ACCESS_CLIENT_SECRET")
 	c.Machine = get("PROJVIEW_MACHINE")
 	if c.Machine == "" {
 		c.Machine, _ = os.Hostname()

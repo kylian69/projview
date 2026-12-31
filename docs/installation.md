@@ -270,6 +270,20 @@ PROJVIEW_URL=http://192.168.1.21:8090
 PROJVIEW_TOKEN=<write_token>
 ```
 
+Machine qui sort de la maison (D55) : passer par le tunnel, en HTTPS, avec un jeton de service Cloudflare Access propre à la machine.
+
+```sh
+PROJVIEW_URL=https://projview.lumero.fr
+PROJVIEW_TOKEN=<write_token>
+PROJVIEW_ACCESS_CLIENT_ID=<identifiant du jeton de service>
+PROJVIEW_ACCESS_CLIENT_SECRET=<secret du jeton de service>
+PROJVIEW_MACHINE=<nom affiché, facultatif>
+```
+
+- Avec un jeton Access, le client refuse toute adresse qui n'est pas en `https://`. Ne pas utiliser l'adresse locale sur un ordinateur portable : le jeton d'écriture partirait en clair vers l'appareil qui a la même adresse sur un autre réseau.
+- Access n'ouvre que l'envoi (`/api/events/batch`). l'enregistrement manuel (`projview DOSSIER`), `projview analyse`, la réponse aux autorisations et l'annulation d'une reprise depuis le téléphone ne marchent pas par ce chemin : installer les hooks avec `--no-resume`. Le projet se crée ou se rattache seul, par son remote Git.
+- `projview status` vérifie les deux jetons par un lot vide, sans rien enregistrer.
+
 Dossiers exclus (facultatif) : un chemin par ligne dans `~/.config/projview/exclude` (`~` accepté). Aucun événement n'est envoyé pour une session dont le dossier est dessous.
 
 ### Hooks Claude Code

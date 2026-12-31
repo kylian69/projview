@@ -202,7 +202,7 @@ func cancelled(o hook.Options, sid string) bool {
 	req.Header.Set("Authorization", "Bearer "+o.Cfg.Token)
 	client := o.Client
 	if client == nil {
-		client = http.DefaultClient
+		client = o.Cfg.HTTPClient()
 	}
 	resp, err := client.Do(req)
 	if err != nil {

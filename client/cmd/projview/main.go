@@ -349,6 +349,9 @@ func warnConfig(c config.Config) {
 	if c.URL == "" || c.Token == "" {
 		fmt.Fprintf(os.Stderr, "attention : PROJVIEW_URL ou PROJVIEW_TOKEN absent (%s) ; les événements resteront en file.\n", c.EnvFile)
 	}
+	if err := c.CheckAccess(); err != nil {
+		fmt.Fprintf(os.Stderr, "attention : %v (%s).\n", err, c.EnvFile)
+	}
 	// Sous Windows, Go lit toujours 0666 : les droits se règlent par ACL.
 	if runtime.GOOS != "windows" && c.EnvFileMode != 0 && c.EnvFileMode&0o077 != 0 {
 		fmt.Fprintf(os.Stderr, "attention : %s est lisible par d'autres (droits %o), passez-le en 600.\n", c.EnvFile, c.EnvFileMode)
@@ -366,6 +369,9 @@ func runStatus() int {
 	} else {
 		fmt.Println("  jeton        : absent")
 	}
+	if cfg.Access() {
+		fmt.Println("  accès        : tunnel, jeton Cloudflare Access")
+	}
 	fmt.Println("  machine      :", cfg.Machine)
 	fmt.Println("  dossiers exclus :", len(cfg.Excludes))
 	warnConfig(cfg)
@@ -376,20 +382,15 @@ func runStatus() int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.URL+"/api/health", nil)
-	if err != nil {
-		fmt.Println("Serveur : URL invalide")
-		return 1
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		fmt.Println("Serveur : injoignable")
-		return 1
-	}
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-	_ = resp.Body.Close()
-	fmt.Printf("Serveur : HTTP %d %s\n", resp.StatusCode, strings.TrimSpace(string(body)))
-	if resp.StatusCode != http.StatusOK {
+	if cfg.Access() {
+		// Access n'ouvre que l'envoi : un lot vide vérifie les deux jetons sans
+		// rien enregistrer.
+		if err := hook.Send(ctx, o, nil); err != nil {
+			fmt.Println("Serveur : échec :", err)
+			return 1
+		}
+		fmt.Println("Serveur : joignable par le tunnel, jetons acceptés")
+	} else if !health(ctx, cfg) {
 		return 1
 	}
 	if o.Queue.Len() > 0 {
@@ -403,6 +404,24 @@ func runStatus() int {
 		fmt.Printf("Envoi de la file : %d lot(s), reste %d événement(s)\n", n, o.Queue.Len())
 	}
 	return 0
+}
+
+// health affiche l'état du serveur et dit s'il répond normalement.
+func health(ctx context.Context, cfg config.Config) bool {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.URL+"/api/health", nil)
+	if err != nil {
+		fmt.Println("Serveur : URL invalide")
+		return false
+	}
+	resp, err := cfg.HTTPClient().Do(req)
+	if err != nil {
+		fmt.Println("Serveur : injoignable")
+		return false
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	_ = resp.Body.Close()
+	fmt.Printf("Serveur : HTTP %d %s\n", resp.StatusCode, strings.TrimSpace(string(body)))
+	return resp.StatusCode == http.StatusOK
 }
 
 func orDash(s string) string {

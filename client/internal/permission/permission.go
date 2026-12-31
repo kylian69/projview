@@ -148,7 +148,7 @@ func client(o Options) *http.Client {
 	if o.Hook.Client != nil {
 		return o.Hook.Client
 	}
-	return http.DefaultClient
+	return o.Hook.Cfg.HTTPClient()
 }
 
 // create dépose la demande ; renvoie "" si la fonction est coupée.
