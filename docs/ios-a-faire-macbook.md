@@ -138,7 +138,7 @@ Après l'export du journal et la fusion des étapes 1 à 3, depuis `main` à jou
   - réseau local en HTTPS sans exception ATS (« Essayer » doit afficher « Réseau local », pas « Tunnel » ; sinon, remettre l'exception sur l'IP), puis tunnel en 4G ;
   - une session Claude et une session Codex s'ouvrent dans la bonne app, sur la bonne conversation. Si une page web claude.ai s'ouvre à la place, vérifier le réglage d'iOS : appui long sur « Ouvrir dans Claude » dans projview, puis « Ouvrir dans “Claude” ».
 - [ ] (**Kylian**) Sur le MacBook, si l'app ChatGPT y est installée : depuis le site projview, « Ouvrir dans ChatGPT » ouvre le bon fil. Dernier point de la recette web de la phase 13, impossible sur le PC du travail.
-- [ ] Une fois l'app validée, changer le jeton mobile (D46) : la session principale demande l'accord de Kylian et met à jour le `.env` du serveur ; Kylian range la valeur dans Vault et la saisit dans l'app. Pas avant : l'app actuelle enverrait le nouveau jeton en clair.
+- [x] (fait le 26/12/2026, valeur rangée dans Vault) Une fois l'app validée, changer le jeton mobile (D46) : la session principale demande l'accord de Kylian et met à jour le `.env` du serveur ; Kylian range la valeur dans Vault et la saisit dans l'app. Pas avant : l'app actuelle enverrait le nouveau jeton en clair.
 
 ### 6. Installation et renouvellement (11.4)
 

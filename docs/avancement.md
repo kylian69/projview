@@ -226,9 +226,9 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [x] Essai du tunnel sur l'iPhone, hors du réseau local (**Kylian**) — 22/12/2026 à 11 h 37 : « Tunnel » affiché, requête confirmée dans le journal du serveur (200)
   - [x] Jeton de service `projview-iphone` : pas de copie dans Vault, à recréer en cas de perte — 26/12/2026, choix de Kylian. Noté rangé par erreur le 22/12/2026 ; aucune clé de ce nom dans les 9 versions de `secret/projview/server` ni dans la version actuelle des autres secrets de `secret/`. L'iPhone garde sa copie ; en cas de perte : nouveau jeton dans Cloudflare, saisi dans l'app et rangé aussitôt dans Vault
   - [x] Fréquence observée sur données réelles, du 22 au 25/12/2026 : une actualisation toutes les 15 min en médiane en journée, écart maximal de 52 min ; trois trous de 2 h 37 à 7 h 32 le 24/12 pour le format moyen, inexpliqués. Détail dans `docs/ios.md` — 26/12/2026
-- [ ] 11.3 Live Activities locales et Dynamic Island
+- [x] 11.3 Live Activities locales et Dynamic Island — 31/12/2026
   - [x] Code et tests — 22/12/2026, branche `claude/phase-11-3`, 49 tests Swift dans la suite (2 sautés par défaut) : relance à l'ouverture, bouton « Actualiser », affichage complété
-  - [ ] Installation et essais sur l'iPhone (étape 5 de `docs/ios-a-faire-macbook.md`) : app installée et essais immédiats validés par Kylian le 26/12/2026 ; restent la carte laissée plus de 8 h et la relance après une réinstallation
+  - [x] Installation et essais sur l'iPhone (étape 5 de `docs/ios-a-faire-macbook.md`) : app installée et essais immédiats validés par Kylian le 26/12/2026 ; carte laissée plus de 8 h (une seule carte, à jour, à l'ouverture) et relance après une réinstallation confirmées par Kylian le 31/12/2026
   - [x] Données périmées signalées sur la carte après 15 min — 26/12/2026, capture de Kylian à 15 h 38 : « Données périmées, du 15:20 »
   - [x] Essai de mise à jour de la carte par les widgets : iOS ne le permet pas — 26/12/2026, journal de l'app de 13 h 07 à 18 h 45 : « 0 activité visible » à chaque essai. La carte se met à jour à l'ouverture de l'app, par son bouton « Actualiser » et aux réveils en arrière-plan (9 entre 13 h 39 et 17 h 55, espacés de 15 à 56 min, dont 3 sans données à cause de l'ancien jeton)
   - [x] Retirer ce code de `SummaryProvider.timeline` et écrire la limite dans `docs/ios.md` (MacBook) — 30/12/2026, branche `ios-retrait-essai-widget`, 55 tests Swift réussis et 2 sautés (serveur réel) sur le simulateur ; installé sur l'iPhone le 31/12/2026
@@ -238,7 +238,7 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [x] Installation réelle par le script, en Wi-Fi (29 s) — 26/12/2026, échéance le 02/01/2027 à 13 h 05
   - [x] Tâche `launchd` activée sur le MacBook, avec l'accord de Kylian — 26/12/2026
   - [x] Rappel Discord avant l'expiration (D54) : serveur déployé `sha-8af779e` (schéma 21), échéance du 02/01/2027 transmise à la main — 26/12/2026
-  - [ ] Rappel Discord reçu (48 h avant) : envoyé une fois par le serveur le 31/12/2026 à 13 h 06, réception à confirmer par Kylian
+  - [x] Rappel Discord reçu (48 h avant) : envoyé une fois par le serveur le 31/12/2026 à 13 h 06, réception confirmée par Kylian
   - [x] Date transmise par l'app elle-même — 31/12/2026 à 13 h 10, juste après l'installation : 07/01/2027 à 13 h 10 en base, rappels remis à zéro
   - [x] Première échéance renouvelée automatiquement — 31/12/2026, de 13 h 09 à 13 h 10, commit `7bc5285`, sans intervention (journal du script lu par la session du MacBook)
 - [x] Fini quand : limites de rafraîchissement identifiées et écrites (`docs/ios.md`) — 26/12/2026
