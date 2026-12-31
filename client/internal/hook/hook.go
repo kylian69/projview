@@ -108,7 +108,7 @@ func (o *Options) defaults() {
 		o.Budget = Budget
 	}
 	if o.Client == nil {
-		o.Client = &http.Client{}
+		o.Client = o.Cfg.HTTPClient()
 	}
 }
 
@@ -300,8 +300,8 @@ type badRequestError struct{ code int }
 func (e badRequestError) Error() string { return fmt.Sprintf("lot refusé (HTTP %d)", e.code) }
 
 type batchResult struct {
-	Accepted   int `json:"accepted"`
-	Duplicates int `json:"duplicates"`
+	Accepted   *int `json:"accepted"`
+	Duplicates int  `json:"duplicates"`
 	Rejected   []struct {
 		Index int    `json:"index"`
 		Error string `json:"error"`
@@ -334,7 +334,12 @@ func send(ctx context.Context, o Options, batch [][]byte) error {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+o.Cfg.Token)
 	resp, err := o.Client.Do(req)
-	if err != nil {
+	switch {
+	case errors.Is(err, config.ErrAccessIncomplete):
+		return config.ErrAccessIncomplete
+	case errors.Is(err, config.ErrAccessInsecure):
+		return config.ErrAccessInsecure
+	case err != nil:
 		return errors.New("serveur injoignable")
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -342,19 +347,25 @@ func send(ctx context.Context, o Options, batch [][]byte) error {
 	switch resp.StatusCode {
 	case http.StatusOK:
 		var r batchResult
-		if json.Unmarshal(raw, &r) == nil {
-			for _, rej := range r.Rejected {
-				o.Log.Printf("événement refusé par le serveur : %s", rej.Error)
-			}
+		// Une page de connexion ou un portail Wi-Fi peut aussi répondre 200 :
+		// sans la réponse attendue, les événements restent en file.
+		if json.Unmarshal(raw, &r) != nil || r.Accepted == nil {
+			return errors.New("réponse inattendue (HTTP 200), pas celle de projview")
+		}
+		for _, rej := range r.Rejected {
+			o.Log.Printf("événement refusé par le serveur : %s", rej.Error)
 		}
 		return nil
 	case http.StatusBadRequest:
 		return badRequestError{resp.StatusCode}
 	case http.StatusUnauthorized:
 		return errors.New("jeton refusé par le serveur (HTTP 401)")
-	default:
-		return fmt.Errorf("réponse HTTP %d", resp.StatusCode)
+	case http.StatusFound, http.StatusForbidden:
+		if o.Cfg.Access() {
+			return fmt.Errorf("accès refusé par Cloudflare Access (HTTP %d)", resp.StatusCode)
+		}
 	}
+	return fmt.Errorf("réponse HTTP %d", resp.StatusCode)
 }
 
 func newUID() string {

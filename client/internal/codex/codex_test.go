@@ -28,7 +28,7 @@ func TestSuivi(t *testing.T) {
 		}
 		body, _ := io.ReadAll(r.Body)
 		sent <- string(body)
-		_, _ = io.WriteString(w, "{}")
+		_, _ = io.WriteString(w, `{"accepted":1,"duplicates":0,"rejected":[]}`)
 	}))
 	defer srv.Close()
 	o := hook.Options{Cfg: config.Config{Machine: "test", Token: "test", URL: srv.URL, Permissions: true}, Queue: queue.New(filepath.Join(dir, "queue"))}

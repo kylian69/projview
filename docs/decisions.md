@@ -530,3 +530,14 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
   - Deux dates à moins d'une heure d'écart sont la même échéance : l'app et ses widgets ont chacun leur profil.
 - Raison : le serveur est toujours allumé, et Discord prévient même si l'app n'est plus ouverte.
 - Limites : après un renouvellement, la nouvelle date n'est connue qu'à la lecture suivante de l'app ou d'un widget. Pas d'heures de silence : les rappels partent à l'heure de l'échéance.
+
+### D55 — Client d'une machine mobile par le tunnel (31/12/2026, complète D34)
+
+- Contexte : phase 5, client sur le MacBook, utilisé surtout à l'école. Le client envoie le jeton d'écriture en HTTP à `192.168.1.21`. Sur un autre réseau, un appareil inconnu peut avoir cette adresse et recevoir le jeton et les événements (même risque que D46).
+- Choix, validé par Kylian :
+  - Une machine qui sort de la maison passe toujours par `https://projview.lumero.fr`, même à la maison, avec un jeton de service Access qui lui est propre (`PROJVIEW_ACCESS_CLIENT_ID`, `PROJVIEW_ACCESS_CLIENT_SECRET`).
+  - Access n'ouvre à ce jeton que `/api/events/batch`, une route que le site n'utilise pas. Le serveur demande toujours le jeton d'écriture.
+  - Avec un jeton Access, le client refuse d'envoyer en clair. Il ne suit plus aucune redirection et n'accepte que la réponse de projview : une page de connexion ou un portail Wi-Fi laisse les événements en file.
+- Ce qui change par rapport à D34 : le jeton d'écriture passe par Internet pour ces machines, en HTTPS et derrière Access. Les VM du homelab gardent le réseau local.
+- Raisons : protégé sur tous les réseaux, suivi en direct, aucun changement du serveur. Un HTTPS local à clé épinglée aurait évité Internet, mais retardé les événements jusqu'au retour à la maison.
+- Limites : reprise automatique (D32), réponse aux autorisations (D36), enregistrement manuel (`projview DOSSIER`) et `projview analyse` ne passent pas par ce chemin. Cloudflare déchiffre le trafic du tunnel, comme pour le site.

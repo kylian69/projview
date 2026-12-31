@@ -107,6 +107,10 @@ Si la session ne repart pas, noter l'heure de la limite et regarder `~/.cache/pr
 ## Phase 5 — Postes de travail et multi-machine
 
 - [ ] Client sur macOS et Windows (releases GitHub)
+  - [x] Client capable de passer par le tunnel, sans envoi en clair (D55) — 31/12/2026
+  - [ ] Accès Cloudflare limité à `/api/events/batch` et jeton de service du MacBook (**Kylian** pour le jeton)
+  - [ ] Version `v0.7.0` publiée et installée sur le MacBook
+  - [ ] Windows : en attente d'un besoin
 - [ ] Même projet vu depuis deux machines
 - [x] Accès distant depuis le téléphone (tunnel Cloudflare `projview.lumero.fr` derrière Access, D34 ; essai en 4G validé par Kylian le 14/12/2026)
 

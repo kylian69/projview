@@ -371,7 +371,7 @@ func call(ctx context.Context, o hook.Options, method, path string, body []byte)
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Authorization", "Bearer "+o.Cfg.Token)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := o.Cfg.HTTPClient().Do(req)
 	if err != nil {
 		return nil, 0, fmt.Errorf("serveur injoignable : %w", err)
 	}

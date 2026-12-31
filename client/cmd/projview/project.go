@@ -183,7 +183,7 @@ func register(ctx context.Context, o hook.Options, s *projectdata.Snapshot) (int
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+o.Cfg.Token)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := o.Cfg.HTTPClient().Do(req)
 	if err != nil {
 		return 0, fmt.Errorf("serveur injoignable : %w", err)
 	}
