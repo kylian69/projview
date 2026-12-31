@@ -112,7 +112,7 @@ Si la session ne repart pas, noter l'heure de la limite et regarder `~/.cache/pr
   - [x] Version `v0.7.0` publiée et installée sur le MacBook — 31/12/2026 (17 hooks et barre d'état, sans reprise ni autorisations à distance ; premiers événements reçus par le tunnel en 0,1 à 0,7 s, rattachés au même projet que la VM)
   - [ ] Essai du MacBook hors de la maison
   - [ ] Windows : en attente d'un besoin
-- [ ] Même projet vu depuis deux machines
+- [x] Même projet vu depuis deux machines (`claude-code` et `macbook` dans le projet projview, vu par Kylian le 31/12/2026)
 - [x] Accès distant depuis le téléphone (tunnel Cloudflare `projview.lumero.fr` derrière Access, D34 ; essai en 4G validé par Kylian le 14/12/2026)
 
 Le 14/12/2026, Kylian a choisi de garder les deux premières cases. Elles attendent un besoin : il ne lance aujourd'hui Claude Code ni sur le Mac ni sur le PC. Ses sessions passent par Remote Control sur la VM .27, ou par claude.ai et l'appli, que projview ne voit pas. Le client est prêt : release `v0.5.0`, compatibilité Windows et macOS, tests sur les 3 systèmes (D35). Il restera à l'installer, puis à faire la démonstration sur deux machines.
