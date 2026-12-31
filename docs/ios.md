@@ -337,7 +337,8 @@ Avec un compte Apple gratuit, l'app cesse de s'ouvrir 7 jours après la créatio
 - Xcode réutilise le profil en cache tant qu'il est valide : recompiler et réinstaller ne repousse donc pas l'échéance (vu le 22/12, date restée au 25/12).
 - Écarter les deux profils de projview (app et widgets) avant de compiler donne des profils neufs de 7 jours, même avant l'expiration. Essayé le 23/12 sans installation : échéance passée du 25/12 11 h 57 au 30/12 12 h 28.
 - Première installation réelle par le script le 26/12, app déjà expirée : 29 s en Wi-Fi, échéance le 02/01/2027 à 13 h 05. L'app s'ouvre normalement.
-- Premier renouvellement automatique le 31/12, avant l'expiration : lancé par `launchd` à 13 h 09, peu après l'allumage du Mac, 29 s en Wi-Fi (commit 7bc5285). Échéance passée du 02/01 à 13 h 05 au 07/01/2027 à 13 h 10, sans interruption. Kylian confirme ensuite que tout fonctionne sur l'iPhone, relance de la Live Activity comprise.
+- Premier renouvellement automatique le 31/12, avant l'expiration : lancé par `launchd` à 13 h 09, peu après l'allumage du Mac, 29 s en Wi-Fi (commit 7bc5285). Échéance passée du 02/01 à 13 h 05 au 07/01/2027 à 13 h 10, sans interruption. Kylian signale ensuite que tout fonctionne sur l'iPhone. Le serveur a reçu la nouvelle échéance à 13 h 10, par l'en-tête de l'app ou d'un widget.
+- Reste à confirmer précisément : la relance de la Live Activity après une réinstallation avec une carte en cours (11.3).
 - Limite : ce renouvellement dépend du Mac allumé et de l'iPhone déverrouillé à côté dans les 48 h avant l'échéance. Le rappel Discord (D54) sert à y penser ; un oubli arrête l'app et ses widgets jusqu'au passage suivant, pas la PWA.
 
 ### Première installation

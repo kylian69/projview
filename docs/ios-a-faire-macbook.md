@@ -124,7 +124,7 @@ Après cette heure, l'app installée ne s'ouvre plus jusqu'à la réinstallation
 Après l'export du journal et la fusion des étapes 1 à 3, depuis `main` à jour. Demander à Kylian avant. iPhone déverrouillé, sur le même Wi-Fi que le MacBook.
 
 - [x] `xcodebuild -allowProvisioningUpdates`, puis `xcrun devicectl device install app`, en Wi-Fi. Fait le 26/12/2026 avec `renouveler.sh installer` (commit 5fbdaa7), échéance le 02/01/2027 à 13 h 05.
-- [ ] Essais sur l'iPhone (le 26/12/2026, Kylian signale que tout fonctionne pour les essais immédiats ; relance après réinstallation confirmée le 31/12 ; reste la carte laissée plus de 8 h) :
+- [ ] Essais sur l'iPhone (le 26/12/2026, Kylian signale que tout fonctionne pour les essais immédiats ; restent à confirmer précisément la carte laissée plus de 8 h et la relance après réinstallation) :
   - réglages gardés après la mise à jour : adresse passée en HTTPS, jeton non ressaisi ;
   - carte, îlot compact, minimal et étendu, plié et déplié ;
   - données relues à l'ouverture ;
