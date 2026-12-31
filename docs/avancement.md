@@ -231,16 +231,16 @@ Détail : `PLAN.md`. Ajoutée le 17/12/2026, commencée le 18/12/2026 sur le Mac
   - [ ] Installation et essais sur l'iPhone (étape 5 de `docs/ios-a-faire-macbook.md`) : app installée et essais immédiats validés par Kylian le 26/12/2026 ; restent la carte laissée plus de 8 h et la relance après une réinstallation
   - [x] Données périmées signalées sur la carte après 15 min — 26/12/2026, capture de Kylian à 15 h 38 : « Données périmées, du 15:20 »
   - [x] Essai de mise à jour de la carte par les widgets : iOS ne le permet pas — 26/12/2026, journal de l'app de 13 h 07 à 18 h 45 : « 0 activité visible » à chaque essai. La carte se met à jour à l'ouverture de l'app, par son bouton « Actualiser » et aux réveils en arrière-plan (9 entre 13 h 39 et 17 h 55, espacés de 15 à 56 min, dont 3 sans données à cause de l'ancien jeton)
-  - [x] Retirer ce code de `SummaryProvider.timeline` et écrire la limite dans `docs/ios.md` (MacBook) — 30/12/2026, branche `ios-retrait-essai-widget`, 55 tests Swift réussis et 2 sautés (serveur réel) sur le simulateur ; pas encore installé sur l'iPhone
+  - [x] Retirer ce code de `SummaryProvider.timeline` et écrire la limite dans `docs/ios.md` (MacBook) — 30/12/2026, branche `ios-retrait-essai-widget`, 55 tests Swift réussis et 2 sautés (serveur réel) sur le simulateur ; installé sur l'iPhone le 31/12/2026
 - [x] 11.4 Installation, réinstallation en Wi-Fi, renouvellement manuel documenté — 26/12/2026
-- [ ] 11.4 Renouvellement automatique (`launchd`, `xcodebuild`, `devicectl`) essayé sur une échéance réelle, ou non-faisabilité expliquée
+- [x] 11.4 Renouvellement automatique (`launchd`, `xcodebuild`, `devicectl`) essayé sur une échéance réelle, ou non-faisabilité expliquée — 31/12/2026
   - [x] Script, rappel dans l'app et documentation — 23/12/2026, branche `ios-renouvellement`, 57 tests Swift dans la suite (2 sautés par défaut), 15 cas simulés du script (D51)
   - [x] Installation réelle par le script, en Wi-Fi (29 s) — 26/12/2026, échéance le 02/01/2027 à 13 h 05
   - [x] Tâche `launchd` activée sur le MacBook, avec l'accord de Kylian — 26/12/2026
   - [x] Rappel Discord avant l'expiration (D54) : serveur déployé `sha-8af779e` (schéma 21), échéance du 02/01/2027 transmise à la main — 26/12/2026
-  - [ ] Rappel Discord reçu (48 h avant : le 31/12/2026 vers 13 h)
-  - [ ] Date transmise par l'app elle-même, avec la version installée au prochain renouvellement
-  - [ ] Première échéance renouvelée automatiquement
+  - [ ] Rappel Discord reçu (48 h avant) : envoyé une fois par le serveur le 31/12/2026 à 13 h 06, réception à confirmer par Kylian
+  - [x] Date transmise par l'app elle-même — 31/12/2026 à 13 h 10, juste après l'installation : 07/01/2027 à 13 h 10 en base, rappels remis à zéro
+  - [x] Première échéance renouvelée automatiquement — 31/12/2026, de 13 h 09 à 13 h 10, commit `7bc5285`, sans intervention (journal du script lu par la session du MacBook)
 - [x] Fini quand : limites de rafraîchissement identifiées et écrites (`docs/ios.md`) — 26/12/2026
 - [x] Fini quand : application native expirée, la PWA et ses notifications marchent comme avant — constaté par Kylian le 26/12/2026
 
