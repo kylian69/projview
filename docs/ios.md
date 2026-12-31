@@ -17,7 +17,7 @@ Rien n'a été changé sur le serveur, dans Cloudflare Access ni dans Vault. Les
 | Dynamic Island de l'iPhone Duo | Présente sur les deux écrans, en capsule verticale étroite |
 | App Group et trousseau partagé | Marchent, secret lu par l'app et par le widget |
 | Authentification | Choix de Kylian : réseau local par défaut, jeton de service Access en déplacement |
-| Arrière-plan | Environ 6 réveils par jour, aucun la nuit ; widgets relus toutes les 15 min environ |
+| Arrière-plan | Environ 6 réveils par jour, aucun la nuit (démenti par le relevé du 22 au 25/12, voir « Fréquence du 18/12 ») ; widgets relus toutes les 15 min environ |
 | Ouverture depuis un widget ou l'activité | Marche par le schéma `projview://session/<id>` |
 
 Aucune incompatibilité bloquante : la phase 11 peut continuer, avec les ajustements de la dernière section.
@@ -123,6 +123,8 @@ Essais du 18/12 vers 14 h, depuis l'app sur l'iPhone, en Wi-Fi puis en 4G :
 - Les widgets demandent une nouvelle chronologie toutes les 15 min environ tant que l'iPhone est utilisé.
 
 **Fréquence du 18/12 au soir au 21/12** : 21 réveils accordés en 3 jours, soit 6 par jour environ. Ils arrivent par grappes, vers 11 h 30-14 h 30 (réveils espacés de 15 à 90 min) et vers 22 h 30, et **jamais entre minuit et 11 h**. Le réveil dure assez pour lire le résumé et mettre à jour la Live Activity et les widgets. L'arrière-plan de l'app ne suffit donc pas à garder une Live Activity fraîche : seuls le premier plan et les widgets donnent un rythme régulier.
+
+**Démenti par le relevé suivant, du 22/12 à 1 h 06 au 25/12 à 10 h 19** : 37 réveils accordés, soit environ 11 par jour, dont 17 entre minuit et 11 h (14 entre minuit et 7 h, 3 entre 7 h et 11 h). L'absence de réveil la nuit n'est donc pas une règle d'iOS ; le rythme reste irrégulier. Par ailleurs, les widgets ne peuvent pas rafraîchir la Live Activity (constaté le 26/12) : seule l'app le fait.
 
 ## Ouverture depuis un widget ou une activité
 
