@@ -111,7 +111,7 @@ Si la session ne repart pas, noter l'heure de la limite et regarder `~/.cache/pr
   - [x] Accès Cloudflare limité à `/api/events/batch` et jeton de service du MacBook, valable jusqu'au 31/12/2027 — 31/12/2026 (sans jeton valide : refusé ; reste du site : connexion demandée)
   - [x] Version `v0.7.0` publiée et installée sur le MacBook — 31/12/2026 (17 hooks et barre d'état, sans reprise ni autorisations à distance ; premiers événements reçus par le tunnel en 0,1 à 0,7 s, rattachés au même projet que la VM)
   - [ ] Essai du MacBook hors de la maison
-  - [ ] Windows : en attente d'un besoin
+  - [x] Windows : `v0.7.0` installée sur le PC fixe par le réseau local — 31/12/2026 (Claude Code en ligne de commande dans l'IDE ; hooks sans shell, barre d'état existante enveloppée et toujours affichée, outils, contexte et coût reçus ; sans reprise ni autorisations à distance)
 - [x] Même projet vu depuis deux machines (`claude-code` et `macbook` dans le projet projview, vu par Kylian le 31/12/2026)
 - [x] Accès distant depuis le téléphone (tunnel Cloudflare `projview.lumero.fr` derrière Access, D34 ; essai en 4G validé par Kylian le 14/12/2026)
 
