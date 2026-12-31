@@ -281,6 +281,7 @@ Détail : `PLAN.md` et `docs/installation.md`. Codée le 22/12/2026 dans un work
 - [x] Curseur placé dans le champ du PIN au tap sur « Autoriser », et replacé après un PIN refusé (demande de Kylian) : essai au format téléphone sur un serveur local (focus sur le champ numérique, mauvais PIN puis bon PIN, décision `allow` reçue par le hook), 88 tests web, CI verte ; déployé `sha-33f0d31` — 17/12/2026
 - [x] Vérifier sur l'iPhone que le clavier numérique s'ouvre seul (**Kylian**) — constaté par Kylian le 17/12/2026
 - [x] Une seule reprise automatique par session après une limite d'usage (D32, complément) : trois attentes simultanées essayées avec le vrai programme, un seul réveil ; client de la .27 `v0.6.0-146-g97e8842` — 23/12/2026
+  - Constaté sur de vraies limites le 24/12/2026 : 15 reprises prévues dans 8 sessions, 15 lancées, une seule par session à chaque limite ; validé par Kylian le 31/12/2026
 - [x] Recopie du journal SQLite hors des envois (D50) : 0 échec sur 264 envois avec un disque ralenti, 193 sur 230 avant ; déployé `sha-97fead1` — 23/12/2026
 - [x] Connexions de lecture séparées (D52), après un blocage constaté pendant le job `pfm` du 23/12 à 12 h 50 : envois en échec 17 → 5 à 8 sur 208 avec un disque ralenti — 23/12/2026
   - Constat du 23/12/2026 (`sha-e0c58e7`), job `pfm` de 15 h 03 : 3 envois différés sur la .27, 2 erreurs 500 sur 92 envois reçus au moment du relevé, tous renvoyés ; aucune lecture longue en cause. Le disque saturé bloque aussi l'enregistrement des envois : D50 et D52 ne suffisent pas, reste à alléger la CI de `pfm`
