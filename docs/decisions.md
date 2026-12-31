@@ -509,7 +509,7 @@ Validées par Kylian avant la phase 0. Pour D1 à D7, Kylian a laissé le choix 
 - Contexte : le 23/12/2026, pendant la CI de `pfm`, une lecture des projets a duré 4,7 s et `/api/health` a répondu 503. Lectures et envois partageaient une seule connexion. Blocage reproduit sur une copie de la base, avec un disque ralenti.
 - Choix : une connexion d'écriture unique et 4 connexions de lecture au plus (`query_only`, `temp_store` en mémoire). Les méthodes qui lisent et écrivent ensemble restent sur la première, que teste `/api/health`. `/api/projects` ne lit que le dernier instantané utile.
 - Raison : en mode WAL, une lecture ne retient pas les écritures. Mesuré sur une copie, lectures disque ralenties de 20 ms : 17 envois échoués sur 208 avant, 5 à 8 après ; contrôles de santé en échec : 2 avant, 0 après.
-- Limite : l'enregistrement d'un envoi lit aussi le disque et peut encore dépasser 2 s. Un cache SQLite de 16 Mo (5 échecs → 1 en essai) est gardé en réserve, si des envois sont encore différés pendant les jobs de `pfm`.
+- Limite : l'enregistrement d'un envoi lit aussi le disque et peut encore dépasser 2 s. Un cache SQLite de 16 Mo (5 échecs → 1 en essai) était gardé en réserve ; écarté le 31/12/2026, gain non retrouvé : après 4 000 envois, 3,1 lectures disque par envoi au lieu de 4,5, pour environ 35 écritures inchangées.
 
 ### D53 — Masquage complété et base remasquée (23/12/2026)
 
